@@ -17,6 +17,8 @@ public struct GuidanceEngine: Sendable {
         public var interruptWalk = 0.12
         /// How much a size error weighs next to a position error.
         public var sizeWeight = 0.3
+        /// While the light is on, it takes this much more to believe that legs are cut off.
+        public var trustInTheLight = 1.08
         /// Seconds the framing has to hold before the shutter lights up.
         public var settle = 0.3
         /// Seconds the shutter stays lit while the subject is not found, which covers a blink.
@@ -137,7 +139,9 @@ public struct GuidanceEngine: Sendable {
         if !isAligned { jump.land() }
         updateAlignment(
             // Only up and down are forgiven, or a phone that moves away would keep the light.
-            error: errors.filter { !isJumping || !$0.move.isUpOrDown }.map(\.size).max() ?? 0,
+            // Nothing is right while feet are missing.
+            error: suggestion.choices.lacksFeet
+                ? .infinity : errors.filter { !isJumping || !$0.move.isUpOrDown }.map(\.size).max() ?? 0,
             isSure: result.isFresh,
             isStraight: isStraight,
             at: scene.time
@@ -177,7 +181,18 @@ public struct GuidanceEngine: Sendable {
         guard let product else {
             var composer = tuning.composer
             if room.isAccepted { composer.cutAtTheSide = -1 ... -1 }
-            return Composer.suggest(for: subject, side: scene.side, keeping: last, tuning: composer)
+            if isAligned {
+                // One trembling box must not switch the light off.
+                composer.showsLegs *= tuning.trustInTheLight
+                composer.longBody *= tuning.trustInTheLight
+            }
+            return Composer.suggest(
+                for: subject,
+                side: scene.side,
+                keeping: last,
+                pictureRatio: scene.pictureRatio,
+                tuning: composer
+            )
         }
         return Composer.product(
             subject,

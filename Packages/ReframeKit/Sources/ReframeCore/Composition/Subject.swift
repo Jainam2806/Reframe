@@ -12,14 +12,17 @@ public struct Person: Equatable, Sendable {
     /// Roughly how tall the whole person would be in the picture. A face alone says a lot about that,
     /// so someone cut off at the waist can be compared with someone seen from head to toe.
     public var stature: Double {
-        max(box.height, (face?.height ?? 0) * Self.facesPerBody)
+        // Nothing has to be guessed about somebody who can be seen from head to toe.
+        if let face, box.maxY < 0.95, box.height > face.height * 6 { return box.height }
+        return max(box.height, (face?.height ?? 0) * Self.facesPerBody)
     }
 
     /// Too small to be what the photo is about, unless they are alone in a wide view.
     var isTiny: Bool { stature < PeopleFinder.smallestBody }
 
-    /// A standing adult is about this many Vision face boxes tall.
-    static let facesPerBody = 7.5
+    /// A standing adult is about this many Vision face boxes tall: 7.5 heads, and a head is 1.35 face boxes high.
+    /// Children are shorter, down to 7.5 at the age of two, so nothing may depend on this being right.
+    static let facesPerBody = 10.0
 }
 
 /// What the photo is about, in the picture as the person holding the phone sees it.

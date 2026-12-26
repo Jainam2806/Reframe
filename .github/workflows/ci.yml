@@ -50,11 +50,12 @@ jobs:
       - name: Check coverage
         run: scripts/check-coverage.sh 80
 
-  simulator:
-    name: Simulator tests
+  # One job for everything that needs a Mac. GitHub is short of Macs with Xcode 27, and two jobs wait twice.
+  iphone:
+    name: iPhone build and tests
     needs: [lint, core]
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -63,6 +64,7 @@ jobs:
         run: scripts/install-xcodegen.sh
       - name: Generate the Xcode project
         run: xcodegen generate
+      - uses: ./.github/actions/build-ipa
       - name: Test on an iPhone simulator
         run: |
           set -o pipefail
@@ -90,8 +92,3 @@ jobs:
           name: test-results
           path: build/Tests.xcresult
           retention-days: 7
-
-  device:
-    name: Device build
-    needs: [lint, core]
-    uses: ./.github/workflows/ios-build.yml
