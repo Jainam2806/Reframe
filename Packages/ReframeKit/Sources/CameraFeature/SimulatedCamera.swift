@@ -152,6 +152,12 @@ public struct SimulatedSceneSource: SceneSource {
         bodies: [FrameRect(x: 0.56, y: 0.27, width: 0.22, height: 0.6)]
     )
 
+    /// A person who does not fit.
+    public static let close = SimulatedSceneSource(
+        faces: [],
+        bodies: [FrameRect(x: 0.3, y: 0.02, width: 0.35, height: 0.94)]
+    )
+
     public static let empty = SimulatedSceneSource(faces: [], bodies: [])
 
     public func setHold(_ hold: DeviceHold) {}

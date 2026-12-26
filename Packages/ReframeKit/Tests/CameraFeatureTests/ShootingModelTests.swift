@@ -68,6 +68,20 @@ struct ShootingModelTests {
         #expect(model.zoom == 0.5)
     }
 
+    @Test("a tap on the words lets the zoom do the walking")
+    func takeIn() async throws {
+        let model = try await startedModel()
+        await model.takeIn(0.5, from: 1)
+        #expect(model.zoom == 2)
+        await model.takeIn(0.5, from: 1)
+        #expect(model.zoom == 2, "tapped twice in a hurry")
+        await model.takeIn(1.25, from: 2)
+        #expect(model.zoom == 1.6)
+        await model.takeIn(100, from: 1.6)
+        #expect(!model.canTakeIn(1.2) && model.canTakeIn(0.8))
+        #expect(model.zoom == 0.5, "as wide as the camera goes")
+    }
+
     @Test("zoom survives a pause, and the camera hears it again")
     func zoomAfterPause() async throws {
         let model = try await startedModel()

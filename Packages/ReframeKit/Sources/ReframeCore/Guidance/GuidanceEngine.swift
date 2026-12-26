@@ -2,10 +2,15 @@ import Foundation
 
 /// One thing to do with the phone.
 public enum Move: Equatable, Sendable, CaseIterable {
-    case turnLeft, turnRight, tiltUp, tiltDown, comeCloser, zoomIn, stepBack
+    case turnLeft, turnRight, tiltUp, tiltDown, comeCloser, zoomIn, stepBack, zoomOut
 
     /// True for the moves that change how large the subject is.
-    var isSizing: Bool { self == .comeCloser || self == .stepBack || self == .zoomIn }
+    public var isSizing: Bool {
+        switch self {
+        case .comeCloser, .zoomIn, .stepBack, .zoomOut: true
+        case .turnLeft, .turnRight, .tiltUp, .tiltDown: false
+        }
+    }
 }
 
 /// What the guidance overlay shows.
@@ -73,6 +78,9 @@ public struct GuidanceEngine: Sendable {
         /// A frame this small is too far to walk, so the zoom does it. Below the first it says zoom,
         /// above the second it says walk again.
         public var zoomInstead = 0.6...0.75
+        /// Zoomed in this far or more, there is view to win by zooming out, and nobody has to walk backwards for it.
+        /// Below the first it says step back again.
+        public var zoomOutInstead = 1.05...1.2
         /// Finish one move before starting the next, unless another error is this many times larger.
         public var loyalty = 1.8
         /// Below the first the words turn gentle, above the second they turn back.
@@ -88,6 +96,7 @@ public struct GuidanceEngine: Sendable {
     private var last: FrameSuggestion?
     private var move: Move?
     private var isSmall = false
+    private var zoom = 1.0
     private var closeSince: Double?
     private var lastSure = -Double.infinity
     private var isAligned = false
@@ -99,6 +108,7 @@ public struct GuidanceEngine: Sendable {
 
     /// - Parameter isStraight: False while the horizon is visibly tilted, which is not the moment to shoot.
     public mutating func update(_ scene: SceneReading, isStraight: Bool = true) -> GuidanceState {
+        zoom = scene.zoom
         guard let result = tracker.update(scene) else {
             // The tracker keeps its memory, because someone who is covered comes back.
             let tracker = tracker
@@ -155,7 +165,10 @@ public struct GuidanceEngine: Sendable {
     }
 
     private func sizing(for scale: Double) -> Move {
-        if scale > 1 { return .stepBack }
+        if scale > 1 {
+            let limits = tuning.zoomOutInstead
+            return zoom >= (move == .zoomOut ? limits.lowerBound : limits.upperBound) ? .zoomOut : .stepBack
+        }
         let limit = move == .zoomIn ? tuning.zoomInstead.upperBound : tuning.zoomInstead.lowerBound
         return scale < limit ? .zoomIn : .comeCloser
     }

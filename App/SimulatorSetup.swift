@@ -41,10 +41,12 @@
     }
 
     extension SimulatedSceneSource {
-        /// `--scene=lined-up` or `--scene=empty`.
+        /// `--scene=lined-up`, `--scene=close` or `--scene=empty`.
         init(launchArguments: [String]) {
             if launchArguments.contains("--scene=lined-up") {
                 self = .linedUp
+            } else if launchArguments.contains("--scene=close") {
+                self = .close
             } else if launchArguments.contains("--scene=empty") {
                 self = .empty
             } else {

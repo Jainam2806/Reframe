@@ -12,6 +12,8 @@ public struct VideoFrame: @unchecked Sendable {
     public let side: CameraSide
     /// Clockwise degrees that make the frame upright on the portrait screen.
     public let angle: Double
+    /// The zoom it was taken with, 1 for the main lens.
+    public let zoom: Double
 }
 
 /// Passes camera frames to one listener at a time, and only as many as it can use.
@@ -24,6 +26,7 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     private struct Camera {
         var side = CameraSide.back
         var angle = 90.0
+        var mainLensFactor = 1.0
     }
 
     private struct State {
@@ -65,8 +68,8 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         state.withLock { $0.interval = interval }
     }
 
-    func setCamera(side: CameraSide, angle: Double) {
-        state.withLock { $0.camera = Camera(side: side, angle: angle) }
+    func setCamera(side: CameraSide, angle: Double, mainLensFactor: Double) {
+        state.withLock { $0.camera = Camera(side: side, angle: angle, mainLensFactor: mainLensFactor) }
     }
 
     func captureOutput(
@@ -86,6 +89,15 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             return (listener.continuation, state.camera)
         }
         guard let (continuation, camera) = target else { return }
-        continuation.yield(VideoFrame(pixels: pixels, time: time, side: camera.side, angle: camera.angle))
+        let device = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device
+        continuation.yield(
+            VideoFrame(
+                pixels: pixels,
+                time: time,
+                side: camera.side,
+                angle: camera.angle,
+                zoom: (device.map { Double($0.videoZoomFactor) } ?? camera.mainLensFactor) / camera.mainLensFactor
+            )
+        )
     }
 }

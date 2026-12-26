@@ -177,6 +177,20 @@ struct TrackingRuleTests {
         #expect(last == .zoomIn)
     }
 
+    @Test("zoomed in, it says zoom out, and only the main lens asks for a step back")
+    func zoomOutFirst() {
+        let person = FrameRect(x: 0.3, y: 0.02, width: 0.35, height: 0.94)
+        func move(_ engine: inout GuidanceEngine, zoom: Double, at time: Double) -> Move? {
+            engine.update(SceneReading(time: time, bodies: [person], zoom: zoom)).advice?.move
+        }
+        var engine = GuidanceEngine()
+        #expect(move(&engine, zoom: 1, at: 0) == .stepBack)
+        #expect(move(&engine, zoom: 2, at: 0.1) == .zoomOut)
+        #expect(move(&engine, zoom: 1.1, at: 0.2) == .zoomOut, "until the zoom has nothing left to give")
+        #expect(move(&engine, zoom: 1, at: 0.3) == .stepBack)
+        #expect(move(&engine, zoom: 1.1, at: 0.4) == .stepBack)
+    }
+
     @Test("the words turn gentle once on the way in")
     func gentleWords() {
         var engine = GuidanceEngine()

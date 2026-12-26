@@ -23,6 +23,8 @@ public enum GuidanceWords {
         case (.zoomIn, true): "Zoom in a bit"
         case (.stepBack, false): "Step back"
         case (.stepBack, true): "A bit back"
+        case (.zoomOut, false): "Zoom out"
+        case (.zoomOut, true): "Zoom out a bit"
         }
     }
 
@@ -50,6 +52,7 @@ public enum GuidanceWords {
         case .comeCloser: "Come closer"
         case .zoomIn: "Zoom in"
         case .stepBack: "Step back"
+        case .zoomOut: "Zoom out"
         }
     }
 
@@ -59,7 +62,7 @@ public enum GuidanceWords {
         case .turnRight: "right"
         case .tiltUp: "up"
         case .tiltDown: "down"
-        case .comeCloser, .zoomIn, .stepBack: nil
+        case .comeCloser, .zoomIn, .stepBack, .zoomOut: nil
         }
     }
 }
