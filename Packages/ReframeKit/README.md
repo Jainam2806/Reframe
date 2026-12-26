@@ -8,8 +8,10 @@ All of Reframe's real code, split into small modules. The app target only wires 
 | `CaptureKit` | The real camera and its live picture | `ReframeCore`, AVFoundation |
 | `CameraFeature` | The camera screen, its model, and a stand-in camera for the simulator | `ReframeCore`, SwiftUI |
 
-Test the core on any computer with Swift installed:
+Test the core on Windows or Linux:
 
 ```sh
 swift test --package-path Packages/ReframeKit
 ```
+
+On a Mac the package also holds iPhone-only modules, so test it there through the `Reframe` scheme and a simulator.

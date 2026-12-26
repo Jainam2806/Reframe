@@ -9,9 +9,20 @@ public final class CameraModel {
 
     private let camera: any CameraService
     private var isActive = false
+    /// Owned here and not by a view, because cancelling a listener would end the camera's events for good.
+    @ObservationIgnored private var listener: Task<Void, Never>?
 
     public init(camera: any CameraService) {
         self.camera = camera
+        listener = Task { [weak self, events = camera.events] in
+            for await event in events {
+                self?.receive(event)
+            }
+        }
+    }
+
+    isolated deinit {
+        listener?.cancel()
     }
 
     /// Call when the app comes to the front. The permission may have changed in Settings meanwhile.
@@ -45,11 +56,8 @@ public final class CameraModel {
         await start()
     }
 
-    /// Follows the camera until the calling task is cancelled.
-    public func followCamera() async {
-        for await event in camera.events {
-            phase = phase.applying(event)
-        }
+    private func receive(_ event: CameraEvent) {
+        phase = phase.applying(event)
     }
 
     private func start() async {

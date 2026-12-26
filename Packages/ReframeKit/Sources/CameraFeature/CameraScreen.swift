@@ -21,11 +21,19 @@ public struct CameraScreen<Preview: View>: View {
     public var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            content
+            // Always there, even while hidden: the picture has to be connected before the camera starts.
+            viewfinder
+                .opacity(showsPicture ? 1 : 0)
+                .accessibilityHidden(!showsPicture)
+            if model.phase == .checking || model.phase == .starting {
+                StartingView { perform(.tryAgain) }
+            } else if !showsPicture, let message = PhaseMessage(model.phase) {
+                MessageView(message: message, action: perform)
+            }
         }
         .preferredColorScheme(.dark)
         .animation(.easeOut(duration: 0.2), value: model.phase)
-        .task { await model.followCamera() }
+        .onChange(of: model.phase) { _, phase in announce(phase) }
         .task(id: scenePhase) {
             switch scenePhase {
             case .active: await model.activate()
@@ -35,17 +43,15 @@ public struct CameraScreen<Preview: View>: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
+    private var showsPicture: Bool {
         switch model.phase {
-        case .checking:
-            EmptyView()
-        case .starting, .live, .interrupted:
-            viewfinder
-        case .explainingPermission, .blocked, .failed:
-            if let message = PhaseMessage(model.phase) {
-                MessageView(message: message, action: perform)
-            }
+        case .live, .interrupted: true
+        default: false
         }
+    }
+
+    private var isInterrupted: Bool {
+        if case .interrupted = model.phase { true } else { false }
     }
 
     private var viewfinder: some View {
@@ -53,26 +59,32 @@ public struct CameraScreen<Preview: View>: View {
             preview
                 .aspectRatio(3 / 4, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: 20))
-                .overlay { pauseNotice }
-                .accessibilityElement(children: .contain)
+                .accessibilityElement()
                 .accessibilityLabel("Camera view")
                 .accessibilityIdentifier("viewfinder")
+                .accessibilityHidden(isInterrupted)
+                .overlay { pauseNotice }
             Text("Reframe \(version.label)")
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("version")
         }
         .frame(maxHeight: .infinity)
-        .opacity(model.phase == .starting ? 0 : 1)
     }
 
     @ViewBuilder private var pauseNotice: some View {
-        if case .interrupted = model.phase, let message = PhaseMessage(model.phase) {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                MessageView(message: message, action: perform)
-            }
-            .clipShape(.rect(cornerRadius: 20))
+        if isInterrupted, let message = PhaseMessage(model.phase) {
+            MessageView(message: message, action: perform)
+                .background(.ultraThinMaterial, in: .rect(cornerRadius: 20))
+        }
+    }
+
+    /// Tells VoiceOver about a change that sighted people see happen.
+    private func announce(_ phase: CameraPhase) {
+        if let message = PhaseMessage(phase) {
+            AccessibilityNotification.ScreenChanged(message.title).post()
+        } else if phase == .live {
+            AccessibilityNotification.Announcement("The camera is on").post()
         }
     }
 

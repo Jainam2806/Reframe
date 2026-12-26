@@ -13,7 +13,12 @@ public actor CameraSession: CameraService {
     private let queue = DispatchSerialQueue(label: "reframe.camera")
     private let sendEvent: AsyncStream<CameraEvent>.Continuation
     private var isConfigured = false
-    private var observers: [Task<Void, Never>] = []
+    private var observers: NotificationTokens?
+
+    /// Whether the app wants a picture now. The system can report errors after a stop.
+    private var wantsRunning = false
+    private var interruption: CameraInterruption?
+    private var hasRestarted = false
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
@@ -24,7 +29,6 @@ public actor CameraSession: CameraService {
     }
 
     deinit {
-        for observer in observers { observer.cancel() }
         sendEvent.finish()
     }
 
@@ -49,17 +53,21 @@ public actor CameraSession: CameraService {
             observeSession()
             isConfigured = true
         }
+        wantsRunning = true
+        hasRestarted = false
         if !session.isRunning {
             session.startRunning()
         }
         if session.isInterrupted {
-            sendEvent.yield(.interrupted(.other))
+            sendEvent.yield(.interrupted(interruption ?? .other))
         } else if !session.isRunning {
             throw .cannotConfigure
         }
     }
 
     public func stop() {
+        wantsRunning = false
+        interruption = nil
         if session.isRunning {
             session.stopRunning()
         }
@@ -103,41 +111,68 @@ public actor CameraSession: CameraService {
 
     // MARK: - Changes while running
 
+    /// Registers before the session starts, so nothing it reports is missed.
     private func observeSession() {
-        let center = NotificationCenter.default
-        let session = session
-        let sendEvent = sendEvent
-        observers = [
-            Task {
-                for await note in center.notifications(
-                    named: AVCaptureSession.wasInterruptedNotification,
-                    object: session
-                ) {
-                    if let reason = CameraInterruption(note) {
-                        sendEvent.yield(.interrupted(reason))
-                    }
-                }
-            },
-            Task {
-                for await _ in center.notifications(
-                    named: AVCaptureSession.interruptionEndedNotification,
-                    object: session
-                ) {
-                    sendEvent.yield(.resumed)
-                }
-            },
-            Task { [weak self] in
-                for await _ in center.notifications(named: AVCaptureSession.runtimeErrorNotification, object: session) {
-                    await self?.recover()
-                }
-            },
-        ]
+        observers = NotificationTokens(
+            object: session,
+            [
+                AVCaptureSession.wasInterruptedNotification: { [weak self] note in
+                    guard let reason = CameraInterruption(note) else { return }
+                    Task { await self?.pause(for: reason) }
+                },
+                AVCaptureSession.interruptionEndedNotification: { [weak self] _ in
+                    Task { await self?.resume() }
+                },
+                AVCaptureSession.runtimeErrorNotification: { [weak self] note in
+                    let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
+                    let canRestart = error?.code == .mediaServicesWereReset
+                    Task { await self?.recover(byRestarting: canRestart) }
+                },
+            ]
+        )
     }
 
-    /// The system's media service can restart underneath the app. One fresh start usually fixes it.
-    private func recover() {
-        session.startRunning()
-        sendEvent.yield(session.isRunning ? .resumed : .failed(.stoppedUnexpectedly))
+    private func pause(for reason: CameraInterruption) {
+        interruption = reason
+        if wantsRunning { sendEvent.yield(.interrupted(reason)) }
+    }
+
+    private func resume() {
+        interruption = nil
+        if wantsRunning { sendEvent.yield(.resumed) }
+    }
+
+    /// The system's media service can restart underneath the app, and one fresh start fixes that.
+    /// Anything else, or a second failure in a row, is for the person to decide.
+    private func recover(byRestarting canRestart: Bool) {
+        guard wantsRunning, interruption == nil else { return }
+        if canRestart, !hasRestarted {
+            hasRestarted = true
+            session.startRunning()
+            if session.isRunning {
+                sendEvent.yield(.resumed)
+                return
+            }
+        }
+        wantsRunning = false
+        sendEvent.yield(.failed(.stoppedUnexpectedly))
+    }
+}
+
+/// Keeps notification handlers registered for as long as it lives.
+///
+/// `@unchecked` is safe because the tokens never change, and `NotificationCenter` may be used from any thread.
+private final class NotificationTokens: @unchecked Sendable {
+    private let tokens: [any NSObjectProtocol]
+
+    init(object: AnyObject, _ handlers: [Notification.Name: @Sendable (Notification) -> Void]) {
+        tokens = handlers.map { name, handler in
+            NotificationCenter.default.addObserver(forName: name, object: object, queue: nil, using: handler)
+        }
+    }
+
+    deinit {
+        for token in tokens { NotificationCenter.default.removeObserver(token) }
     }
 }
 

@@ -40,6 +40,7 @@ final class LaunchTests: XCTestCase {
         )
 
         XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["The camera didn't start"].isHittable, "The title has to be in view first")
         keepScreenshot(of: app, named: "largest-text")
     }
 

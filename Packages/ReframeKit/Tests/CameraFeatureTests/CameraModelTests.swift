@@ -62,17 +62,17 @@ struct CameraModelTests {
         #expect(PhaseMessage(model.phase)?.button?.action == .tryAgain)
     }
 
-    @Test("follows interruptions until the camera is done")
+    @Test("shows an interruption and its end", .timeLimit(.minutes(1)))
     func followsInterruptions() async {
         let camera = SimulatedCamera()
         let model = CameraModel(camera: camera)
         await model.activate()
 
         camera.send.yield(.interrupted(.usedByAnotherApp))
-        camera.send.finish()
-        await model.followCamera()
+        while model.phase != .interrupted(.usedByAnotherApp) { await Task.yield() }
 
-        #expect(model.phase == .interrupted(.usedByAnotherApp))
+        camera.send.yield(.resumed)
+        while model.phase != .live { await Task.yield() }
     }
 }
 

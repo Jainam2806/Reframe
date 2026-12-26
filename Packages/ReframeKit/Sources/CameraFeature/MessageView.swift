@@ -30,7 +30,35 @@ struct MessageView: View {
             .padding(32)
             .frame(maxWidth: 420)
         }
-        .defaultScrollAnchor(.center)
+        .defaultScrollAnchor(.center, for: .alignment)
         .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// Covers a slow start. A normal one is over before anything shows.
+struct StartingView: View {
+    let retry: () -> Void
+
+    @State private var isSlow = false
+    @State private var isStuck = false
+
+    var body: some View {
+        VStack(spacing: 20) {
+            if isSlow {
+                ProgressView("Starting the camera")
+            }
+            if isStuck {
+                Button("Try again", action: retry)
+                    .buttonStyle(.bordered)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled else { return }
+            isSlow = true
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            isStuck = true
+        }
     }
 }

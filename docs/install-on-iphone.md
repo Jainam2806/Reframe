@@ -20,7 +20,7 @@ You need the iPhone, its cable and about 15 minutes the first time. After that i
 2. Drag the `.ipa` file into the window.
 3. Type your Apple ID and press **Start**. Enter the password and the code from your iPhone when asked. Some people use a second Apple ID only for this.
 4. On the iPhone, open **Settings > General > VPN & Device Management**, tap your Apple ID and tap **Trust**.
-5. Open **Settings > Privacy & Security > Developer Mode**, switch it on and let the iPhone restart. The switch only appears once an app has been installed this way.
+5. Open **Settings > Privacy & Security > Developer Mode**, switch it on and let the iPhone restart. After the restart, unlock it, tap **Turn On** and enter your passcode. The switch only appears once an app has been installed this way.
 6. Open Reframe.
 
 ## Every 7 days
@@ -38,4 +38,4 @@ A free Apple ID signs an app for 7 days. After that it does not open until it is
 | "Untrusted Developer" | Step 4 above |
 | "Developer Mode required" | Step 5 above |
 | Limit of apps reached | A free Apple ID allows 3 apps installed this way. Delete one. |
-| Error `0xe8008024` | Apple refused the signature. Try [iloader](https://github.com/nab138/iloader) or a different Apple ID. |
+| Error `0xe8008024` | Apple refused the signature, for reasons it does not explain. Another Apple ID works for some people. |
