@@ -7,6 +7,11 @@ class AppTestCase: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// The next test has to end this app first, and on a busy Mac that can take too long while it still draws.
+    override func tearDown() {
+        XCUIDevice.shared.press(.home)
+    }
+
     func viewfinder(in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["viewfinder"]
     }
