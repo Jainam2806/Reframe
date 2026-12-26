@@ -29,7 +29,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             framedPicture
                 .anchorPreference(key: ShotPlaces.self, value: .bounds) { ShotPlaces.Value(picture: $0) }
             Spacer(minLength: 0)
-            LensRow(shooting: shooting, hold: guide.hold)
+            LensRow(shooting: shooting, hold: guide.hold).calm(while: shooting.isDialOpen)
             words
             controls
             Spacer(minLength: 0)
@@ -93,10 +93,10 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
         .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
         .overlay { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
-        .overlay(alignment: .top) { topControls }
+        .overlay(alignment: .top) { topControls.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottomLeading) { measurements }
-        .overlay(alignment: .bottom) { shopControls }
-        .overlay(alignment: .bottomTrailing) { tipButton }
+        .overlay(alignment: .bottom) { shopControls.calm(while: shooting.isDialOpen) }
+        .overlay(alignment: .bottomTrailing) { tipButton.calm(while: shooting.isDialOpen) }
         .overlay { TipCard(model: tips, hold: guide.hold) }
         .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
         .overlay { turnedWords }

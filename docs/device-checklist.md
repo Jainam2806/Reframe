@@ -61,6 +61,7 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] The saved photo shows what the view showed, at every zoom
 - [ ] Flash on, off and automatic all do what they say
 - [ ] The volume buttons and Camera Control take a photo
+- [ ] A light press on Camera Control offers zoom, brightness and the looks. Each one moves the picture and the buttons on the screen, with both cameras, and picking on the screen moves Camera Control
 
 - [ ] A friend who closes their eyes in the photo: "Someone blinked" shows within two seconds
 - [ ] Friends with open eyes, also narrow ones, with glasses, or laughing: it stays away

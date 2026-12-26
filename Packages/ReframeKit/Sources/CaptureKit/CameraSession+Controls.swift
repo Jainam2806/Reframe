@@ -79,10 +79,10 @@ extension CameraSession {
         let bias = min(max(Float(stops), device.minExposureTargetBias), device.maxExposureTargetBias)
         withLock(on: device) { $0.setExposureTargetBias(bias, completionHandler: nil) }
         // Someone who is still changing the light is not done with this shot.
-        if focusReset != nil, !isFocusLocked { goBackToAutomaticLater() }
+        waitWithFocus()
     }
 
-    private func goBackToAutomaticLater() {
+    func goBackToAutomaticLater() {
         focusReset?.cancel()
         // A tap is about this shot. After a while the camera looks after itself again.
         focusReset = Task { [weak self] in

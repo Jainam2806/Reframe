@@ -48,6 +48,7 @@ extension CameraSession {
         self.input = input
         followRotation(of: device)
         startAtMainLens(device)
+        offerControls(for: device)
     }
 
     /// Prefers a multi-lens camera, so zooming moves between lenses smoothly.
