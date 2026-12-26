@@ -11,6 +11,7 @@ public final class LiveSceneSource: SceneSource {
     private let telemetry: Telemetry
     private let hold = Mutex(DeviceHold.portrait)
     private let order = Mutex<TrackingOrder?>(nil)
+    private let productShape = Mutex<PhotoShape?>(nil)
 
     public init(camera: CameraSession, telemetry: Telemetry = Telemetry()) {
         self.telemetry = telemetry
@@ -19,6 +20,10 @@ public final class LiveSceneSource: SceneSource {
 
     public func setHold(_ hold: DeviceHold) {
         self.hold.withLock { $0 = hold }
+    }
+
+    public func lookForProducts(_ shape: PhotoShape?) {
+        productShape.withLock { $0 = shape }
     }
 
     public func follow(_ order: TrackingOrder) {
@@ -42,13 +47,26 @@ public final class LiveSceneSource: SceneSource {
                     }) {
                         follower.obey(order)
                     }
-                    var reading = await analyzer.read(
-                        frame.pixels,
-                        orientation: orientation,
-                        side: frame.side,
-                        time: frame.time,
-                        pace: &pace
-                    )
+                    var reading: SceneReading
+                    if let shape = productShape.withLock({ $0 }) {
+                        reading = SceneReading(time: frame.time, side: frame.side)
+                        if pace.shouldLookForProducts(at: frame.time) {
+                            await analyzer.findProduct(
+                                in: frame.pixels,
+                                orientation: orientation,
+                                shape: shape,
+                                for: &reading
+                            )
+                        }
+                    } else {
+                        reading = await analyzer.read(
+                            frame.pixels,
+                            orientation: orientation,
+                            side: frame.side,
+                            time: frame.time,
+                            pace: &pace
+                        )
+                    }
                     reading.zoom = frame.zoom
                     reading.hold = hold
                     reading.tracked = await follower.place(in: frame.pixels, orientation: orientation)

@@ -17,6 +17,8 @@ struct GuideModelTests {
         var gravity: [Gravity] = []
 
         func setHold(_ hold: DeviceHold) {}
+
+        func lookForProducts(_ shape: PhotoShape?) {}
         func follow(_ order: TrackingOrder) {}
 
         func readings() -> AsyncStream<SceneReading> {
@@ -91,9 +93,39 @@ struct GuideModelTests {
         await watching.value
     }
 
+    @Test("product mode looks for products, and back again for people", .timeLimit(.minutes(1)))
+    func products() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource.product, store: try store())
+        let watching = Task { await model.followScene() }
+        while model.guidance.subject == nil { await Task.yield() }
+        #expect(model.keptPart == nil && !model.guidance.isBackdropBusy)
+        #expect(model.finish().changesNothing)
+
+        model.preferences.isShootingProducts = true
+        model.preferences.usesTheAlbum = true
+        while !model.guidance.isAligned { await Task.yield() }
+        #expect(model.showsBackdropHint)
+        #expect((model.keptPart?.height ?? 1) < 0.75, "closes in on the product")
+        let finish = model.finish()
+        #expect(finish.shape == .square && finish.isForTheAlbum && finish.product == ProductStyle())
+        #expect(finish.layout(width: 3_000, height: 4_000).cut.width < 3_000, "cut to the exact room")
+
+        model.preferences.showsGuidance = false
+        #expect(model.shownGuidance == .nothing && model.finish().subject != nil, "the cut still works")
+        model.preferences.showsGuidance = true
+
+        model.preferences.isShootingProducts = false
+        while model.guidance.isBackdropBusy { await Task.yield() }
+        #expect(!model.finish().isForTheAlbum)
+        watching.cancel()
+        await watching.value
+    }
+
     /// Sees one thing and then nothing more, like a phone that got too hot.
     private struct OneLook: SceneSource {
         func setHold(_ hold: DeviceHold) {}
+
+        func lookForProducts(_ shape: PhotoShape?) {}
         func follow(_ order: TrackingOrder) {}
 
         func readings() -> AsyncStream<SceneReading> {

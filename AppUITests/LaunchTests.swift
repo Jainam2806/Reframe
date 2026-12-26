@@ -197,6 +197,23 @@ final class LaunchTests: XCTestCase {
         keepScreenshot(of: app, named: "tilted")
     }
 
+    func testProductMode() {
+        let app = launch("--scene=product")
+
+        XCTAssertTrue(app.buttons["looks"].waitForExistence(timeout: 30))
+        app.buttons["looks"].tap()
+        XCTAssertTrue(app.buttons["Products"].waitForExistence(timeout: 10))
+        app.buttons["Products"].tap()
+        app.buttons["looks"].tap()
+        waitForCaption("Now", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["busy-background"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "product")
+        app.buttons["products"].tap()
+        app.buttons["People and places"].tap()
+        app.buttons["looks"].tap()
+        XCTAssertFalse(app.buttons["products"].waitForExistence(timeout: 2))
+    }
+
     func testSidewaysHold() {
         let app = launch("--tilt=-90")
         XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))

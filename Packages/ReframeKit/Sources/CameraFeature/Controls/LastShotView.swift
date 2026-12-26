@@ -30,7 +30,7 @@ struct LastShotView: View {
         }
         .background { Color(palette.body).ignoresSafeArea() }
         .accessibilityAction(.escape) { dismiss() }
-        .onAppear { border = shot.finish.border }
+        .onAppear { (shape, border) = (shot.finish.shape, shot.finish.border) }
         .task(id: finish) {
             // The version for the screen: large enough to zoom in, small enough to be quick.
             let data = await finisher?.version(of: shot.photo.file.data, as: finish, longestSide: 2_800)

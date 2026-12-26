@@ -109,4 +109,6 @@ public protocol PhotoSaver: Sendable {
     /// Tries again with shots that could not be saved before. Returns how many made it.
     @discardableResult
     func saveWaiting() async -> Int
+    /// Asks for the access that an album of its own needs. Returns whether the person agreed.
+    func allowAlbum() async -> Bool
 }

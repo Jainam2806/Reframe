@@ -42,13 +42,14 @@ struct LetGoButton: View {
         .accessibilityLabel("Stop following")
         .accessibilityIdentifier("let-go")
     }
+}
 
-    private struct TrailingIcon: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 6) {
-                configuration.title
-                configuration.icon.font(.caption.weight(.bold))
-            }
+/// Words first, then the symbol that says what a tap does.
+struct TrailingIcon: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.title
+            configuration.icon.font(.caption.weight(.bold))
         }
     }
 }

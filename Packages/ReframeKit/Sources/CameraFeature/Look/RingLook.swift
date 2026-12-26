@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// This is the only view that knows the layout. Another look can replace it and use the same models.
 struct RingLook<Picture: View, Notice: View>: View {
-    let guide: GuideModel
+    @Bindable var guide: GuideModel
     let shooting: ShootingModel
     let isLive: Bool
     let version: AppVersion
@@ -36,9 +36,14 @@ struct RingLook<Picture: View, Notice: View>: View {
             }
         }
         .sheet(isPresented: $isShowingSettings) {
-            SettingsView(guide: guide, version: version, telemetry: guide.telemetry)
+            SettingsView(
+                guide: guide,
+                version: version,
+                telemetry: guide.telemetry,
+                allowAlbum: shooting.allowAlbum
+            )
         }
-        .task(id: guide.finish().look.id + guide.preferences.border.rawValue + guide.preferences.stamp.rawValue) {
+        .task(id: guide.finish().changesNothing) {
             await shooting.prepare(for: guide.finish())
         }
         .onChange(of: isShowingSettings || isShowingLastShot) { _, isCovered in shooting.isCovered = isCovered }
@@ -49,10 +54,12 @@ struct RingLook<Picture: View, Notice: View>: View {
     private var framedPicture: some View {
         PictureSurface(shooting: shooting, isLive: isLive, choose: guide.choose) { picture }
             .overlay { GridOverlay(style: guide.preferences.grid) }
+            .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
             .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
-            .overlay { GuidanceOverlay(state: guide.guidance, hold: guide.hold) }
+            .overlay { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
             .overlay(alignment: .top) { topControls }
             .overlay(alignment: .bottomLeading) { measurements }
+            .overlay(alignment: .bottom) { shopControls }
             .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
             .overlay { turnedWords }
             .overlay { notice }
@@ -77,7 +84,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 Spacer()
             }
             IconButton(title: "Looks", symbol: "camera.filters", hold: guide.hold) { isShowingLooks.toggle() }
-                .accessibilityValue(guide.preferences.look.name)
+                .accessibilityValue(guide.preferences.currentLook.name)
                 .accessibilityIdentifier("looks")
             GuidanceButton(isOn: guide.preferences.showsGuidance, hold: guide.hold) {
                 guide.preferences.showsGuidance.toggle()
@@ -88,11 +95,26 @@ struct RingLook<Picture: View, Notice: View>: View {
         .environment(\.isOverPicture, true)
     }
 
+    /// Says that product mode is on. The hint about the background sits right above.
+    @ViewBuilder private var shopControls: some View {
+        if guide.preferences.isShootingProducts, !isShowingLooks {
+            VStack(spacing: 4) {
+                if guide.showsBackdropHint { BackdropHint().transition(.opacity) }
+                ProductChip(shape: guide.preferences.product.shape) { isShowingLooks = true }
+            }
+            .responds(to: guide.showsBackdropHint)
+            .padding(.bottom, 8)
+        }
+    }
+
     @ViewBuilder private var looks: some View {
         if isShowingLooks {
-            LookStrip(selection: guide.preferences.look, hold: guide.hold) { look in
-                guide.preferences.look = look
-                guide.tell(look.name)
+            VStack(spacing: 8) {
+                SubjectSwitch(isShootingProducts: $guide.preferences.isShootingProducts)
+                LookStrip(selection: guide.preferences.currentLook, hold: guide.hold) { look in
+                    guide.preferences.currentLook = look
+                    guide.tell(look.name)
+                }
             }
             .transition(.opacity)
         }

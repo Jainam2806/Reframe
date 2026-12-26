@@ -99,11 +99,14 @@ public final class ShootingModel {
         inFlight -= 1
         lastShot = TakenPhoto(photo: photo, finish: finish, number: shotCount)
         do {
-            try await saver.save(photo.file, as: finish.changesNothing ? nil : finish)
+            try await saver.save(photo.file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
         } catch {
             problem = error == .notAllowed ? .photosNotAllowed : .notSaved
         }
     }
+
+    /// Asks for the access that an album needs. Returns whether the person agreed.
+    func allowAlbum() async -> Bool { await saver.allowAlbum() }
 
     // MARK: - Zoom
 

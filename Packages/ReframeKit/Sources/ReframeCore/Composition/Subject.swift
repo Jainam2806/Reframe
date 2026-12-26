@@ -78,6 +78,8 @@ public struct SceneReading: Equatable, Sendable {
     public var objects: [Subject]
     /// The thing the person tapped, as long as the camera recognises it.
     public var tracked: FrameRect?
+    /// How restless the background is, 0 to 1, when somebody looked. Only products care.
+    public var clutter: Double?
     /// The zoom this frame was taken with, 1 for the main lens.
     public var zoom: Double
     /// How the phone was held for this frame, if the source knows.
@@ -90,6 +92,7 @@ public struct SceneReading: Equatable, Sendable {
         bodies: [FrameRect] = [],
         objects: [Subject] = [],
         tracked: FrameRect? = nil,
+        clutter: Double? = nil,
         zoom: Double = 1,
         hold: DeviceHold? = nil
     ) {
@@ -99,9 +102,13 @@ public struct SceneReading: Equatable, Sendable {
         self.bodies = bodies
         self.objects = objects
         self.tracked = tracked
+        self.clutter = clutter
         self.zoom = zoom
         self.hold = hold
     }
+
+    /// Width divided by height of the picture. The camera always takes 4 to 3.
+    public var pictureRatio: Double { hold?.isLandscape == true ? 4.0 / 3 : 3.0 / 4 }
 
     /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.
     public var people: [Person] { PeopleFinder.people(faces: faces, bodies: bodies) }

@@ -9,19 +9,25 @@ public struct PhotoFinish: Equatable, Sendable {
     public var stamp: String?
     /// Who the photo is about, so a cut goes around them.
     public var subject: FrameRect?
+    /// Set for a product, which is cut to the same size and place every time.
+    public var product: ProductStyle?
+    /// Also put the photo into the album for the shop.
+    public var isForTheAlbum = false
 
     public init(
         look: FilmLook = .natural,
         shape: PhotoShape = .original,
         border: PhotoBorder = .none,
         stamp: String? = nil,
-        subject: FrameRect? = nil
+        subject: FrameRect? = nil,
+        product: ProductStyle? = nil
     ) {
         self.look = look
         self.shape = shape
         self.border = border
         self.stamp = stamp
         self.subject = subject
+        self.product = product
     }
 
     /// True when the original can be used as it is.
@@ -31,7 +37,17 @@ public struct PhotoFinish: Equatable, Sendable {
 
     /// Where everything goes for a photo of this size, in whole pixels.
     public func layout(width: Double, height: Double) -> FinishLayout {
-        let crop = shape.crop(ofRatio: width / max(height, 1), around: subject)
+        let ratio = width / max(height, 1)
+        // Another shape for posting keeps the room around the product as well.
+        let exact =
+            shape == .original
+            ? nil
+            : product.flatMap { product in
+                var style = product
+                style.shape = shape
+                return subject.flatMap { style.cut(ofRatio: ratio, around: $0) }
+            }
+        let crop = exact ?? shape.crop(ofRatio: ratio, around: subject)
         let cut = FrameRect(
             x: (crop.x * width).rounded(),
             y: (crop.y * height).rounded(),
@@ -65,7 +81,7 @@ public struct PhotoFinish: Equatable, Sendable {
 
 /// Written next to a photo until it is developed. The look goes by its name, because its numbers may get better.
 extension PhotoFinish: Codable {
-    private enum Key: String, CodingKey { case look, shape, border, stamp, subject }
+    private enum Key: String, CodingKey { case look, shape, border, stamp, subject, product, isForTheAlbum }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
@@ -75,8 +91,10 @@ extension PhotoFinish: Codable {
             shape: try values.decode(PhotoShape.self, forKey: .shape),
             border: try values.decode(PhotoBorder.self, forKey: .border),
             stamp: try values.decodeIfPresent(String.self, forKey: .stamp),
-            subject: try values.decodeIfPresent(FrameRect.self, forKey: .subject)
+            subject: try values.decodeIfPresent(FrameRect.self, forKey: .subject),
+            product: try values.decodeIfPresent(ProductStyle.self, forKey: .product)
         )
+        isForTheAlbum = try values.decodeIfPresent(Bool.self, forKey: .isForTheAlbum) ?? false
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -86,6 +104,8 @@ extension PhotoFinish: Codable {
         try values.encode(border, forKey: .border)
         try values.encodeIfPresent(stamp, forKey: .stamp)
         try values.encodeIfPresent(subject, forKey: .subject)
+        try values.encodeIfPresent(product, forKey: .product)
+        try values.encode(isForTheAlbum, forKey: .isForTheAlbum)
     }
 }
 
