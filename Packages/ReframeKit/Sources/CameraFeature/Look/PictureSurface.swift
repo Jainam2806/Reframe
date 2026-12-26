@@ -23,7 +23,7 @@ struct PictureSurface<Picture: View>: View {
             picture
                 .blur(radius: shooting.isSwitching ? 18 : 0)
                 .animation(.easeOut(duration: 0.2), value: shooting.isSwitching)
-                .overlay { Color.black.opacity(isBlinking ? 0.75 : 0) }
+                .overlay { Color.black.opacity(isBlinking ? 0.5 : 0) }
                 .contentShape(.rect)
                 .gesture(TouchGesture(holds: false) { location in focus(at: location, in: space.size, locked: false) })
                 .gesture(TouchGesture(holds: true) { location in focus(at: location, in: space.size, locked: true) })
@@ -44,7 +44,7 @@ struct PictureSurface<Picture: View>: View {
                             .task(id: isDragging || shooting.brightness != 0) {
                                 // A photo made brighter keeps its sun, or nobody would know why it looks that way.
                                 guard !isDragging, shooting.brightness == 0 else { return }
-                                try? await Task.sleep(for: .seconds(2))
+                                try? await Task.sleep(for: shooting.markTime)
                                 if !Task.isCancelled { shooting.fadeFocus(mark) }
                             }
                     }
@@ -64,7 +64,7 @@ struct PictureSurface<Picture: View>: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: isLocked) { _, isLocked in isLocked }
         .onChange(of: shooting.shotCount) {
-            // The blink says "taken" faster than any thumbnail could.
+            // The blink answers the finger at once. The photo that flies to its corner comes a moment later.
             isBlinking = true
             withAnimation(.easeOut(duration: 0.22).delay(0.03)) { isBlinking = false }
         }

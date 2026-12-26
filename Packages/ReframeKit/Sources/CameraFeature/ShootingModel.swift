@@ -26,6 +26,8 @@ public final class ShootingModel {
     /// Goes up each time somebody had their eyes closed in the last photo.
     public private(set) var blinks = 0
     public var problem: Problem?
+    /// How long the mark of a tap stays. Longer in screen tests, where a slow Mac needs a moment between two touches.
+    @ObservationIgnored public var markTime = Duration.seconds(2)
     /// Photos are kept on this phone until Reframe may add them.
     public private(set) var waitsForPhotos = false
     /// Where the person tapped to focus, on the portrait screen.

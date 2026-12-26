@@ -48,10 +48,15 @@ class AppTestCase: XCTestCase {
         app.buttons["settings"].tap()
         let row = app.switches["guidance"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        // The row is wide, and only the switch at its end reacts.
         let before = row.value as? String ?? ""
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        wait(for: [expectation(for: NSPredicate(format: "value != %@", before), evaluatedWith: row)], timeout: 10)
+        let isChanged = NSPredicate(format: "value != %@", before)
+        // A tap while the sheet still slides in misses the switch, and on a busy Mac that takes a while.
+        for _ in 0..<4 where !isChanged.evaluate(with: row) {
+            // The row is wide, and only the switch at its end reacts.
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isChanged, object: row)], timeout: 5)
+        }
+        XCTAssertTrue(isChanged.evaluate(with: row))
         let isOn = row.value as? String == "1"
         app.buttons["Done"].tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 10))

@@ -127,53 +127,49 @@ struct LensRow: View {
     }
 }
 
-/// The last photo, small. It opens the shot in full.
+/// The last photo, small. It opens the shot in full. Before the first one it opens Photos.
 struct LastShotButton: View {
-    let shot: TakenPhoto?
-    let finisher: (any PhotoFinishing)?
+    let image: UIImage?
+    /// True a moment before the picture lands here.
+    let hasShot: Bool
     var waitsForPhotos = false
     let hold: DeviceHold
     let action: () -> Void
 
     @Environment(\.palette) private var palette
-    @State private var finished: UIImage?
+
+    static let radius: CGFloat = 12
 
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(Color(palette.ink).opacity(0.1))
-                if let shot, let image = finished ?? UIImage(data: shot.quickData) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
+                Color(palette.ink).opacity(0.1)
+                if let image {
+                    TurnedPhoto(image: image, hold: hold)
+                } else if !hasShot {
+                    Image(systemName: "photo.on.rectangle")
+                        .font(.system(size: 20))
+                        .foregroundStyle(Color(palette.ink))
                         .rotationEffect(.degrees(hold.contentRotation))
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
-                        .id(shot.id)
                 }
             }
-            .frame(width: 52, height: 52)
-            .clipShape(.circle)
+            // The shape of the live picture.
+            .frame(width: 46, height: 61)
+            .clipShape(.rect(cornerRadius: Self.radius))
             .overlay(alignment: .topTrailing) {
                 if waitsForPhotos {
                     Image(systemName: "exclamationmark.circle.fill")
                         .font(.body.weight(.bold))
                         .foregroundStyle(.black, .white)
+                        .offset(x: 6, y: -6)
                 }
             }
-            .responds(to: shot)
             .responds(to: hold)
+            .contentShape(.rect.inset(by: -4))
         }
         .buttonStyle(.plain)
-        .task(id: shot?.id) {
-            finished = nil
-            guard let shot, let finisher, !shot.finish.changesNothing else { return }
-            let small = await finisher.version(of: shot.quickData, as: shot.finish, longestSide: 400)
-            if !Task.isCancelled { finished = small.flatMap { UIImage(data: $0) } }
-        }
-        .disabled(shot == nil)
-        .accessibilityLabel("Last photo")
+        .accessibilityLabel(hasShot ? "Last photo" : "Open Photos")
         .accessibilityValue(waitsForPhotos ? Text("Waiting for access to Photos") : Text(verbatim: ""))
-        .accessibilityHidden(shot == nil)
-        .accessibilityIdentifier(shot == nil ? "" : "last-shot")
+        .accessibilityIdentifier(hasShot ? "last-shot" : "open-photos")
     }
 }

@@ -8,6 +8,7 @@ final class ShootingTests: AppTestCase {
 
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["last-shot"].exists)
+        XCTAssertTrue(app.buttons["open-photos"].exists, "The way to older photos")
         app.buttons["shutter"].tap()
         XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
         keepScreenshot(of: app, named: "after-a-shot")
@@ -51,7 +52,7 @@ final class ShootingTests: AppTestCase {
     }
 
     func testADragAfterATapOrAHoldChangesTheLight() {
-        let app = launch("--scene=empty")
+        let app = launch("--scene=empty", "--marks=stay")
 
         let picture = viewfinder(in: app)
         XCTAssertTrue(picture.waitForExistence(timeout: 30))
@@ -61,7 +62,7 @@ final class ShootingTests: AppTestCase {
         middle.press(forDuration: 0.05, thenDragTo: above)
         wait(
             for: [expectation(for: NSPredicate(format: "value BEGINSWITH 'Brightness +'"), evaluatedWith: picture)],
-            timeout: 5
+            timeout: 10
         )
         keepScreenshot(of: app, named: "brighter")
         middle.press(forDuration: 1, thenDragTo: above)
