@@ -92,8 +92,8 @@ public struct SceneReading: Equatable, Sendable {
     /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.
     public var people: [Person] { PeopleFinder.people(faces: faces, bodies: bodies) }
 
-    /// Whether looking for things is worth the work. Next to small people there may be a landmark that matters more.
-    public var needsObjects: Bool { people.allSatisfy { $0.stature < PeopleFinder.surelyTheSubject } }
+    /// Someone large enough to be what the photo is about, whatever else is in it.
+    public var hasClearSubject: Bool { people.contains { $0.stature >= PeopleFinder.surelyTheSubject } }
 }
 
 /// Puts faces and bodies together into people.
@@ -110,7 +110,8 @@ enum PeopleFinder {
         // Large faces choose first, so a face behind someone's shoulder does not take their body.
         for face in faces.sorted(by: { $0.area > $1.area }) {
             let head = headBox(of: face)
-            if let index = free.firstIndex(where: { isBody($0, of: face) }) {
+            let fitting = free.indices.filter { isBody(free[$0], of: face) }
+            if let index = fitting.min(by: { misfit(free[$0], face) < misfit(free[$1], face) }) {
                 people.append(Person(box: free.remove(at: index).union(head), face: face))
             } else if face.height >= smallestFace {
                 people.append(Person(box: head, face: face))
@@ -128,6 +129,11 @@ enum PeopleFinder {
             width: face.width * 1.2,
             height: face.height * 1.35
         )
+    }
+
+    /// How far a face is from the top middle of a body. When people overlap, more than one body can hold a face.
+    private static func misfit(_ body: FrameRect, _ face: FrameRect) -> Double {
+        abs(face.centre.x - body.centre.x) + abs(face.y - body.y)
     }
 
     private static func isBody(_ body: FrameRect, of face: FrameRect) -> Bool {

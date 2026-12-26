@@ -86,11 +86,42 @@ struct TrackingRuleTests {
         #expect(!isFollowed(FrameRect(x: 0, y: 0, width: 1, height: 0.95)))
     }
 
-    @Test("things are looked for until someone is clearly the subject")
+    @Test("things are looked for in every frame until someone is clearly the subject, and then now and then")
     func whenToLookForThings() {
-        #expect(SceneReading(time: 0).needsObjects)
-        #expect(SceneReading(time: 0, bodies: [FrameRect(x: 0, y: 0.5, width: 0.1, height: 0.3)]).needsObjects)
-        #expect(!SceneReading(time: 0, bodies: [Self.body]).needsObjects)
+        func looks(_ bodies: [FrameRect]) -> Int {
+            var pace = ObjectPace()
+            return (0..<24).filter { pace.shouldLook(in: SceneReading(time: Double($0) / 12, bodies: bodies)) }.count
+        }
+        #expect(looks([]) == 24)
+        #expect(looks([FrameRect(x: 0, y: 0.5, width: 0.1, height: 0.3)]) == 24)
+        #expect((6...8).contains(looks([Self.body])))
+    }
+
+    @Test("a face goes with the body it fits, also when two people overlap")
+    func overlappingPeople() {
+        let friend = FrameRect(x: 0.3, y: 0.3, width: 0.2, height: 0.6)
+        let walker = FrameRect(x: 0.4, y: 0.24, width: 0.22, height: 0.66)
+        let walkerFace = FrameRect(x: 0.475, y: 0.26, width: 0.07, height: 0.07)
+        for bodies in [[friend, walker], [walker, friend]] {
+            let people = SceneReading(time: 0, faces: [walkerFace], bodies: bodies).people
+            #expect(people.first { $0.face != nil }?.box.maxX ?? 0 > 0.6)
+        }
+    }
+
+    @Test("faces decide who is who when bodies overlap")
+    func facesDecide() {
+        // The friend's body is measured too wide for a moment, so it fits the other person's place better.
+        let first = Person(
+            box: FrameRect(x: 0.3, y: 0.3, width: 0.2, height: 0.6),
+            face: FrameRect(x: 0.37, y: 0.33, width: 0.06, height: 0.06)
+        )
+        let second = Person(
+            box: FrameRect(x: 0.42, y: 0.3, width: 0.2, height: 0.6),
+            face: FrameRect(x: 0.5, y: 0.33, width: 0.06, height: 0.06)
+        )
+        let tracker = SubjectTracker()
+        let swapped = Person(box: second.box, face: first.face)
+        #expect(tracker.likeness(first, swapped) > tracker.likeness(second, swapped))
     }
 
     @Test("a new subject gets a fresh judgement", arguments: [0.42, 0.45, 0.5, 0.55, 0.58])

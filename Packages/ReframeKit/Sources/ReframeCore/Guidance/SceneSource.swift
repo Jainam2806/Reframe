@@ -6,6 +6,23 @@ public protocol SceneSource: Sendable {
     func setHold(_ hold: DeviceHold) async
 }
 
+/// Says when to look for things as well as people, which is the slowest part of reading a scene.
+public struct ObjectPace: Sendable {
+    /// Next to someone large, looking now and then is enough to remember the landmark they walk past.
+    private static let rest = 0.25
+    private var lastLook = -Double.infinity
+
+    public init() {}
+
+    public mutating func shouldLook(in scene: SceneReading) -> Bool {
+        // The clock starts over when the camera changes.
+        let isRested = scene.time - lastLook >= Self.rest || scene.time < lastLook
+        guard isRested || !scene.hasClearSubject else { return false }
+        lastLook = scene.time
+        return true
+    }
+}
+
 /// How hard to work, given how warm the phone is.
 public enum AnalysisPace {
     public enum Heat: Int, Comparable, Sendable {

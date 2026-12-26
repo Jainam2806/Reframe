@@ -108,6 +108,43 @@ struct LivelySceneTests {
         #expect(states.last?.isAligned == true)
     }
 
+    @Test("tall people walking past a landmark change nothing either", arguments: [0.45, 0.6])
+    func tallWalkerAndLandmark(height: Double) {
+        let palace = FrameRect(x: 0.2, y: 0.25, width: 0.6, height: 0.45)
+        var pace = ObjectPace()
+        let states = Play.watch(seconds: 9) { time, random in
+            let x = -0.2 + (time - 2) * 0.25
+            let walker = Figure(x: x, top: 0.95 - height, height: height)
+            var scene = SceneReading(time: time)
+            if (0...1).contains(x) {
+                scene.faces = [Play.shaken(walker.face, by: 0.003, &random)]
+                scene.bodies = [Play.shaken(walker.body, by: 0.005, &random)]
+            }
+            if pace.shouldLook(in: scene) {
+                scene.objects = [Subject(object: Play.shaken(palace, by: 0.006, &random))]
+            }
+            return scene
+        }
+        #expect(Play.story(states).count <= 3, "\(Play.story(states))")
+        #expect(states.last?.isAligned == true)
+    }
+
+    @Test("a drifting hand still finds a friend who stands in front of a landmark", arguments: [0.0, 0.05, 0.08])
+    func slowDrift(speed: Double) throws {
+        let palace = FrameRect(x: 0.1, y: 0.15, width: 0.8, height: 0.5)
+        let states = Play.watch(seconds: 5) { time, random in
+            let friend = Figure(x: 0.7 - time * speed, top: 0.55, height: 0.35)
+            return SceneReading(
+                time: time,
+                faces: time > 1 ? [Play.shaken(friend.face, by: 0.003, &random)] : [],
+                bodies: time > 1 ? [Play.shaken(friend.body, by: 0.005, &random)] : [],
+                objects: [Subject(object: palace)]
+            )
+        }
+        let subject = try #require(states[Int(3.5 * 12)].subject)
+        #expect(subject.width < 0.2)
+    }
+
     @Test("a friend who stops in front of a landmark takes over")
     func friendAndLandmark() throws {
         let palace = FrameRect(x: 0.1, y: 0.15, width: 0.8, height: 0.5)
@@ -147,6 +184,61 @@ struct LivelySceneTests {
         #expect(!strangerWasTheSubject)
         #expect(states.last?.isAligned == true)
         #expect(states.allSatisfy { $0.advice == nil })
+    }
+
+    @Test("turning from a landmark to a friend switches quickly, although the friend stands out as a thing too")
+    func fromLandmarkToFriend() {
+        let palace = FrameRect(x: 0.1, y: 0.15, width: 0.8, height: 0.5)
+        let friend = Figure(x: 0.4, top: 0.2, height: 0.7)
+        var tracker = SubjectTracker()
+        var kinds: [Subject.Kind?] = []
+        for frame in 0..<24 {
+            let time = Double(frame) / 12
+            var scene = SceneReading(time: time, objects: [Subject(object: palace)])
+            if time >= 1 {
+                scene = SceneReading(
+                    time: time,
+                    faces: [friend.face],
+                    bodies: [friend.body],
+                    objects: [Subject(object: friend.body)]
+                )
+            }
+            kinds.append(tracker.update(scene)?.subject.kind)
+        }
+        #expect(kinds[5] == .object)
+        #expect(kinds[Int(1.75 * 12)] == .people)
+    }
+
+    @Test("a taller stranger who crosses in front does not join", arguments: [0.15, 0.2, 0.25, 0.4])
+    func tallerWalker(speed: Double) {
+        let friend = Figure(x: 0.5, top: 0.3, height: 0.6)
+        for seed in 1...4 {
+            let states = Play.watch(seconds: 1.4 / speed, seed: UInt64(seed)) { time, random in
+                let walker = Figure(x: -0.2 + time * speed, top: 0.27, height: 0.65)
+                let isInView = (0.02...0.98).contains(walker.face.centre.x)
+                let people = [friend] + (isInView ? [walker] : [])
+                return SceneReading(
+                    time: time,
+                    faces: people.map { Play.shaken($0.face, by: 0.003, &random) },
+                    bodies: people.map { Play.shaken($0.body, by: 0.005, &random) }
+                )
+            }
+            let wrong = states.dropFirst(6).filter { abs(($0.subject?.centre.x ?? 0) - 0.5) > 0.06 }
+            #expect(wrong.count <= 2, "seed \(seed): \(wrong.count) frames")
+        }
+    }
+
+    @Test("a smaller friend in the same place is not taken for the one who left")
+    func smallerFriendInTheSamePlace() throws {
+        let near = Figure(x: 0.5, top: 0.05, height: 0.9)
+        let far = Figure(x: 0.5, top: 0.4, height: 0.4)
+        let states = Play.watch(seconds: 3) { time, _ in
+            if time < 1 { return SceneReading(time: time, faces: [near.face], bodies: [near.body]) }
+            if time < 1.35 { return SceneReading(time: time) }
+            return SceneReading(time: time, faces: [far.face], bodies: [far.body])
+        }
+        let subject = try #require(states[Int(1.75 * 12)].subject)
+        #expect(subject.height < 0.5)
     }
 
     @Test("after turning to someone else, the advice is about them right away")

@@ -31,8 +31,8 @@ public struct LevelTracker: Sendable {
         /// and the wider ones to stop calling it that.
         public var crooked = 2.5...14.0
         public var stillCrooked = 1.5...16.0
-        /// How many readings in a row it takes, so that turning the phone does not count.
-        public var crookedReadings = 6
+        /// How many readings in a row it takes, about half a second, so that turning the phone does not count.
+        public var crookedReadings = 15
 
         public init() {}
     }

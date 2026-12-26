@@ -82,10 +82,15 @@ struct LevelTests {
 
     @Test("turning the phone on its side is not a crooked horizon")
     func quickTurn() {
-        var level = LevelTracker()
-        for step in 0...18 {
-            _ = level.update(upright(turned: Double(step) * 5))
-            #expect(!level.isCrooked)
+        for seconds in [0.4, 0.8, 1.2, 1.6] {
+            var level = LevelTracker()
+            let readings = Int(seconds * 30)
+            for reading in 0...readings {
+                // A hand starts slowly and stops slowly.
+                let turned = 45 * (1 - cos(.pi * Double(reading) / Double(readings)))
+                _ = level.update(upright(turned: turned))
+                #expect(!level.isCrooked, "in a turn of \(seconds) seconds")
+            }
         }
     }
 

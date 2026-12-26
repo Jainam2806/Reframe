@@ -8,7 +8,7 @@ v0.1 needs advice that is calm, explainable and testable without a phone. The bu
 
 ## Decision
 
-- **Subjects come from Apple's Vision models:** faces and bodies first, and objectness saliency until someone is large enough to be the subject for certain. smartcrop's own skin and edge detection would repeat that work less well, so none of it is ported.
+- **Subjects come from Apple's Vision models:** faces and bodies first, and objectness saliency in every frame until someone is large enough to be the subject for certain. After that it runs four times a second, to remember the landmark people walk past. smartcrop's own skin and edge detection would repeat that work less well, so none of it is ported.
 - **Rules place the subject.** Each option puts it on a third or in the middle and is scored for fit, head and foot room and the length of the move.
 - **Aim first, then walk.** Errors are measured at the middle of the suggested frame, because walking straight ahead keeps that point still. Measured at the subject, every step closer undid the aim before it. 300 simulated starts now all end lined up within eight changes of advice. So do 200 with a brisk hand that reacts a quarter of a second late, at 12 frames a second, and nearly all at 5.
 - **The level comes from gravity.** It works in fog, indoors and at night, where there is no horizon to find. Finding the horizon in the picture can be added later for boats and slopes.
