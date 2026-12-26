@@ -44,7 +44,7 @@ struct PictureSurface<Picture: View>: View {
                             .task(id: isDragging || shooting.brightness != 0) {
                                 // A photo made brighter keeps its sun, or nobody would know why it looks that way.
                                 guard !isDragging, shooting.brightness == 0 else { return }
-                                try? await Task.sleep(for: .seconds(2))
+                                try? await Task.sleep(for: shooting.markTime)
                                 if !Task.isCancelled { shooting.fadeFocus(mark) }
                             }
                     }

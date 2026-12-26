@@ -32,14 +32,15 @@ struct ReframeApp: App {
                     scene: SimulatedSceneSource(launchArguments: arguments)
                 )
             )
-            _shooting = State(
-                initialValue: ShootingModel(
-                    camera: camera,
-                    saver: SimulatedPhotoSaver(launchArguments: arguments),
-                    finisher: PhotoFinisher(),
-                    eyes: SimulatedEyeReader(launchArguments: arguments)
-                )
+            let shooting = ShootingModel(
+                camera: camera,
+                saver: SimulatedPhotoSaver(launchArguments: arguments),
+                finisher: PhotoFinisher(),
+                eyes: SimulatedEyeReader(launchArguments: arguments)
             )
+            // `--marks=stay` keeps the mark of a tap on the screen.
+            if arguments.contains("--marks=stay") { shooting.markTime = .seconds(60) }
+            _shooting = State(initialValue: shooting)
         }
 
         private var picture: some View { StillLookPreview { SimulatedScene() } }
