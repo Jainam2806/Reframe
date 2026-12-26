@@ -77,6 +77,7 @@ struct LivelySceneTests {
             case .tiltDown: tilt += step * width
             case .comeCloser, .zoomIn: width *= 1 - step
             case .stepBack, .zoomOut: width *= 1 + step
+            case .turnSideways: break
             }
         }
         return (false, Play.story(states))
@@ -188,7 +189,7 @@ struct LivelySceneTests {
 
     @Test("turning from a landmark to a friend switches quickly, although the friend stands out as a thing too")
     func fromLandmarkToFriend() {
-        let palace = FrameRect(x: 0.1, y: 0.15, width: 0.8, height: 0.5)
+        let palace = FrameRect(x: 0.15, y: 0.15, width: 0.7, height: 0.5)
         let friend = Figure(x: 0.4, top: 0.2, height: 0.7)
         var tracker = SubjectTracker()
         var kinds: [Subject.Kind?] = []

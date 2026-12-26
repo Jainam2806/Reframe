@@ -8,6 +8,7 @@ public enum GuidanceWords {
             // Turning the phone moves a mirrored picture the other way, and sliding it moves it the right way.
             return advice.isSmall ? "Phone a bit \(direction)" : "Phone \(direction)"
         }
+        if side == .front, advice.move == .stepBack { return "Phone further" }
         return switch (advice.move, advice.isSmall) {
         case (.turnLeft, false): "Aim left"
         case (.turnLeft, true): "A bit left"
@@ -25,6 +26,7 @@ public enum GuidanceWords {
         case (.stepBack, true): "A bit back"
         case (.zoomOut, false): "Zoom out"
         case (.zoomOut, true): "Zoom out a bit"
+        case (.turnSideways, _): "Turn sideways"
         }
     }
 
@@ -44,6 +46,7 @@ public enum GuidanceWords {
 
     public static func spoken(for move: Move, side: CameraSide = .back) -> String {
         if side == .front, let direction = direction(of: move) { return "Move the phone \(direction)" }
+        if side == .front, move == .stepBack { return "Hold the phone further away" }
         return switch move {
         case .turnLeft: "Turn the phone to the left"
         case .turnRight: "Turn the phone to the right"
@@ -51,8 +54,9 @@ public enum GuidanceWords {
         case .tiltDown: "Tilt the phone down"
         case .comeCloser: "Come closer"
         case .zoomIn: "Zoom in"
-        case .stepBack: "Step back"
+        case .stepBack: "Step back, and look behind you first"
         case .zoomOut: "Zoom out"
+        case .turnSideways: "Turn the phone sideways"
         }
     }
 
@@ -62,7 +66,7 @@ public enum GuidanceWords {
         case .turnRight: "right"
         case .tiltUp: "up"
         case .tiltDown: "down"
-        case .comeCloser, .zoomIn, .stepBack, .zoomOut: nil
+        case .comeCloser, .zoomIn, .stepBack, .zoomOut, .turnSideways: nil
         }
     }
 }

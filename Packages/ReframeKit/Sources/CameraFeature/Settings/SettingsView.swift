@@ -27,6 +27,8 @@ struct SettingsView: View {
                         Text("Centre").tag(GridStyle.centre)
                         Text("Off").tag(GridStyle.off)
                     }
+                } footer: {
+                    Text("When it says to step back, look behind you first.")
                 }
                 Section {
                     Picker("Border", selection: $guide.preferences.border) {

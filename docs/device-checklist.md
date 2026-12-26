@@ -27,6 +27,11 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] A friend far away in a wide landscape gets no advice to come closer
 - [ ] Someone seen from behind counts as a person
 - [ ] Two or three people together are framed as one group, also in a selfie
+- [ ] The shutter stays dark while the outer people of a group are cut off, also in a selfie
+- [ ] A long row of friends in an upright picture gets "Turn sideways" once
+- [ ] The shutter stays lit while friends jump
+- [ ] A friend who is tiny in front of a mountain is found and goes to one side. Note how far away they still are found.
+- [ ] A friend in the middle of a doorway, an arch or a temple front may stay in the middle. In front of open views they still go to a third.
 - [ ] A stranger walking past does not take the advice away from your friend
 - [ ] An empty wall or a plain sky gives no advice
 - [ ] The level agrees with a real horizon within half a degree

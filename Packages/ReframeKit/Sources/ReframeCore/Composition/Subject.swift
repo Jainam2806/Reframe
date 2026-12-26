@@ -15,6 +15,9 @@ public struct Person: Equatable, Sendable {
         max(box.height, (face?.height ?? 0) * Self.facesPerBody)
     }
 
+    /// Too small to be what the photo is about, unless they are alone in a wide view.
+    var isTiny: Bool { stature < PeopleFinder.smallestBody }
+
     /// A standing adult is about this many Vision face boxes tall.
     static let facesPerBody = 7.5
 }
@@ -34,6 +37,8 @@ public struct Subject: Equatable, Sendable {
     public var confidence: Double
     /// False when the box is only a guess around a tap. Nothing can be said about its size then.
     public var isSizeKnown = true
+    /// They stand on the mirror line of a place that is the same on both sides.
+    public var isOnAxis = false
 
     /// Someone, or a group standing together.
     public init(people: [Person]) {
@@ -48,6 +53,26 @@ public struct Subject: Equatable, Sendable {
         self.box = box
         people = []
         self.confidence = confidence
+    }
+
+    /// True when people run out of the picture and aiming cannot bring them back: they are cut off at both sides, or at
+    /// one side with no room left at the other.
+    /// A detector ends its boxes at the edge of the picture, so the width of the group never shows this.
+    /// - Parameter margin: How close to the edge still counts, in shares of the picture.
+    func losesPeople(margin: Double) -> Bool {
+        guard kind == .people, people.count > 1 else { return false }
+        func isCut(_ person: Person, room: (FrameRect) -> Double) -> Bool {
+            guard room(person.box) <= margin else { return false }
+            // A shoulder may go in a close photo. A face right at the edge means half a person is missing.
+            // Without a face a close pair gets the same freedom.
+            return person.face.map { room($0) < $0.width * 0.5 } ?? (people.count > 2 || person.box.maxY < 0.95)
+        }
+        let isCutLeft = people.contains { isCut($0) { $0.x } }
+        let isCutRight = people.contains { isCut($0) { 1 - $0.maxX } }
+        // Two people cut off at one side fit after aiming.
+        guard people.count > 2 else { return isCutLeft && isCutRight }
+        let spare = 0.1
+        return isCutLeft && 1 - box.maxX <= spare || isCutRight && box.x <= spare
     }
 
     /// The height of the largest single face. A group is not one tall face.
@@ -80,6 +105,8 @@ public struct SceneReading: Equatable, Sendable {
     public var tracked: FrameRect?
     /// How restless the background is, 0 to 1, when somebody looked. Only products care.
     public var clutter: Double?
+    /// The mirror line of the place, when somebody looked. A strength of 0 means there is none.
+    public var symmetry: Symmetry?
     /// The zoom this frame was taken with, 1 for the main lens.
     public var zoom: Double
     /// How the phone was held for this frame, if the source knows.
@@ -93,6 +120,7 @@ public struct SceneReading: Equatable, Sendable {
         objects: [Subject] = [],
         tracked: FrameRect? = nil,
         clutter: Double? = nil,
+        symmetry: Symmetry? = nil,
         zoom: Double = 1,
         hold: DeviceHold? = nil
     ) {
@@ -103,6 +131,7 @@ public struct SceneReading: Equatable, Sendable {
         self.objects = objects
         self.tracked = tracked
         self.clutter = clutter
+        self.symmetry = symmetry
         self.zoom = zoom
         self.hold = hold
     }
@@ -113,6 +142,19 @@ public struct SceneReading: Equatable, Sendable {
     /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.
     public var people: [Person] { PeopleFinder.people(faces: faces, bodies: bodies) }
 
+    var withoutPeople: SceneReading {
+        var scene = self
+        scene.faces = []
+        scene.bodies = []
+        return scene
+    }
+
+    /// People too small for that. One or two of them alone still give a wide view its scale.
+    var tinyPeople: [Person] {
+        bodies.filter { (PeopleFinder.tiniestBody..<PeopleFinder.smallestBody).contains($0.height) }
+            .map { Person(box: $0) }
+    }
+
     /// Someone large enough to be what the photo is about, whatever else is in it.
     public var hasClearSubject: Bool { people.contains { $0.stature >= PeopleFinder.surelyTheSubject } }
 }
@@ -122,6 +164,8 @@ enum PeopleFinder {
     /// Shares of the picture's height. Smaller than this is a passer-by in the distance.
     static let smallestFace = 0.025
     static let smallestBody = 0.12
+    /// Smaller than this could be anything.
+    static let tiniestBody = 0.05
     /// Someone this tall is what the photo is about, whatever else is in it.
     static let surelyTheSubject = 0.4
 

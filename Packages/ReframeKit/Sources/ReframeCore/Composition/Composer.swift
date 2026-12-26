@@ -31,6 +31,8 @@ public struct FrameSuggestion: Equatable, Sendable {
         var isInAView = false
         var isCutOff = false
         var losesFeet = false
+        /// People at both sides are cut off.
+        var losesPeople = false
         /// Where down the frame an object goes.
         var row: Double?
     }
@@ -62,6 +64,10 @@ public enum Composer {
         /// Bodies are measured with a tremble, and advice must not tremble along.
         public var stubbornness = 0.12
         public var objectSize = 0.28...0.68
+        /// How close to the edge a person has to be to count as cut off, and to stop counting.
+        public var cutAtTheSide = 0.012...0.035
+        /// How much more has to come into the picture then. Nobody can see how much is missing.
+        public var roomForPeople = 1.25
         /// The most it asks for at once. Further than this is a different photo.
         public var scaleLimits = 0.35...1.6
         /// A body box this close to the bottom means the legs run out of the picture.
@@ -72,6 +78,8 @@ public enum Composer {
         /// What a centred subject scores next to one on a thirds line, when small and when large.
         public var centreWhenSmall = 0.72
         public var centreWhenLarge = 1.02
+        /// What the thirds lose when the subject stands on the mirror line of a doorway or a temple front.
+        public var offAxis = 0.35
         /// How much a longer move costs, so the nearest good framing wins.
         public var moveCost = 0.45
 
@@ -142,9 +150,8 @@ public enum Composer {
         // A selfie at arm's length belongs in the middle.
         let width = max(subject.box.width, (subject.faceHeight ?? 0) * 2)
         let share = side == .front ? 1 : min(1, width / scale / 0.5)
-        return column == .centre
-            ? tuning.centreWhenSmall + (tuning.centreWhenLarge - tuning.centreWhenSmall) * share
-            : 1 - 0.25 * share
+        guard column == .centre else { return 1 - 0.25 * share - (subject.isOnAxis ? tuning.offAxis : 0) }
+        return tuning.centreWhenSmall + (tuning.centreWhenLarge - tuning.centreWhenSmall) * share
     }
 
     private static func row(
@@ -203,6 +210,12 @@ public enum Composer {
                 side == .front
                 ? SizeAdvice() : peopleAdvice(for: subject, isCutOff: isCutOff, after: previous, tuning: tuning)
             advice.choices.isCutOff = isCutOff
+            let margin = tuning.cutAtTheSide
+            if subject.losesPeople(margin: previous.losesPeople ? margin.upperBound : margin.lowerBound) {
+                advice.scale = max(advice.scale, tuning.roomForPeople)
+                advice.needsRoom = true
+                advice.choices.losesPeople = true
+            }
             return advice
         }
     }

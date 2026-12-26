@@ -1,67 +1,5 @@
 import Foundation
 
-/// One thing to do with the phone.
-public enum Move: Equatable, Sendable, CaseIterable {
-    case turnLeft, turnRight, tiltUp, tiltDown, comeCloser, zoomIn, stepBack, zoomOut
-
-    /// True for the moves that change how large the subject is.
-    public var isSizing: Bool {
-        switch self {
-        case .comeCloser, .zoomIn, .stepBack, .zoomOut: true
-        case .turnLeft, .turnRight, .tiltUp, .tiltDown: false
-        }
-    }
-}
-
-/// What the guidance overlay shows.
-public struct GuidanceState: Equatable, Sendable {
-    public struct Advice: Equatable, Sendable {
-        public var move: Move
-        /// How far to go: 1 for a long way, near 0 when almost there.
-        public var amount: Double
-        /// True for the last bit of the way, which gets gentler words.
-        public var isSmall: Bool
-
-        public init(move: Move, amount: Double, isSmall: Bool = false) {
-            self.move = move
-            self.amount = amount
-            self.isSmall = isSmall
-        }
-    }
-
-    /// The subject, in the picture as the person sees it.
-    public var subject: FrameRect?
-    public var frame: FrameRect?
-    public var advice: Advice?
-    public var isAligned: Bool
-    /// The camera in use. The front one has its own words.
-    public var side: CameraSide
-    /// True when the person tapped this subject.
-    public var isChosen: Bool
-    /// True when the background takes attention away from a product.
-    public var isBackdropBusy: Bool
-
-    public init(
-        subject: FrameRect? = nil,
-        frame: FrameRect? = nil,
-        advice: Advice? = nil,
-        isAligned: Bool = false,
-        side: CameraSide = .back,
-        isChosen: Bool = false,
-        isBackdropBusy: Bool = false
-    ) {
-        self.subject = subject
-        self.frame = frame
-        self.advice = advice
-        self.isAligned = isAligned
-        self.side = side
-        self.isChosen = isChosen
-        self.isBackdropBusy = isBackdropBusy
-    }
-
-    public static let nothing = GuidanceState()
-}
-
 /// Turns what the camera sees into calm, one-at-a-time advice.
 ///
 /// Feed it every reading. It never talks to the camera or the screen, so tests can play whole scenes through it.
@@ -98,6 +36,30 @@ public struct GuidanceEngine: Sendable {
         /// The share of a background with edges in it that is called busy, and the share where it is calm again.
         public var busyBackdrop = 0.2...0.28
 
+        /// A jump lifts head and feet by at least this much, and is over after this many seconds.
+        public var jumpHeight = 0.02
+        public var jumpTime = 0.9
+        /// A row of at least this many people, this wide and this low, fits better in a picture held sideways.
+        public var rowOfPeople = 3
+        public var rowWidth = 0.85
+        public var rowHeight = 0.45
+        /// Seconds that turning the phone is suggested. Whoever keeps it upright has a reason to.
+        public var turnOffer = 4.0
+        /// How much a row that got the suggestion may differ from those limits before it goes away.
+        public var rowSlack = 0.05
+        /// Seconds with nobody in view after which a new row gets the suggestion again.
+        public var newScene = 5.0
+        /// A place this alike on both sides is symmetrical, and stops being it below the first.
+        public var symmetry = 0.65...0.85
+        /// How close to the mirror line somebody stands on it, and where they have left it.
+        public var axisReach = 0.07...0.11
+        /// Seconds that people who are cut off hold back the light. After that there is no more room to be had, or
+        /// they are strangers. An arm is at its longest sooner.
+        public var roomPatience = 8.0
+        public var frontRoomPatience = 4.0
+        /// Seconds without anybody cut off after which the next time counts from the start.
+        public var roomMemory = 4.0
+
         public init() {}
     }
 
@@ -113,54 +75,69 @@ public struct GuidanceEngine: Sendable {
     private var lastSure = -Double.infinity
     private var isAligned = false
     private var isBackdropBusy = false
+    private var jump = JumpWatch()
+    /// When turning the phone was first suggested. It is said once and not again for the same scene.
+    private var turnSince: Double?
+    private var lastSubject: Double?
+    private var axis = AxisWatch()
+    private var room = RoomWatch()
 
     public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil) {
         self.tuning = tuning
         self.product = product
         var tracking = tuning.tracker
         // A product is cut out exactly, so its size says nothing about whether it is one.
-        if product != nil { tracking.objectArea = 0.0008...1 }
+        if product != nil {
+            tracking.objectArea = 0.0008...1
+            tracking.objectWidth = 1...1
+        }
         tracker = SubjectTracker(tuning: tracking)
     }
 
     /// - Parameter isStraight: False while the horizon is visibly tilted, which is not the moment to shoot.
     public mutating func update(_ scene: SceneReading, isStraight: Bool = true) -> GuidanceState {
-        var scene = scene
-        if product != nil {
-            // A hand or a face near the product is not what the photo is about.
-            scene.faces = []
-            scene.bodies = []
-        }
+        // A hand or a face near a product is not what the photo is about.
+        let scene = product == nil ? scene : scene.withoutPeople
+        if scene.zoom != zoom { jump.land() }
         zoom = scene.zoom
         guard let result = tracker.update(scene) else {
-            // The tracker keeps its memory, because someone who is covered comes back.
-            let tracker = tracker
-            reset()
-            self.tracker = tracker
+            forgetScene(in: scene)
             return GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
         }
         // A new group may belong somewhere else, so the old place loses its advantage.
-        if result.hasChanged { last = nil }
-        let subject = result.subject
-        let suggestion =
-            product.map {
-                Composer.product(
-                    subject,
-                    style: $0,
-                    pictureRatio: scene.pictureRatio,
-                    keeping: last,
-                    tuning: tuning.composer
-                )
-            } ?? Composer.suggest(for: subject, side: scene.side, keeping: last, tuning: tuning.composer)
+        if result.hasChanged {
+            last = nil
+            jump.land()
+        }
+        lastSubject = scene.time
+        var subject = result.subject
+        let wasOnAxis = axis.isHeld
+        subject.isOnAxis = axis.holds(subject, symmetry: scene.symmetry, tuning: tuning)
+        // The middle was only better because of the mirror line.
+        if wasOnAxis, !subject.isOnAxis { last = nil }
+        let suggestion = suggestion(for: subject, in: scene)
         last = suggestion
-        if let clutter = scene.clutter {
-            let limits = tuning.busyBackdrop
-            isBackdropBusy = clutter >= (isBackdropBusy ? limits.lowerBound : limits.upperBound)
+        room.wait(for: subject, isCut: suggestion.choices.losesPeople, in: scene, tuning: tuning)
+        if let clutter = scene.clutter { judgeBackdrop(clutter) }
+
+        if isRowInUprightPicture(subject, in: scene) {
+            move = nil
+            isAligned = false
+            closeSince = nil
+            return GuidanceState(
+                subject: subject.box,
+                advice: GuidanceState.Advice(move: .turnSideways, amount: 1),
+                side: scene.side,
+                isChosen: tracker.isFollowingAChoice
+            )
         }
 
         let errors = errors(of: suggestion)
+        let isJumping = isAligned && jump.isUp(subject, at: scene.time, tuning: tuning)
+        if !isAligned { jump.land() }
         updateAlignment(
-            error: errors.map(\.size).max() ?? 0,
+            // Only up and down are forgiven, or a phone that moves away would keep the light.
+            error: errors.filter { !isJumping || !$0.move.isUpOrDown }.map(\.size).max() ?? 0,
             isSure: result.isFresh,
             isStraight: isStraight,
             at: scene.time
@@ -176,6 +153,41 @@ public struct GuidanceEngine: Sendable {
         )
     }
 
+    private mutating func judgeBackdrop(_ clutter: Double) {
+        let limits = tuning.busyBackdrop
+        isBackdropBusy = clutter >= (isBackdropBusy ? limits.lowerBound : limits.upperBound)
+    }
+
+    /// Nobody is in view.
+    private mutating func forgetScene(in scene: SceneReading) {
+        // The tracker keeps its memory, because someone who is covered comes back.
+        let before = self
+        reset()
+        tracker = before.tracker
+        guard let lastSubject = before.lastSubject, scene.time - lastSubject < tuning.newScene else { return }
+        // The place is still the same one.
+        self.lastSubject = lastSubject
+        turnSince = before.turnSince
+        axis = before.axis
+        if let symmetry = scene.symmetry { axis.note(symmetry, tuning: tuning) }
+        room = before.room
+    }
+
+    private func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
+        guard let product else {
+            var composer = tuning.composer
+            if room.isAccepted { composer.cutAtTheSide = -1 ... -1 }
+            return Composer.suggest(for: subject, side: scene.side, keeping: last, tuning: composer)
+        }
+        return Composer.product(
+            subject,
+            style: product,
+            pictureRatio: scene.pictureRatio,
+            keeping: last,
+            tuning: tuning.composer
+        )
+    }
+
     /// Makes what is at this place the subject, in the picture as the person sees it.
     public mutating func choose(at place: FramePoint) { tracker.choose(at: place) }
 
@@ -188,6 +200,21 @@ public struct GuidanceEngine: Sendable {
     /// Forget everything, for example when the person turns the phone or switches cameras.
     public mutating func reset() {
         self = GuidanceEngine(tuning: tuning, product: product)
+    }
+
+    // MARK: - Moments
+
+    private mutating func isRowInUprightPicture(_ subject: Subject, in scene: SceneReading) -> Bool {
+        let isOffered = turnSince.map { scene.time - $0 < tuning.turnOffer } ?? false
+        // Someone who is walking is not interrupted.
+        guard isOffered || turnSince == nil && !isAligned && move?.isSizing != true else { return false }
+        let slack = isOffered ? tuning.rowSlack : 0
+        guard scene.hold == .portrait, subject.people.count >= tuning.rowOfPeople,
+            subject.box.width >= tuning.rowWidth - slack,
+            let tallest = subject.people.map(\.stature).max(), tallest <= tuning.rowHeight + slack
+        else { return false }
+        turnSince = turnSince ?? scene.time
+        return true
     }
 
     // MARK: - Advice

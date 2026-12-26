@@ -132,8 +132,10 @@ struct PeopleFollower: Sendable {
             freePeople.remove(match)
             tracks[index].absorb(people[match], at: time, tuning: tuning)
         }
+        // Tiny figures in the distance keep nobody company.
+        let company = people.filter { !$0.isTiny }.count
         for index in tracks.indices where tracks[index].lastSeen == time {
-            tracks[index].wasAlone = people.count == 1
+            tracks[index].wasAlone = company <= 1
         }
         tracks = tracks.filter { time - $0.lastSeen <= patience(for: $0, among: people, group: group, chosen: chosen) }
         for index in freePeople.sorted() {

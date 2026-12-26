@@ -38,6 +38,8 @@ struct SubjectTracker: Sendable {
     private var members: Set<Int> = []
     private var thing: Thing?
     private var rivalSince: Double?
+    /// When more than two tiny people were last in the picture.
+    private var crowdSeen = -Double.infinity
 
     init(tuning: TrackerTuning = TrackerTuning()) {
         self.tuning = tuning
@@ -55,7 +57,9 @@ struct SubjectTracker: Sendable {
             }
         }
         zoom = scene.zoom
-        follower.update(scene.people, at: scene.time, group: members, chosen: chosenPerson)
+        let tiny = scene.tinyPeople
+        if tiny.count > 2 { crowdSeen = scene.time }
+        follower.update(scene.people + tiny, at: scene.time, group: members, chosen: chosenPerson)
         if let wish { settle(wish, in: scene) }
         if let choice { return follow(choice, in: scene) }
         let before = members
@@ -99,7 +103,10 @@ struct SubjectTracker: Sendable {
         // Where people overlap, the smallest one at that place is the one that was hard to hit by accident.
         let person =
             tracks
-            .filter { scene.time - $0.lastSeen <= tuning.patience && $0.person.box.contains(place) }
+            // Someone tiny is followed by their looks, which works better at that size.
+            .filter {
+                scene.time - $0.lastSeen <= tuning.patience && $0.person.box.contains(place) && !$0.person.isTiny
+            }
             .min { $0.person.box.area < $1.person.box.area }
         if let person {
             choice = .person(person.number)
@@ -178,7 +185,11 @@ struct SubjectTracker: Sendable {
         guard !members.isEmpty else {
             // Nobody yet: the tallest person and everyone about as tall start together.
             // A thing that has the guidance keeps it while people only walk past.
-            let candidates = thing == nil ? tracks : tracks.filter { isStaying($0, at: time) }
+            var candidates = tracks.filter { !$0.person.isTiny && (thing == nil || isStaying($0, at: time)) }
+            if candidates.isEmpty, thing == nil, time - crowdSeen > tuning.crowdMemory {
+                // Someone tiny may be a stranger in the distance, so they have to stay for a moment too.
+                candidates = tracks.filter { $0.person.isTiny && isStaying($0, at: time) }
+            }
             guard let tallest = candidates.map(\.person.stature).max() else { return }
             members = Set(candidates.filter { $0.person.stature >= tallest * join }.map(\.number))
             return
@@ -188,7 +199,7 @@ struct SubjectTracker: Sendable {
             let share = track.person.stature / max(tallest, 0.001)
             if members.contains(track.number) {
                 if share < leave { members.remove(track.number) }
-            } else if share >= join, isStaying(track, at: time) {
+            } else if share >= join, !track.person.isTiny, isStaying(track, at: time) {
                 members.insert(track.number)
             }
         }
@@ -204,6 +215,10 @@ struct SubjectTracker: Sendable {
         let found =
             objects
             .filter { $0.confidence >= tuning.objectConfidence && tuning.objectArea.contains($0.box.area) }
+            .filter { object in
+                let isCurrent = thing.map { $0.box.overlap(with: object.box) >= tuning.sameThing } ?? false
+                return object.box.width <= (isCurrent ? tuning.objectWidth.upperBound : tuning.objectWidth.lowerBound)
+            }
             // People stand out too, and they are followed as people.
             .filter { object in tracks.allSatisfy { $0.person.box.overlap(with: object.box) < tuning.samePerson } }
             .max { $0.confidence * $0.box.area.squareRoot() < $1.confidence * $1.box.area.squareRoot() }

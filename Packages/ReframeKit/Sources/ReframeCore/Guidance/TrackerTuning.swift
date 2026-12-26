@@ -29,8 +29,13 @@ public struct TrackerTuning: Sendable {
     /// A thing that covers a person this well is that person.
     public var samePerson = 0.4
     public var objectConfidence = 0.5
+    /// One or two tiny people have to be alone for this long. More of them are a crowd and not a friend in a view.
+    public var crowdMemory = 3.0
     /// Something that fills the picture is a background. Something tiny is a detail.
     public var objectArea = 0.008...0.8
+    /// Something this wide fills the picture from side to side, like a range of mountains or a plate. It has no better
+    /// place to go to. Below the first it gets guidance, and it loses it above the second.
+    public var objectWidth = 0.72...0.8
 
     /// The size of what is followed after a tap on something that no detector knows.
     public var tapSize = 0.2
