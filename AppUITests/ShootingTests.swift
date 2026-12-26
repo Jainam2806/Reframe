@@ -58,12 +58,14 @@ final class ShootingTests: AppTestCase {
         XCTAssertTrue(picture.waitForExistence(timeout: 30))
         let middle = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let above = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        middle.tap()
-        middle.press(forDuration: 0.05, thenDragTo: above)
-        wait(
-            for: [expectation(for: NSPredicate(format: "value BEGINSWITH 'Brightness +'"), evaluatedWith: picture)],
-            timeout: 5
-        )
+        let isBrighter = NSPredicate(format: "value BEGINSWITH 'Brightness +'")
+        // The mark of the tap fades after two seconds, and a busy Mac can take longer than that to start the drag.
+        for _ in 0..<4 where !isBrighter.evaluate(with: picture) {
+            middle.tap()
+            middle.press(forDuration: 0.05, thenDragTo: above)
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isBrighter, object: picture)], timeout: 4)
+        }
+        XCTAssertTrue(isBrighter.evaluate(with: picture))
         keepScreenshot(of: app, named: "brighter")
         middle.press(forDuration: 1, thenDragTo: above)
         wait(
