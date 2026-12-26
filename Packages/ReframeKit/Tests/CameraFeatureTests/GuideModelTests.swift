@@ -144,12 +144,24 @@ struct GuideModelTests {
         #expect(!model.guidance.isChosen)
 
         // The sky, where nobody stands.
-        model.choose(at: FramePoint(x: 0.2, y: 0.2))
+        model.choose(at: FramePoint(x: 0.2, y: 0.2), isAnything: true)
         while !model.guidance.isChosen { await Task.yield() }
         #expect(abs(try #require(model.guidance.subject).centre.x - 0.2) < 0.02)
 
         model.letGo()
         while model.guidance.isChosen { await Task.yield() }
+        watching.cancel()
+        await watching.value
+    }
+
+    @Test("says what to point at when nothing is found, until the first shot lined up", .timeLimit(.minutes(1)))
+    func hint() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource.empty, store: try store())
+        let watching = Task { await model.followScene() }
+        while model.caption == nil { await Task.yield() }
+        #expect(model.caption == "Point at a person or a view")
+        model.preferences.hasLinedUp = true
+        #expect(model.caption == nil)
         watching.cancel()
         await watching.value
     }

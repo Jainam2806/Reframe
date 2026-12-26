@@ -2,6 +2,7 @@
 public enum GuidanceWords {
     public static let aligned = "Now"
     public static let straighten = "Straighten"
+    public static let hold = "Hold still"
 
     public static func caption(for advice: GuidanceState.Advice, side: CameraSide = .back) -> String {
         if side == .front, let direction = direction(of: advice.move) {
@@ -34,14 +35,14 @@ public enum GuidanceWords {
     public static func caption(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return caption(for: advice, side: state.side) }
         if isCrooked { return straighten }
-        return state.isAligned ? aligned : nil
+        return state.isAligned ? aligned : state.isHolding ? hold : nil
     }
 
     /// The same line as a full sentence for VoiceOver, which has no picture to lean on.
     public static func spoken(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return spoken(for: advice.move, side: state.side) }
         if isCrooked { return "Straighten the phone" }
-        return state.isAligned ? "Lined up. Take the photo." : nil
+        return state.isAligned ? "Lined up. Take the photo." : state.isHolding ? hold : nil
     }
 
     public static func spoken(for move: Move, side: CameraSide = .back) -> String {

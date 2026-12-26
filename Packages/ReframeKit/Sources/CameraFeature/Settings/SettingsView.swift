@@ -20,6 +20,7 @@ struct SettingsView: View {
             Form {
                 Section {
                     Toggle("Guidance", isOn: $guide.preferences.showsGuidance)
+                        .accessibilityIdentifier("guidance")
                     Toggle("Level", isOn: $guide.preferences.showsLevel)
                     Picker("Grid", selection: $guide.preferences.grid) {
                         Text("Thirds").tag(GridStyle.thirds)

@@ -17,6 +17,8 @@ public struct CameraPreferences: Equatable, Sendable {
     public var usesTheAlbum: Bool
     /// The hidden measurements over the picture.
     public var showsDebug: Bool
+    /// Set after the first shot that lined up. From then on nobody has to be told how it works.
+    public var hasLinedUp = false
 
     public init(
         grid: GridStyle = .off,
@@ -65,6 +67,7 @@ public struct PreferencesStore {
         static let shopLook = "product.look"
         static let usesTheAlbum = "product.usesTheAlbum"
         static let showsDebug = "camera.showsDebug"
+        static let hasLinedUp = "guide.hasLinedUp"
     }
 
     private let defaults: UserDefaults
@@ -101,6 +104,7 @@ public struct PreferencesStore {
             preferences.product = product
         }
         preferences.showsDebug = defaults.bool(forKey: Key.showsDebug)
+        preferences.hasLinedUp = defaults.bool(forKey: Key.hasLinedUp)
         return preferences
     }
 
@@ -116,5 +120,6 @@ public struct PreferencesStore {
         defaults.set(preferences.usesTheAlbum, forKey: Key.usesTheAlbum)
         defaults.set(try? JSONEncoder().encode(preferences.product), forKey: Key.product)
         defaults.set(preferences.showsDebug, forKey: Key.showsDebug)
+        defaults.set(preferences.hasLinedUp, forKey: Key.hasLinedUp)
     }
 }

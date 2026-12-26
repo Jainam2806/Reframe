@@ -175,6 +175,24 @@ struct ChoiceTests {
         #expect(abs((back.last?.subject?.centre.x ?? 0) - 0.25) < 0.02)
     }
 
+    @Test("a single tap follows only what Reframe knows, and a tap on nothing keeps the choice")
+    func onlyKnown() {
+        var engine = GuidanceEngine()
+        engine.choose(at: FramePoint(x: 0.9, y: 0.1), isAnything: false)
+        #expect(play(&engine, from: 0, seconds: 0.5) { scene($0, [Self.left]) }.allSatisfy { !$0.isChosen })
+        #expect(engine.takeOrder() == nil)
+
+        engine.choose(at: Self.left.body.centre, isAnything: false)
+        #expect(play(&engine, from: 0.5, seconds: 0.5) { scene($0, [Self.left]) }.last?.isChosen == true)
+        engine.choose(at: FramePoint(x: 0.9, y: 0.1), isAnything: false)
+        #expect(play(&engine, from: 1, seconds: 0.5) { scene($0, [Self.left]) }.allSatisfy { $0.isChosen })
+
+        let vase = FrameRect(x: 0.6, y: 0.3, width: 0.3, height: 0.5)
+        engine.choose(at: vase.centre, isAnything: false)
+        _ = engine.update(SceneReading(time: 1.6, objects: [Subject(object: vase)]))
+        #expect(engine.takeOrder() == .start(vase))
+    }
+
     @Test("a tap on the sky says nothing about size")
     func sky() {
         var engine = GuidanceEngine()

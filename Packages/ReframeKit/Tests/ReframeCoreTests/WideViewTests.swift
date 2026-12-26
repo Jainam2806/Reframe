@@ -88,6 +88,20 @@ struct WideViewTests {
         #expect(states.allSatisfy { $0.isChosen && $0.subject.map { $0.centre.x < 0.4 } ?? false })
     }
 
+    @Test("a tap on a tiny friend means the friend and not the mountain behind them")
+    func tappedInFrontOfTheMountain() {
+        let friend = FrameRect(x: 0.45, y: 0.6, width: 0.04, height: 0.1)
+        let mountain = FrameRect(x: 0.2, y: 0.3, width: 0.6, height: 0.6)
+        var engine = GuidanceEngine()
+        engine.choose(at: friend.centre, isAnything: false)
+        _ = engine.update(SceneReading(time: 0, bodies: [friend], objects: [Subject(object: mountain)]))
+        guard case .start(let box) = engine.takeOrder() else {
+            Issue.record("nothing to follow")
+            return
+        }
+        #expect(box.overlap(with: friend) > 0.99)
+    }
+
     @Test("something as wide as the picture gets no advice, until it is tapped")
     func widerThanThePicture() {
         let range = Subject(object: FrameRect(x: 0.02, y: 0.3, width: 0.95, height: 0.3), confidence: 0.9)

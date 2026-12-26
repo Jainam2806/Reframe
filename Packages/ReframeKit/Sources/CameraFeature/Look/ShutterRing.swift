@@ -4,6 +4,7 @@ import SwiftUI
 /// The shutter button inside its ring of marks. The ring is the guide and the button always works.
 struct ShutterRing: View {
     let guide: GuideModel
+    let shotCount: Int
     let isEnabled: Bool
     let action: @MainActor () -> Void
 
@@ -20,11 +21,7 @@ struct ShutterRing: View {
         Button(action: action) {
             ZStack {
                 halo
-                RingMarks(fill: gauge.fill, heading: gauge.heading, turn: guide.hold.contentRotation)
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: gauge.fill)
-                    // A new direction fades in. Sweeping there would point at everything in between.
-                    .id(gauge.heading)
-                    .transition(.opacity)
+                if guide.preferences.showsGuidance { marks(gauge) }
                 face
                 glyph
             }
@@ -36,6 +33,7 @@ struct ShutterRing: View {
         .animation(reduceMotion ? nil : .settle, value: state.isAligned)
         .animation(.easeOut(duration: 0.15), value: gauge.heading)
         .sensoryFeedback(.impact(weight: .medium, intensity: 0.9), trigger: guide.lineUps)
+        .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.7), trigger: shotCount)
         // Light ticks while getting closer, for eyes that are on the subject. None on the way back.
         .sensoryFeedback(trigger: Int(gauge.fill * 5)) { old, new in
             new > old && state.advice != nil && old > 0 ? .selection : nil
@@ -44,6 +42,39 @@ struct ShutterRing: View {
         .accessibilityValue(guide.spokenLine ?? "")
         .accessibilityInputLabels(["Take photo", "Shutter", "Photo"])
         .accessibilityIdentifier("shutter")
+    }
+
+    /// The marks, and what they do in the moment everything is right: they snap inward and send one ring out.
+    private func marks(_ gauge: RingGauge) -> some View {
+        ZStack {
+            RingMarks(fill: gauge.fill, heading: gauge.heading, turn: guide.hold.contentRotation)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: gauge.fill)
+                // A new direction fades in. Sweeping there would point at everything in between.
+                .id(gauge.heading)
+                .transition(.opacity)
+        }
+        .keyframeAnimator(initialValue: LockMotion(), trigger: guide.lineUps) { [reduceMotion, palette] ring, motion in
+            ring
+                .scaleEffect(reduceMotion ? 1 : 1 - motion.push)
+                .background {
+                    if !reduceMotion, motion.wave > 0 {
+                        Circle()
+                            .stroke(Color(palette.signal), lineWidth: 3)
+                            .scaleEffect(1 + motion.wave * 0.35)
+                            .opacity(1 - motion.wave)
+                    }
+                }
+        } keyframes: { _ in
+            KeyframeTrack(\.push) {
+                CubicKeyframe(0.07, duration: 0.12)
+                SpringKeyframe(0, duration: 0.3, spring: Spring(duration: 0.3, bounce: 0.25))
+            }
+            KeyframeTrack(\.wave) {
+                LinearKeyframe(0.01, duration: 0.1)
+                CubicKeyframe(1, duration: 0.4)
+                MoveKeyframe(0)
+            }
+        }
     }
 
     private var halo: some View {
@@ -101,6 +132,14 @@ extension Move {
     }
 }
 
+/// The one place where guidance is allowed to bounce.
+private struct LockMotion {
+    /// How far the marks move inward, as a share of the ring.
+    var push = 0.0
+    /// How far the ring that spreads out has come, from 0 to 1.
+    var wave = 0.0
+}
+
 /// The marks. They get longer and brighter as the light reaches them.
 private struct RingMarks: View, @MainActor Animatable {
     var fill: Double
@@ -141,11 +180,13 @@ private struct RingMarks: View, @MainActor Animatable {
 /// Gives under the thumb like a real shutter.
 private struct ShutterPress: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
-            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
+            .opacity(!isEnabled ? 0.45 : configuration.isPressed && reduceMotion ? 0.7 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.15), value: isEnabled)
     }
 }

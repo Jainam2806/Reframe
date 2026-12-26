@@ -29,7 +29,7 @@ struct SubjectTracker: Sendable {
     }
 
     let tuning: TrackerTuning
-    private var wish: FramePoint?
+    private var wish: (place: FramePoint, isAnything: Bool)?
     private var zoom: Double?
     private var choice: Choice?
     /// What the camera should follow by its looks, because no detector knows it.
@@ -60,7 +60,7 @@ struct SubjectTracker: Sendable {
         let tiny = scene.tinyPeople
         if tiny.count > 2 { crowdSeen = scene.time }
         follower.update(scene.people + tiny, at: scene.time, group: members, chosen: chosenPerson)
-        if let wish { settle(wish, in: scene) }
+        if let wish { settle(wish.place, isAnything: wish.isAnything, in: scene) }
         if let choice { return follow(choice, in: scene) }
         let before = members
         chooseMembers(side: scene.side, at: scene.time)
@@ -81,7 +81,8 @@ struct SubjectTracker: Sendable {
     var isFollowingAChoice: Bool { choice != nil }
 
     /// Puts what is at this place in charge. Decided with the next frame, when it is known who is there.
-    mutating func choose(at place: FramePoint) { wish = place }
+    /// - Parameter isAnything: Also takes something that no detector knows. Otherwise such a tap changes nothing.
+    mutating func choose(at place: FramePoint, isAnything: Bool = true) { wish = (place, isAnything) }
 
     mutating func letGo() {
         if case .thing = choice { order = .stop }
@@ -96,10 +97,10 @@ struct SubjectTracker: Sendable {
         return order
     }
 
-    private mutating func settle(_ place: FramePoint, in scene: SceneReading) {
+    private mutating func settle(_ place: FramePoint, isAnything: Bool, in scene: SceneReading) {
         // Things are not looked for in every frame, so the one that was there a moment ago counts too.
-        let known = thing.flatMap { $0.isSizeKnown ? $0.box : nil }
-        letGo()
+        let lately = thing.flatMap { $0.isSizeKnown ? $0.box : nil }
+        wish = nil
         // Where people overlap, the smallest one at that place is the one that was hard to hit by accident.
         let person =
             tracks
@@ -109,17 +110,30 @@ struct SubjectTracker: Sendable {
             }
             .min { $0.person.box.area < $1.person.box.area }
         if let person {
+            letGo()
             choice = .person(person.number)
             return
         }
-        let object = (scene.objects.map(\.box) + [known].compactMap { $0 })
+        let object = (scene.objects.map(\.box) + [lately].compactMap { $0 })
             .filter { $0.contains(place) && tuning.objectArea.contains($0.area) }
             .min { $0.area < $1.area }
-        let box = object ?? FrameRect(centre: place, width: tuning.tapSize, height: tuning.tapSize).clipped
+        // A finger is larger than a tiny friend, so near enough is good enough.
+        let tiny = tracks.first { track in
+            let box = track.person.box
+            return track.person.isTiny
+                && FrameRect(centre: box.centre, width: box.width * 3, height: box.height * 2).contains(place)
+        }
+        guard isAnything || object != nil || tiny != nil else { return }
+        letGo()
+        // A friend in front of a mountain stands inside it. The finger meant the friend.
+        let known = tiny?.person.box.contains(place) == true ? nil : object
+        let box =
+            known ?? tiny?.person.box
+            ?? FrameRect(centre: place, width: tuning.tapSize, height: tuning.tapSize).clipped
         order = .start(box)
         choice = .thing(lastSeen: scene.time)
-        thing = Thing(box: box, lastSeen: scene.time, confidence: 1, isSizeKnown: object != nil)
-        if object != nil { thing?.lastExact = scene.time }
+        thing = Thing(box: box, lastSeen: scene.time, confidence: 1, isSizeKnown: known != nil)
+        if known != nil { thing?.lastExact = scene.time }
     }
 
     private mutating func follow(_ choice: Choice, in scene: SceneReading) -> Result? {

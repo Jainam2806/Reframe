@@ -33,7 +33,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .accessibilityAction(.magicTap) { shoot() }
         .fullScreenCover(isPresented: $isShowingLastShot) {
             if let shot = shooting.lastShot {
-                LastShotView(shot: shot, finisher: shooting.finisher)
+                LastShotView(shot: shot, finisher: shooting.finisher, waitsForPhotos: shooting.waitsForPhotos)
             }
         }
         .sheet(isPresented: $isShowingSettings) {
@@ -55,22 +55,24 @@ struct RingLook<Picture: View, Notice: View>: View {
     // MARK: - Picture
 
     private var framedPicture: some View {
-        PictureSurface(shooting: shooting, isLive: isLive, hold: guide.hold, choose: guide.choose) { picture }
-            .overlay { looksCloser }
-            .overlay { GridOverlay(style: guide.preferences.grid) }
-            .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
-            .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
-            .overlay { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
-            .overlay(alignment: .top) { topControls }
-            .overlay(alignment: .bottomLeading) { measurements }
-            .overlay(alignment: .bottom) { shopControls }
-            .overlay(alignment: .bottomTrailing) { tipButton }
-            .overlay { TipCard(model: tips, hold: guide.hold) }
-            .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
-            .overlay { turnedWords }
-            .overlay { notice }
-            .aspectRatio(3 / 4, contentMode: .fit)
-            .clipShape(.rect(cornerRadius: Metrics.pictureRadius))
+        PictureSurface(shooting: shooting, isLive: isLive, hold: guide.hold, choose: guide.choose(at:isAnything:)) {
+            picture
+        }
+        .overlay { looksCloser }
+        .overlay { GridOverlay(style: guide.preferences.grid) }
+        .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
+        .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
+        .overlay { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
+        .overlay(alignment: .top) { topControls }
+        .overlay(alignment: .bottomLeading) { measurements }
+        .overlay(alignment: .bottom) { shopControls }
+        .overlay(alignment: .bottomTrailing) { tipButton }
+        .overlay { TipCard(model: tips, hold: guide.hold) }
+        .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
+        .overlay { turnedWords }
+        .overlay { notice }
+        .aspectRatio(3 / 4, contentMode: .fit)
+        .clipShape(.rect(cornerRadius: Metrics.pictureRadius))
     }
 
     private var topControls: some View {
@@ -92,10 +94,6 @@ struct RingLook<Picture: View, Notice: View>: View {
             IconButton(title: "Looks", symbol: "camera.filters", hold: guide.hold) { isShowingLooks.toggle() }
                 .accessibilityValue(guide.preferences.currentLook.name)
                 .accessibilityIdentifier("looks")
-            GuidanceButton(isOn: guide.preferences.showsGuidance, hold: guide.hold) {
-                guide.preferences.showsGuidance.toggle()
-                guide.tell(guide.preferences.showsGuidance ? "Guidance on" : "Guidance off")
-            }
         }
         .padding(12)
         .environment(\.isOverPicture, true)
@@ -164,7 +162,10 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     private var caption: String? { isLive ? guide.caption : nil }
 
-    private var captionStyle: Color { Color(caption == GuidanceWords.aligned ? palette.signal : palette.ink) }
+    private var captionStyle: Color {
+        if caption == GuidanceWords.aligned { return Color(palette.signal) }
+        return Color(caption == guide.hint ? palette.quietInk : palette.ink)
+    }
 
     private var words: some View {
         spokenWords
@@ -228,11 +229,21 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     private var controls: some View {
         HStack {
-            LastShotButton(shot: shooting.lastShot, finisher: shooting.finisher, hold: guide.hold) {
+            LastShotButton(
+                shot: shooting.lastShot,
+                finisher: shooting.finisher,
+                waitsForPhotos: shooting.waitsForPhotos,
+                hold: guide.hold
+            ) {
                 isShowingLastShot = true
             }
             .frame(maxWidth: .infinity)
-            ShutterRing(guide: guide, isEnabled: isLive && shooting.canShoot, action: shoot)
+            ShutterRing(
+                guide: guide,
+                shotCount: shooting.shotCount,
+                isEnabled: isLive && shooting.canShoot,
+                action: shoot
+            )
             IconButton(title: "Switch camera", symbol: "arrow.triangle.2.circlepath", hold: guide.hold) {
                 Task { await shooting.switchSide() }
             }

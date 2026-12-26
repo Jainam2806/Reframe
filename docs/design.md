@@ -9,9 +9,10 @@ You look at your subject, not at an interface. So guidance has to work from the 
 1. **The ring around the shutter** lights up on the side to move toward and closes as the framing gets better. Direction and distance are one shape. When the size is wrong it lights up from four sides, so closer never looks like up.
 2. **Light at the edge of the picture** glows on the side to move toward, with a solid bar that a sunset cannot swallow. You catch it while looking at the subject, so nobody has to look down at the shutter.
 3. **Your hand knows.** Light ticks come while the framing gets better, and one clear tap with a lit border says "now".
-4. **One short word** next to the ring: "Aim left", "Step closer", "Now". One move at a time.
+4. **One short word** next to the ring: "Aim left", "Step closer", "Hold still", "Now". One move at a time.
 5. **The words are a button when the zoom can help.** "Step closer" and "Zoom out" can be tapped, for people at a railing.
-6. **A thin frame in the picture** shows what the better photo would hold.
+6. **A thin frame in the picture** shows what the better photo would hold. When it is right, that same frame grows to the edge and lights up.
+7. **The moment it lines up is an event.** The marks snap inward and send one ring out. It is the only thing in the guidance that bounces.
 
 ## Colour
 
@@ -25,6 +26,8 @@ You look at your subject, not at an interface. So guidance has to work from the 
 
 Signal never decorates. If it is on the screen, it means something about the framing. Every pair is tested for contrast in `PaletteTests`. Colour never carries a message alone: each state also has a word, a symbol and a tap.
 
+When nothing is found, a quiet line says what to point at, until the first shot has lined up. Turning the guidance off is in Settings, because a stray tap used to silence the app for good.
+
 The picture starts out without a grid. The level leaves once the phone is straight. What a button did shows for a moment where the word is.
 
 Everything drawn over the picture is light with a dark edge, so it can be read over snow and at night.
@@ -33,7 +36,7 @@ Everything drawn over the picture is light with a dark edge, so it can be read o
 
 - San Francisco in bold for the word, regular text styles elsewhere, so large text works.
 - SF Symbols, 48 point targets or larger. Icons turn with the phone and stay in place.
-- Things you touch answer in about 0.28 seconds with a spring. Guidance moves slower and never bounces, because it has to feel calm.
+- Things you touch answer in about 0.28 seconds with a spring. Guidance moves slower and never bounces, because it has to feel calm. The one exception is the moment a shot lines up.
 - With Increase Contrast or Reduce Transparency on, the grounds behind icons turn solid and lines get thicker. With Reduce Motion on, nothing scales or slides. States still change colour, symbol and word.
 
 ## Changing the look

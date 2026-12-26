@@ -38,6 +38,10 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] The level agrees with a real horizon within half a degree
 - [ ] The bubble shows when pointing straight down at a table
 
+- [ ] Between the last advice and "Now" the ring stays lit and says "Hold still"
+- [ ] The moment a shot lines up feels like an event: the frame grows to the edge, the marks snap, one tap in the hand
+- [ ] A tap on the sky changes the light only. Two quick taps follow anything, and a tap on a friend follows them.
+
 ### Photos
 
 - [ ] The first photo asks to add to Photos, and the photo arrives

@@ -20,7 +20,8 @@ public struct RingGauge: Equatable, Sendable {
 
     public init(state: GuidanceState) {
         guard let advice = state.advice else {
-            self.init(fill: state.isAligned ? 1 : 0)
+            // Going dark right before the goal would say that something is wrong.
+            self.init(fill: state.isAligned ? 1 : state.isHolding ? 0.97 : 0)
             return
         }
         // Never empty, so the side always shows, and never full before it is right.

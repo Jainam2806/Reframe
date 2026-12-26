@@ -28,12 +28,10 @@ final class LaunchTests: AppTestCase {
     func testGuidanceCanBeSwitchedOff() {
         let app = launch()
 
-        let guidance = app.buttons["guidance"]
-        XCTAssertTrue(guidance.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
-        guidance.tap()
+        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))
+        XCTAssertFalse(toggleGuidance(in: app))
         XCTAssertTrue(app.staticTexts["caption"].waitForNonExistence(timeout: 10))
-        guidance.tap()
+        XCTAssertTrue(toggleGuidance(in: app))
         XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
     }
 
@@ -75,17 +73,21 @@ final class LaunchTests: AppTestCase {
 
     func testAChoiceSurvivesARestart() {
         var app = launch()
-        let guidance = app.buttons["guidance"]
-        XCTAssertTrue(guidance.waitForExistence(timeout: 30))
-        let before = guidance.value as? String
-        guidance.tap()
-        let after = guidance.value as? String
-        XCTAssertNotEqual(before, after)
+        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))
+        XCTAssertFalse(toggleGuidance(in: app))
 
         app.terminate()
         app = launch(keepsChoices: true)
-        XCTAssertTrue(app.buttons["guidance"].waitForExistence(timeout: 30))
-        XCTAssertEqual(app.buttons["guidance"].value as? String, after)
+        XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["caption"].waitForExistence(timeout: 5))
+        XCTAssertTrue(toggleGuidance(in: app), "it was off")
+    }
+
+    func testSaysWhatToPointAt() {
+        let app = launch("--scene=empty")
+        XCTAssertTrue(viewfinder(in: app).waitForExistence(timeout: 30))
+        waitForCaption("Point at a person or a view", in: app)
+        keepScreenshot(of: app, named: "nothing-found")
     }
 
     func testTiltAsksToStraighten() {

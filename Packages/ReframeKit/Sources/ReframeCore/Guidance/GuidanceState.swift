@@ -42,6 +42,8 @@ public struct GuidanceState: Equatable, Sendable {
     public var isChosen: Bool
     /// True when the background takes attention away from a product.
     public var isBackdropBusy: Bool
+    /// The framing is right and has to stay that way for a moment before the shutter lights up.
+    public var isHolding = false
 
     public init(
         subject: FrameRect? = nil,
