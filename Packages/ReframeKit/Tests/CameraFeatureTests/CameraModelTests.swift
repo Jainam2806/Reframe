@@ -74,6 +74,22 @@ struct CameraModelTests {
         camera.send.yield(.resumed)
         while model.phase != .live { await Task.yield() }
     }
+
+    @Test("a hazy lens is mentioned once and not each time the app opens", .timeLimit(.minutes(1)))
+    func lens() async {
+        let camera = SimulatedCamera()
+        let model = CameraModel(camera: camera)
+        await model.activate()
+        camera.send.yield(.lensIsSmudged)
+        camera.send.yield(.interrupted(.tooHot))
+        while model.phase != .interrupted(.tooHot) { await Task.yield() }
+        #expect(model.needsLensWarning)
+        model.lensWarningIsShown()
+        camera.send.yield(.lensIsSmudged)
+        camera.send.yield(.resumed)
+        while model.phase != .live { await Task.yield() }
+        #expect(!model.needsLensWarning)
+    }
 }
 
 @Suite("Phase messages")

@@ -6,7 +6,7 @@ import Synchronization
 
 /// Reads the live camera picture, a few times a second and slower when the phone gets hot.
 public final class LiveSceneSource: SceneSource {
-    private let camera: CameraSession
+    let camera: CameraSession
     private let analyzer = SceneAnalyzer()
     private let telemetry: Telemetry
     private let hold = Mutex(DeviceHold.portrait)
@@ -17,6 +17,8 @@ public final class LiveSceneSource: SceneSource {
         self.telemetry = telemetry
         self.camera = camera
     }
+
+    var currentHold: DeviceHold { hold.withLock { $0 } }
 
     public func setHold(_ hold: DeviceHold) {
         self.hold.withLock { $0 = hold }
@@ -38,7 +40,7 @@ public final class LiveSceneSource: SceneSource {
                 var pace = ObjectPace()
                 var follower = LookFollower()
                 for await frame in camera.frames(for: .analysis) {
-                    let hold = self.hold.withLock { $0 }
+                    let hold = currentHold
                     let orientation = frame.orientation(for: hold)
                     let start = ContinuousClock.now
                     if let order = order.withLock({ order in

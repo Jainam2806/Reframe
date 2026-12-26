@@ -36,7 +36,8 @@ struct ReframeApp: App {
                 initialValue: ShootingModel(
                     camera: camera,
                     saver: SimulatedPhotoSaver(launchArguments: arguments),
-                    finisher: PhotoFinisher()
+                    finisher: PhotoFinisher(),
+                    eyes: SimulatedEyeReader(launchArguments: arguments)
                 )
             )
         }
@@ -54,16 +55,21 @@ struct ReframeApp: App {
             self.camera = camera
             _model = State(initialValue: CameraModel(camera: camera))
             _tips = State(initialValue: TipModel(giver: LiveTipGiver(camera: camera, telemetry: telemetry)))
+            let scene = LiveSceneSource(camera: camera, telemetry: telemetry)
             _guide = State(
                 initialValue: GuideModel(
                     gravity: MotionGravitySource(),
-                    scene: LiveSceneSource(camera: camera, telemetry: telemetry),
+                    scene: scene,
                     telemetry: telemetry
                 )
             )
             _shooting = State(
-                initialValue: ShootingModel(camera: camera, saver: PhotoKeeper(finisher: finisher), finisher: finisher)
-                {
+                initialValue: ShootingModel(
+                    camera: camera,
+                    saver: PhotoKeeper(finisher: finisher),
+                    finisher: finisher,
+                    eyes: scene
+                ) {
                     BackgroundTime.begin("Saving a photo")
                 }
             )

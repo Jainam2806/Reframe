@@ -245,7 +245,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .accessibilitySortPriority(1)
     }
 
-    private func shoot() { Task { await shooting.shoot(as: guide.finish()) } }
+    private func shoot() { Task { await shooting.shoot(as: guide.finish(), watchesEyes: guide.watchesEyes) } }
 }
 
 /// What a tip was about. When any of this changes, the tip is old.

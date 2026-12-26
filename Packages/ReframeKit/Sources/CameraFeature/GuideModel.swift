@@ -214,12 +214,15 @@ public final class GuideModel {
         lineUps += 1
     }
 
-    /// Shows for a moment what a button did.
-    func tell(_ words: String) {
+    /// Whether to say when somebody blinked. Without guidance nobody wants words, and products have no eyes.
+    var watchesEyes: Bool { preferences.showsGuidance && !preferences.isShootingProducts }
+
+    /// Shows something for a moment, for example what a button did.
+    func tell(_ words: String, for time: Duration = .seconds(1.2)) {
         notice = words
         noticeEnd?.cancel()
         noticeEnd = Task {
-            try? await Task.sleep(for: .seconds(1.2))
+            try? await Task.sleep(for: time)
             if !Task.isCancelled { notice = nil }
         }
     }

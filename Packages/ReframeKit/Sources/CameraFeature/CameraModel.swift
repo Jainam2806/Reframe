@@ -6,11 +6,14 @@ import ReframeCore
 @Observable
 public final class CameraModel {
     public private(set) var phase: CameraPhase = .checking
+    /// True until somebody could read that the lens needs a wipe.
+    public private(set) var needsLensWarning = false
 
     private let camera: any CameraService
     private var isActive = false
     /// Owned here and not by a view, because cancelling a listener would end the camera's events for good.
     @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private var lastLensWarning: ContinuousClock.Instant?
 
     public init(camera: any CameraService) {
         self.camera = camera
@@ -57,7 +60,19 @@ public final class CameraModel {
     }
 
     private func receive(_ event: CameraEvent) {
+        if event == .lensIsSmudged { warnAboutLens() }
         phase = phase.applying(event)
+    }
+
+    /// A scratch looks like a smudge and never goes away, so this is not said each time the camera comes back.
+    private func warnAboutLens() {
+        needsLensWarning = lastLensWarning.map { $0.duration(to: .now) > .seconds(1800) } ?? true
+    }
+
+    /// Call when the warning is on the screen.
+    func lensWarningIsShown() {
+        needsLensWarning = false
+        lastLensWarning = .now
     }
 
     private func start() async {

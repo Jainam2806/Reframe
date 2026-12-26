@@ -57,6 +57,11 @@
         }
     }
 
+    extension SimulatedEyeReader {
+        /// `--eyes=closed` has somebody blink in every photo.
+        init(launchArguments: [String]) { self.init(blinks: launchArguments.contains("--eyes=closed")) }
+    }
+
     extension SimulatedTipGiver {
         /// `--tips=none` is a phone without the language model.
         init(launchArguments: [String]) {

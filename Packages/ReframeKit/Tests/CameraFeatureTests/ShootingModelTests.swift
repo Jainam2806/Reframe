@@ -36,6 +36,27 @@ struct ShootingModelTests {
         #expect(model.canShoot)
     }
 
+    @Test("a blink in the photo is noticed, open eyes are not", arguments: [true, false])
+    func blink(isClosed: Bool) async throws {
+        try await camera.start()
+        let model = ShootingModel(camera: camera, saver: saver, eyes: SimulatedEyeReader(blinks: isClosed))
+        await model.shoot()
+        await model.blinkWork?.value
+        #expect(model.blinks == (isClosed ? 1 : 0))
+        #expect(await saver.saved.count == 1)
+    }
+
+    @Test("without a live picture after the shot nothing is said, and the wait ends", .timeLimit(.minutes(1)))
+    func leftTheApp() async throws {
+        try await camera.start()
+        let model = ShootingModel(camera: camera, saver: saver, eyes: SimulatedEyeReader(blinks: true, isStuck: true))
+        await model.shoot()
+        await model.blinkWork?.value
+        #expect(model.blinks == 0)
+        await model.shoot(watchesEyes: false)
+        #expect(model.lastShot != nil)
+    }
+
     /// Puts a mark on a photo instead of a look.
     private struct Marker: PhotoFinishing {
         func version(of original: Data, as finish: PhotoFinish, longestSide: Double?) async -> Data? {

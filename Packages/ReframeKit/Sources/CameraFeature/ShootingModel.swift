@@ -23,6 +23,8 @@ public final class ShootingModel {
     /// Goes up with every press of the shutter, so the picture can blink.
     public private(set) var shotCount = 0
     public private(set) var lastShot: TakenPhoto?
+    /// Goes up each time somebody had their eyes closed in the last photo.
+    public private(set) var blinks = 0
     public var problem: Problem?
     /// Where the person tapped to focus, on the portrait screen.
     public private(set) var focus: FocusMark?
@@ -39,27 +41,32 @@ public final class ShootingModel {
     private let camera: any PhotoCamera
     private let saver: any PhotoSaver
     let finisher: (any PhotoFinishing)?
+    private let eyes: (any EyeReader)?
     private let beginWork: @MainActor () -> @MainActor () -> Void
     private var inFlight = 0
     private var focusCount = 0
     private var pinchStart: Double?
     private var brightnessStart: Double?
     private var zoomWork: Task<Void, Never>?
+    private(set) var blinkWork: Task<Void, Never>?
 
     /// More shots than this at once would fill the memory faster than they can be saved.
     private static let mostInFlight = 4
+    private static let eyePatience = Duration.seconds(2)
 
     /// - Parameter beginWork: Asks for time to finish a photo after the app is left, and returns how to give it back.
     public init(
         camera: any PhotoCamera,
         saver: any PhotoSaver,
         finisher: (any PhotoFinishing)? = nil,
+        eyes: (any EyeReader)? = nil,
         beginWork: @escaping @MainActor () -> @MainActor () -> Void = { {} }
     ) {
         self.beginWork = beginWork
         self.camera = camera
         self.saver = saver
         self.finisher = finisher
+        self.eyes = eyes
     }
 
     /// Call whenever the camera has started.
@@ -87,29 +94,57 @@ public final class ShootingModel {
         await camera.prepareToFinishPhotos(!finish.changesNothing)
     }
 
-    /// - Parameter finish: What to do with the photo besides keeping the original.
-    public func shoot(as finish: PhotoFinish = PhotoFinish()) async {
+    /// - Parameters:
+    ///   - finish: What to do with the photo besides keeping the original.
+    ///   - watchesEyes: Whether to notice when somebody blinks.
+    public func shoot(as finish: PhotoFinish = PhotoFinish(), watchesEyes: Bool = true) async {
         guard canShoot else { return }
         // Leaving the app right after the press must not cost the photo.
         let endWork = beginWork()
         defer { endWork() }
         inFlight += 1
         shotCount += 1
+        let number = shotCount
+        let looks = (watchesEyes ? eyes : nil).map { eyes in Task { await eyes.eyesInView() } }
         let photo: CapturedPhoto
         do {
             photo = try await camera.takePhoto(flash: abilities.hasFlash ? flash : .off)
         } catch {
             inFlight -= 1
+            looks?.cancel()
             problem = .notTaken
             return
         }
         inFlight -= 1
-        lastShot = TakenPhoto(photo: photo, finish: finish, number: shotCount)
+        let shot = TakenPhoto(photo: photo, finish: finish, number: number)
+        lastShot = shot
+        if let looks { blinkWork = Task { await checkForBlinks(in: shot, looks: looks) } }
         do {
             try await saver.save(photo.file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
         } catch {
             problem = error == .notAllowed ? .photosNotAllowed : .notSaved
         }
+    }
+
+    /// Goes on beside the saving, because a photo is safe before anyone looks at it.
+    private func checkForBlinks(in shot: TakenPhoto, looks: Task<[[EyeReading]], Never>) async {
+        let isSelfie = abilities.side == .front
+        // No more pictures come when the app is left. Whatever comes afterwards shows something else.
+        let limit = Task {
+            try? await Task.sleep(for: Self.eyePatience)
+            looks.cancel()
+        }
+        let later = await looks.value
+        let isLate = looks.isCancelled
+        limit.cancel()
+        // Reading a whole photo is work, and in a quick series the next one is on its way already.
+        guard let eyes, !isLate, !later.isEmpty, shotCount == shot.number, !isSwitching else { return }
+        let photo = await eyes.eyes(in: shot.photo.file)
+        // Whoever has already taken another one needs no advice to do so.
+        guard shotCount == shot.number,
+            BlinkCheck.count(in: isSelfie ? photo.map(\.mirrored) : photo, after: later) > 0
+        else { return }
+        blinks += 1
     }
 
     /// Asks for the access that an album needs. Returns whether the person agreed.
