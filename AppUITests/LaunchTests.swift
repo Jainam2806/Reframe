@@ -85,7 +85,7 @@ final class LaunchTests: AppTestCase {
         XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))
         XCTAssertFalse(toggleGuidance(in: app))
 
-        app.terminate()
+        quit(app)
         app = launch(keepsChoices: true)
         XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.staticTexts["caption"].waitForExistence(timeout: 5))

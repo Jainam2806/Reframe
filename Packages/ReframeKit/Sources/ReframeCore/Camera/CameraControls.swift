@@ -56,8 +56,24 @@ public enum CaptureError: Error, Equatable, Sendable {
     case failed
 }
 
+/// What somebody did with the Camera Control on the side of the iPhone. The camera has followed already.
+public enum DialChange: Equatable, Sendable {
+    case zoom(factor: Double)
+    case brightness(stops: Double)
+    case look(index: Int)
+    /// The system shows its own large control over the picture, and wants the rest of the screen to be calm.
+    case isOpen(Bool)
+}
+
 /// A camera that takes photos and can be aimed and zoomed.
 public protocol PhotoCamera: CameraService {
+    /// What the Camera Control changes. Meant for one listener.
+    var dial: AsyncStream<DialChange> { get }
+    /// Puts the looks on the Camera Control, or moves it to the one that was picked on the screen.
+    func offerLooks(_ names: [String], selected: Int) async
+    func enableDial(_ isOn: Bool) async
+    /// Somebody still changes the light with the Camera Control, so a tapped focus has to stay a little longer.
+    func waitWithFocus() async
     func abilities() async -> CameraAbilities
     /// Puts the other camera to work and says what it can do.
     func switchSide() async throws(CameraError) -> CameraAbilities

@@ -33,6 +33,13 @@ extension Animation {
 }
 
 extension View {
+    /// Steps back while the system's own control is over the picture.
+    func calm(while isAway: Bool) -> some View {
+        opacity(isAway ? 0 : 1)
+            .allowsHitTesting(!isAway)
+            .animation(.easeOut(duration: 0.2), value: isAway)
+    }
+
     /// Moves for something the person did. With Reduce Motion the change is there at once.
     func responds(to value: some Equatable & Sendable) -> some View { modifier(Responding(value: value)) }
 }

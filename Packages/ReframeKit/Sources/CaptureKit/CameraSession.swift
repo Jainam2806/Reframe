@@ -10,8 +10,14 @@ public actor CameraSession: PhotoCamera {
     /// Hand this to `CameraPreview` to show what the camera sees.
     public nonisolated let preview: PreviewSource
 
-    private let queue = DispatchSerialQueue(label: "reframe.camera")
+    let queue = DispatchSerialQueue(label: "reframe.camera")
     private let sendEvent: AsyncStream<CameraEvent>.Continuation
+    public nonisolated let dial: AsyncStream<DialChange>
+    let dialRelay: DialRelay
+    var lookPicker: AVCaptureIndexPicker?
+    var lookNames: [String] = []
+    var selectedLook = 0
+    var isDialOn = true
     private var isConfigured = false
     var input: AVCaptureDeviceInput?
     let photoOutput = AVCapturePhotoOutput()
@@ -51,6 +57,9 @@ public actor CameraSession: PhotoCamera {
         preview = PreviewSource(telemetry: telemetry)
         relay = FrameRelay(telemetry: telemetry)
         (events, sendEvent) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(8))
+        let (dial, turned) = AsyncStream<DialChange>.makeStream(bufferingPolicy: .bufferingNewest(16))
+        self.dial = dial
+        dialRelay = DialRelay(turned: turned)
     }
 
     deinit {

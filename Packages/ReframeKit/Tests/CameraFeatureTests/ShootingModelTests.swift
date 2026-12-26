@@ -57,6 +57,35 @@ struct ShootingModelTests {
         #expect(model.lastShot != nil)
     }
 
+    @Test("the screen follows the Camera Control, and the Camera Control follows the screen")
+    func dial() async throws {
+        let model = try await startedModel()
+        var picked: [FilmLook] = []
+        for change: DialChange in [
+            .isOpen(true), .zoom(factor: 8), .brightness(stops: 1), .look(index: 2), .look(index: 99),
+        ] { camera.turn.yield(change) }
+        camera.turn.finish()
+        model.followDial { picked.append($0) }
+        await model.dialListener?.value
+        #expect(model.isDialOpen)
+        #expect(model.zoom == 4)
+        #expect(model.brightness == 1)
+        #expect(model.focus != nil, "a mark that shows it and lets a finger take it back")
+        #expect(picked == [FilmLook.all[2]])
+        await model.offerLooks(selected: FilmLook.all[2])
+        #expect(await camera.offeredLook == nil, "its own choice does not come back to it")
+        await model.offerLooks(selected: FilmLook.all[3])
+        #expect(await camera.offeredLook == 3)
+        await model.stepBrightness(isUp: true)
+        #expect(model.brightness == 1.5)
+        await model.cameraStarted()
+        #expect(!model.isDialOpen)
+        #expect(await camera.brightness == 1.5)
+        await model.switchSide()
+        #expect(model.brightness == 0)
+        #expect(model.focus == nil)
+    }
+
     /// Puts a mark on a photo instead of a look.
     private struct Marker: PhotoFinishing {
         func version(of original: Data, as finish: PhotoFinish, longestSide: Double?) async -> Data? {

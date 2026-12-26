@@ -87,6 +87,10 @@ public struct CameraScreen<Preview: View>: View {
             default: break
             }
         }
+        .onAppear { shooting.followDial { guide.preferences.currentLook = $0 } }
+        .task(id: guide.preferences.currentLook) {
+            await shooting.offerLooks(selected: guide.preferences.currentLook)
+        }
         .task(id: isLive) {
             guard isLive else { return }
             await guide.followGravity()

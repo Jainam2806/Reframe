@@ -17,8 +17,16 @@ public final class ShootingModel {
     /// The device zoom factor in use.
     public private(set) var factor = 1.0
     public private(set) var isSwitching = false
+    /// True while the Camera Control has the person's attention.
+    public private(set) var isDialOpen = false
     /// True while a sheet hides the picture, so the volume buttons take no blind photos.
-    public var isCovered = false
+    public var isCovered = false {
+        didSet {
+            // Nor should the Camera Control change what nobody sees.
+            let isOn = !isCovered
+            if isCovered != oldValue { Task { await camera.enableDial(isOn) } }
+        }
+    }
     public var flash: FlashSetting = .auto
     /// Goes up with every press of the shutter, so the picture can blink.
     public private(set) var shotCount = 0
@@ -52,6 +60,11 @@ public final class ShootingModel {
     private var pinchStart: Double?
     private var brightnessStart: Double?
     private var zoomWork: Task<Void, Never>?
+    /// Owned here and not by a view, because cancelling a listener would end the camera's news for good.
+    @ObservationIgnored var dialListener: Task<Void, Never>?
+    @ObservationIgnored private var pickLook: (@MainActor (FilmLook) -> Void)?
+    /// Where the Camera Control stands, if it moved last.
+    @ObservationIgnored private var dialLook: Int?
     private(set) var blinkWork: Task<Void, Never>?
 
     /// More shots than this at once would fill the memory faster than they can be saved.
@@ -80,6 +93,8 @@ public final class ShootingModel {
             self.abilities = abilities
             factor = abilities.mainLensFactor
         }
+        // The Camera Control cannot say goodbye when the camera stops under it.
+        isDialOpen = false
         // A camera that was interrupted may have forgotten its zoom.
         await camera.zoom(toFactor: factor, smoothly: false)
         if let focus {
@@ -219,10 +234,14 @@ public final class ShootingModel {
     // MARK: - Focus and side
 
     public func focus(at point: FramePoint, locked: Bool = false) async {
-        focusCount += 1
-        focus = FocusMark(point: point, isLocked: locked, number: focusCount)
+        mark(point, isLocked: locked)
         brightness = 0
         await camera.focus(at: point, locked: locked)
+    }
+
+    private func mark(_ point: FramePoint, isLocked: Bool = false) {
+        focusCount += 1
+        focus = FocusMark(point: point, isLocked: isLocked, number: focusCount)
     }
 
     /// Changes the light with a drag, while the focus mark is there to show it.
@@ -266,8 +285,53 @@ public final class ShootingModel {
         guard let abilities = try? await camera.switchSide() else { return }
         self.abilities = abilities
         factor = abilities.mainLensFactor
+        // The Camera Control may have moved the old camera while its last photo was finishing.
+        focus = nil
+        brightness = 0
+        await camera.focus(at: nil, locked: false)
         // Connecting a camera can reset the zoom that was set just before.
         await camera.zoom(toFactor: factor, smoothly: false)
+    }
+}
+
+// MARK: - Camera Control
+
+extension ShootingModel {
+    /// Keeps the screen in step with the Camera Control for as long as the app runs.
+    func followDial(pickLook: @escaping @MainActor (FilmLook) -> Void) {
+        self.pickLook = pickLook
+        guard dialListener == nil else { return }
+        dialListener = Task { [weak self, dial = camera.dial] in
+            for await change in dial { self?.follow(change) }
+        }
+    }
+
+    private func follow(_ change: DialChange) {
+        switch change {
+        case .zoom(let next): if !isSwitching { factor = next }
+        case .brightness(let stops): if !isSwitching { dialBrightness(to: stops) }
+        case .look(let index):
+            guard FilmLook.all.indices.contains(index) else { return }
+            dialLook = index
+            pickLook?(FilmLook.all[index])
+        case .isOpen(let isOpen): isDialOpen = isOpen
+        }
+    }
+
+    private func dialBrightness(to stops: Double) {
+        brightness = stops
+        // The mark says why the picture looks that way, and a finger can take it back.
+        if focus == nil, stops != 0 { mark(.centre) }
+        Task { await camera.waitWithFocus() }
+    }
+
+    /// Call at the start and whenever another look is in use.
+    func offerLooks(selected: FilmLook) async {
+        let index = FilmLook.all.firstIndex(of: selected) ?? 0
+        // Sent back late, its own choice would turn the Camera Control back under the finger.
+        guard index != dialLook else { return }
+        dialLook = nil
+        await camera.offerLooks(FilmLook.all.map(\.name), selected: index)
     }
 }
 

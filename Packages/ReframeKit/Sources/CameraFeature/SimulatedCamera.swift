@@ -10,6 +10,8 @@ import Synchronization
 public actor SimulatedCamera: PhotoCamera {
     public nonisolated let events: AsyncStream<CameraEvent>
     public nonisolated let send: AsyncStream<CameraEvent>.Continuation
+    public nonisolated let dial: AsyncStream<DialChange>
+    public nonisolated let turn: AsyncStream<DialChange>.Continuation
 
     private var current: CameraPermission
     private let answer: CameraPermission
@@ -25,6 +27,7 @@ public actor SimulatedCamera: PhotoCamera {
         startError: CameraError? = nil
     ) {
         (events, send) = AsyncStream.makeStream()
+        (dial, turn) = AsyncStream.makeStream()
         current = permission
         self.answer = answer
         self.startError = startError
@@ -91,6 +94,16 @@ public actor SimulatedCamera: PhotoCamera {
         photosTaken += 1
         return CapturedPhoto(file: PhotoFile(data: SimulatedPhoto.data(number: photosTaken)))
     }
+
+    public private(set) var offeredLook: Int?
+
+    public func offerLooks(_ names: [String], selected: Int) { offeredLook = selected }
+
+    public private(set) var isDialOn = true
+
+    public func enableDial(_ isOn: Bool) { isDialOn = isOn }
+
+    public func waitWithFocus() {}
 
     public private(set) var finishesPhotos = false
 
