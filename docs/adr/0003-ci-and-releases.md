@@ -12,7 +12,7 @@ The build plan named the `macos-26` runner and release-please. Two facts got in 
 ## Decision
 
 - Build and test on `xcode-27` with Xcode 27.2 selected by path.
-- Four checks gate every pull request: format and lint, core tests with 80% coverage, simulator tests, and a device build that produces the `.ipa`.
+- Three checks gate every pull request: format and lint, core tests with 80% coverage, and one job on a Mac that builds the `.ipa` for a real iPhone and runs the tests on a simulated one. They were two jobs at first. GitHub drops a job when no Mac is free for 15 minutes, which [others see too](https://github.com/orgs/community/discussions/215053) on this runner, and two jobs met that twice as often.
 - Release by hand: a normal pull request raises `MARKETING_VERSION`, then a tag such as `v0.1.0` builds the `.ipa` and publishes it with generated notes.
 - Pin actions to commits and downloaded tools to checksums. Dependabot proposes updates to the actions.
 

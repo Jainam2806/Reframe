@@ -7,7 +7,7 @@ Every feature, fix and upgrade reaches `main` through a pull request with green 
 3. Write commits and pull request titles as [Conventional Commits](https://www.conventionalcommits.org), such as `feat(camera): add lens switching`. The title becomes the commit on `main`.
 4. Add or update tests. A bug fix starts with a test that fails.
 5. Record lasting decisions in `docs/adr/`. Old records are replaced by new ones, not rewritten.
-6. Merge with **Squash and merge** once all four checks pass, then delete the branch.
+6. Merge with **Squash and merge** once all three checks pass, then delete the branch.
 
 ## Working on Windows
 
