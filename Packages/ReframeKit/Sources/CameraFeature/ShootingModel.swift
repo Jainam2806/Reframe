@@ -111,6 +111,18 @@ public final class ShootingModel {
         await camera.zoom(toFactor: stop.deviceFactor, smoothly: true)
     }
 
+    /// Takes in more or less of the view with the zoom, for people who cannot or would rather not walk.
+    /// - Parameter zoom: The zoom at which the share was measured.
+    public func takeIn(_ share: Double, from zoom: Double) async {
+        factor = min(max(zoom * abilities.mainLensFactor / max(share, 0.01), 1), abilities.maximumFactor)
+        await camera.zoom(toFactor: factor, smoothly: true)
+    }
+
+    /// False when the zoom is at its end already.
+    func canTakeIn(_ share: Double) -> Bool {
+        share > 1 ? factor > 1.01 : factor < abilities.maximumFactor * 0.99
+    }
+
     /// - Parameter scale: Measured from the start of the pinch.
     @discardableResult
     public func pinch(by scale: Double) -> Task<Void, Never> {

@@ -80,6 +80,15 @@ final class LaunchTests: XCTestCase {
         )
     }
 
+    func testTheWordsCanBeTappedToZoom() {
+        let app = launch("--scene=close")
+        let words = app.buttons["caption"]
+        XCTAssertTrue(words.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["zoom-1"].isSelected)
+        words.tap()
+        XCTAssertTrue(app.buttons["zoom-.5"].wait(for: \.isSelected, toEqual: true, timeout: 10))
+    }
+
     func testZoomAndCameraSwitch() {
         let app = launch("--scene=empty")
 

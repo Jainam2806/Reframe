@@ -95,7 +95,11 @@ extension CameraSession {
         uprightAngle =
             device.position == .front && shown != nil ? Double(rotation.videoRotationAngleForHorizonLevelPreview) : 90
         if let shown, shown.isVideoRotationAngleSupported(uprightAngle) { shown.videoRotationAngle = uprightAngle }
-        relay.setCamera(side: device.position == .front ? .front : .back, angle: uprightAngle)
+        relay.setCamera(
+            side: device.position == .front ? .front : .back,
+            angle: uprightAngle,
+            mainLensFactor: Self.mainLensFactor(of: device)
+        )
     }
 
     private func startAtMainLens(_ device: AVCaptureDevice) {

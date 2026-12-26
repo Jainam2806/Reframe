@@ -95,27 +95,47 @@ struct RingLook<Picture: View, Notice: View>: View {
     private var captionStyle: Color { Color(caption == GuidanceWords.aligned ? palette.signal : palette.ink) }
 
     private var words: some View {
-        Text(caption ?? " ")
-            // Without words this only keeps the place free, and is nothing to point at.
-            .accessibilityIdentifier(caption == nil ? "" : "caption")
+        spokenWords
             .font(.title2.bold())
             .foregroundStyle(captionStyle)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .contentTransition(.opacity)
-            .animation(.settle, value: caption)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .opacity(guide.hold.isLandscape ? 0 : 1)
             .accessibilityHidden(caption == nil || guide.hold.isLandscape)
             .rotationEffect(.degrees(guide.hold == .upsideDown ? 180 : 0))
             .padding(.vertical, 3)
+            .animation(.settle, value: caption)
+    }
+
+    /// The words, and a button when the zoom can do what they say.
+    @ViewBuilder private var spokenWords: some View {
+        if let caption, let fix = guide.sizeFix, shooting.canTakeIn(fix.share) {
+            Button {
+                Task { await shooting.takeIn(fix.share, from: fix.zoom) }
+            } label: {
+                Label(caption, systemImage: fix.share < 1 ? "plus.magnifyingglass" : "minus.magnifyingglass")
+                    .padding(.horizontal, 14)
+                    .overlay { Capsule().stroke(Color(palette.ink).opacity(0.5), lineWidth: 1.5) }
+                    // The words keep their height, and the finger still gets a comfortable target.
+                    .contentShape(.rect.inset(by: -8))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Zooms for you")
+            .accessibilityIdentifier("caption")
+        } else {
+            // Without words this only keeps the place free, and is nothing to point at.
+            Text(caption ?? " ")
+                .contentTransition(.opacity)
+                .accessibilityIdentifier(caption == nil ? "" : "caption")
+        }
     }
 
     /// Held sideways, the words move to the edge of the picture that is now at the bottom.
     @ViewBuilder private var turnedWords: some View {
-        if guide.hold.isLandscape, let caption {
+        if guide.hold.isLandscape, caption != nil {
             GeometryReader { space in
-                Text(caption)
+                spokenWords
                     .font(.title3.bold())
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .foregroundStyle(Color(palette.ink))
@@ -128,9 +148,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                         x: guide.hold == .landscapeLeft ? 36 : space.size.width - 36,
                         y: space.size.height / 2
                     )
-                    .accessibilityIdentifier("caption")
             }
-            .allowsHitTesting(false)
         }
     }
 

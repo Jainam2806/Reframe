@@ -15,12 +15,7 @@ struct LastShotView: View {
         ZStack(alignment: .topTrailing) {
             Color(palette.body).ignoresSafeArea()
             if let image = sharp ?? shot.thumbnail.flatMap({ UIImage(data: $0.data) }) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Last photo")
-                    .accessibilityIdentifier("photo")
+                ZoomablePhoto(image: image).ignoresSafeArea()
             }
             IconButton(title: "Close", symbol: "xmark") { dismiss() }
                 .environment(\.isOverPicture, true)

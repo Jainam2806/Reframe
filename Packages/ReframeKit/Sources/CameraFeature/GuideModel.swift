@@ -15,6 +15,23 @@ public final class GuideModel {
 
     public private(set) var guidance = GuidanceState.nothing
 
+    /// How the zoom can fix a size that is wrong, so that a tap on the words is enough.
+    struct SizeFix: Equatable {
+        /// How much more of the view the better frame takes in. Under 1 means less.
+        var share: Double
+        /// The zoom that this was measured at. A second tap on the same advice then changes nothing.
+        var zoom: Double
+    }
+
+    var sizeFix: SizeFix? {
+        guard preferences.showsGuidance, notice == nil, guidance.advice?.move.isSizing == true,
+            let share = guidance.frame?.width
+        else { return nil }
+        return SizeFix(share: share, zoom: zoom)
+    }
+
+    private var zoom = 1.0
+
     /// The level to draw, or nil when the person switched it off.
     var shownLevel: LevelReading? { preferences.showsLevel ? level : nil }
 
@@ -93,6 +110,7 @@ public final class GuideModel {
         defer { watch.cancel() }
         for await reading in scene.readings() {
             lastReading = .now
+            if zoom != reading.zoom { zoom = reading.zoom }
             let next = engine.update(reading, isStraight: !asksToStraighten)
             guard next != guidance else { continue }
             record(next)

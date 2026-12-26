@@ -57,7 +57,7 @@ extension Move {
         case .turnRight: 90
         case .tiltDown: 180
         case .turnLeft: 270
-        case .comeCloser, .zoomIn, .stepBack: nil
+        case .comeCloser, .zoomIn, .stepBack, .zoomOut: nil
         }
     }
 }

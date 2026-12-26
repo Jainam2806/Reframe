@@ -30,13 +30,14 @@ public final class LiveSceneSource: SceneSource {
                     let hold = self.hold.withLock { $0 }
                     let orientation = CGImagePropertyOrientation(hold: hold, side: frame.side, angle: frame.angle)
                     let start = ContinuousClock.now
-                    let reading = await analyzer.read(
+                    var reading = await analyzer.read(
                         frame.pixels,
                         orientation: orientation,
                         side: frame.side,
                         time: frame.time,
                         pace: &pace
                     )
+                    reading.zoom = frame.zoom
                     telemetry.analysisFinished(after: (ContinuousClock.now - start) / .seconds(1))
                     continuation.yield(reading)
                 }

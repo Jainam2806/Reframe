@@ -76,7 +76,7 @@ struct LivelySceneTests {
             case .tiltUp: tilt -= step * width
             case .tiltDown: tilt += step * width
             case .comeCloser, .zoomIn: width *= 1 - step
-            case .stepBack: width *= 1 + step
+            case .stepBack, .zoomOut: width *= 1 + step
             }
         }
         return (false, Play.story(states))

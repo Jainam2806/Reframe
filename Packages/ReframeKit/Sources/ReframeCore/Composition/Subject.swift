@@ -74,19 +74,23 @@ public struct SceneReading: Equatable, Sendable {
     public var bodies: [FrameRect]
     /// Things that stand out, each with how sure the camera is.
     public var objects: [Subject]
+    /// The zoom this frame was taken with, 1 for the main lens.
+    public var zoom: Double
 
     public init(
         time: Double,
         side: CameraSide = .back,
         faces: [FrameRect] = [],
         bodies: [FrameRect] = [],
-        objects: [Subject] = []
+        objects: [Subject] = [],
+        zoom: Double = 1
     ) {
         self.time = time
         self.side = side
         self.faces = faces
         self.bodies = bodies
         self.objects = objects
+        self.zoom = zoom
     }
 
     /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.

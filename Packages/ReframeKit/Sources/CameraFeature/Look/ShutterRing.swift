@@ -94,6 +94,7 @@ extension Move {
         case .tiltDown: "arrow.down"
         case .comeCloser: "arrow.up.left.and.arrow.down.right"
         case .zoomIn: "plus.magnifyingglass"
+        case .zoomOut: "minus.magnifyingglass"
         case .stepBack: "arrow.down.right.and.arrow.up.left"
         }
     }
