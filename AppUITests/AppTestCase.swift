@@ -8,9 +8,13 @@ class AppTestCase: XCTestCase {
     }
 
     /// Ends the app here, because starting it while an old one is still drawing goes wrong on a busy Mac.
-    override func tearDown() {
-        let app = XCUIApplication()
+    override func tearDown() async throws { quit(XCUIApplication()) }
+
+    /// An app that is still busy cannot always be ended in time. One that sleeps can.
+    func quit(_ app: XCUIApplication) {
+        guard app.state != .notRunning else { return }
         XCUIDevice.shared.press(.home)
+        _ = app.wait(for: .runningBackgroundSuspended, timeout: 20)
         app.terminate()
         _ = app.wait(for: .notRunning, timeout: 30)
     }
