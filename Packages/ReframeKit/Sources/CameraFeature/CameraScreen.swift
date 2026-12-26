@@ -49,7 +49,11 @@ public struct CameraScreen<Preview: View>: View {
             if model.phase == .checking || model.phase == .starting {
                 StartingView { perform(.tryAgain) }
             } else if !showsPicture, let message = PhaseMessage(model.phase) {
-                MessageView(message: message, action: perform)
+                if model.phase == .explainingPermission {
+                    WelcomeView(message: message, action: perform)
+                } else {
+                    MessageView(message: message, action: perform)
+                }
             }
         }
         .preferredColorScheme(.dark)
@@ -132,7 +136,7 @@ public struct CameraScreen<Preview: View>: View {
     /// Tells VoiceOver about a change that sighted people see happen.
     private func announce(_ phase: CameraPhase) {
         if let message = PhaseMessage(phase) {
-            AccessibilityNotification.ScreenChanged(message.title).post()
+            AccessibilityNotification.ScreenChanged(message.spokenTitle).post()
         } else if phase == .live {
             AccessibilityNotification.Announcement("The camera is on").post()
         }

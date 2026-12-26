@@ -5,7 +5,8 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 ## Foundations
 
 - [ ] The app installs from Windows and opens
-- [ ] The first screen explains the camera, then the system prompt appears
+- [ ] The first screen plays how the ring works, smoothly and clear to someone who sees it for the first time. After Continue the system prompt appears
+- [ ] With Reduce Motion the first screen shows two pictures that stand still
 - [ ] The live picture shows, upright and not stretched
 - [ ] The view matches 1x in Apple's Camera app
 - [ ] The picture shows within 1.5 seconds of opening the app
