@@ -60,6 +60,7 @@ public struct CameraScreen<Preview: View>: View {
         .tint(Color(palette.signal))
         .animation(.settle, value: model.phase)
         .onChange(of: model.phase) { _, phase in announce(phase) }
+        .onChange(of: shooting.lastShot?.id) { AccessibilityNotification.Announcement("Photo taken").post() }
         .onChange(of: shooting.blinks) {
             if isInView { mention("Someone blinked", spoken: "Someone blinked. Take one more.") }
         }

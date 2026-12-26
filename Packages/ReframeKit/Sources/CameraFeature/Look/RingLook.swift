@@ -15,26 +15,42 @@ struct RingLook<Picture: View, Notice: View>: View {
     @ViewBuilder let notice: Notice
 
     @Environment(\.palette) private var palette
-    @State private var isShowingLastShot = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
+    @Namespace private var shots
+    @State private var shelf = ShotShelf()
+    /// Fixed while it is open. A photo that arrives late must not change what Share sends.
+    @State private var openedShot: TakenPhoto?
     @State private var isShowingSettings = false
     @State private var isShowingLooks = false
 
     var body: some View {
         VStack(spacing: 0) {
             framedPicture
+                .anchorPreference(key: ShotPlaces.self, value: .bounds) { ShotPlaces.Value(picture: $0) }
             Spacer(minLength: 0)
             LensRow(shooting: shooting, hold: guide.hold)
             words
             controls
             Spacer(minLength: 0)
         }
+        .overlayPreferenceValue(ShotPlaces.self) { ShotFlight(shelf: shelf, places: $0) }
+        .task(id: shooting.lastShot?.id) {
+            guard let shot = shooting.lastShot else { return }
+            let place = ShotShelf.Place(
+                hold: guide.hold,
+                kept: guide.keptPart ?? .full,
+                isMirrored: shooting.abilities.side == .front
+            )
+            let flies = !reduceMotion && !shooting.isCovered
+            await shelf.bring(shot, from: place, finisher: shooting.finisher, flies: flies)
+        }
         .accessibilityElement(children: .contain)
         // Two fingers, two taps: a photo from anywhere on the screen with VoiceOver.
         .accessibilityAction(.magicTap) { shoot() }
-        .fullScreenCover(isPresented: $isShowingLastShot) {
-            if let shot = shooting.lastShot {
-                LastShotView(shot: shot, finisher: shooting.finisher, waitsForPhotos: shooting.waitsForPhotos)
-            }
+        .fullScreenCover(item: $openedShot) { shot in
+            LastShotView(shot: shot, finisher: shooting.finisher, waitsForPhotos: shooting.waitsForPhotos)
+                .navigationTransition(.zoom(sourceID: Self.lastShot, in: shots))
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(
@@ -49,7 +65,17 @@ struct RingLook<Picture: View, Notice: View>: View {
         }
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
-        .onChange(of: isShowingSettings || isShowingLastShot) { _, isCovered in shooting.isCovered = isCovered }
+        .onChange(of: isShowingSettings || openedShot != nil) { _, isCovered in shooting.isCovered = isCovered }
+    }
+
+    private static var lastShot: String { "last-shot" }
+
+    private func openLastShot() {
+        if let shot = shelf.resting?.shot ?? shooting.lastShot {
+            openedShot = shot
+        } else if let photos = URL(string: "photos-redirect://") {
+            openURL(photos)
+        }
     }
 
     // MARK: - Picture
@@ -230,13 +256,16 @@ struct RingLook<Picture: View, Notice: View>: View {
     private var controls: some View {
         HStack {
             LastShotButton(
-                shot: shooting.lastShot,
-                finisher: shooting.finisher,
+                image: shelf.resting?.image,
+                hasShot: shooting.lastShot != nil,
                 waitsForPhotos: shooting.waitsForPhotos,
-                hold: guide.hold
-            ) {
-                isShowingLastShot = true
+                hold: guide.hold,
+                action: openLastShot
+            )
+            .matchedTransitionSource(id: Self.lastShot, in: shots) { source in
+                source.clipShape(.rect(cornerRadius: LastShotButton.radius))
             }
+            .anchorPreference(key: ShotPlaces.self, value: .bounds) { ShotPlaces.Value(corner: $0) }
             .frame(maxWidth: .infinity)
             ShutterRing(
                 guide: guide,

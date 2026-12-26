@@ -16,6 +16,12 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 
 ## v0.1 Guided camera
 
+### Taking a photo
+
+- [ ] The new photo shrinks from the picture into its corner, upright in all four holds, and in a quick series nothing stutters
+- [ ] The last photo grows out of its corner, and a swipe down puts it back. Zooming into it still works
+- [ ] Before the first photo, the corner opens Photos
+
 ### Guidance
 
 - [ ] Someone with only their feet or shins cut off, from the front and from behind, an adult and a child: "Now" waits until the feet are in the picture. A shot from the hips up lights up without asking for more room

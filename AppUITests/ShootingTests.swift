@@ -8,6 +8,7 @@ final class ShootingTests: AppTestCase {
 
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["last-shot"].exists)
+        XCTAssertTrue(app.buttons["open-photos"].exists, "The way to older photos")
         app.buttons["shutter"].tap()
         XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
         keepScreenshot(of: app, named: "after-a-shot")
