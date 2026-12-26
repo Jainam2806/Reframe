@@ -166,6 +166,34 @@ struct GuideModelTests {
         await watching.value
     }
 
+    @Test("a swipe goes through the looks and round again, and mentions itself until then")
+    func swipes() throws {
+        let store = try store()
+        let model = GuideModel(gravity: Playlist(), scene: Playlist(), store: store)
+        model.looksClosed()
+        #expect(model.notice == nil)
+        model.pickLook(FilmLook.all[1])
+        #expect(model.notice == FilmLook.all[1].name)
+        model.looksClosed()
+        #expect(model.notice == "Swipe the picture to change it")
+        model.swipeLook(isForward: false)
+        #expect(model.notice == nil)
+        #expect(model.preferences.currentLook == .natural)
+        model.swipeLook(isForward: false)
+        #expect(model.preferences.currentLook == FilmLook.all.last)
+        let before = model.lookSwipe
+        model.swipeLook(isForward: true)
+        #expect(model.preferences.currentLook == .natural)
+        #expect(model.lookSwipe != before)
+        model.pickLook(FilmLook.all[1])
+        model.looksClosed()
+        #expect(model.notice == FilmLook.all[1].name)
+        model.tell("Someone blinked")
+        model.swipeLook(isForward: true)
+        #expect(model.notice == "Someone blinked")
+        #expect(GuideModel(gravity: Playlist(), scene: Playlist(), store: store).preferences.hasSwipedLooks)
+    }
+
     @Test("remembers choices")
     func preferences() throws {
         let store = try store()

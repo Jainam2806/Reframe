@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The live picture and what fingers do on it: tap to focus and to pick somebody, tap twice to follow anything, hold to
-/// lock, pinch to zoom.
+/// lock, pinch to zoom, swipe sideways for another look.
 struct PictureSurface<Picture: View>: View {
     let shooting: ShootingModel
     let isLive: Bool
@@ -11,11 +11,15 @@ struct PictureSurface<Picture: View>: View {
     /// The place, and whether something that Reframe does not know counts too.
     let choose: (FramePoint, Bool) -> Void
     @ViewBuilder let picture: Picture
+    /// To the next look, or back.
+    let swipe: (Bool) -> Void
 
     @State private var isBlinking = false
     @GestureState private var isPinching = false
     @GestureState private var isDragging = false
     @State private var dragUse: DragUse?
+    @State private var dragStart: CGPoint?
+    @State private var lastPinch: ContinuousClock.Instant?
     @State private var lastTap: (time: ContinuousClock.Instant, place: CGPoint)?
 
     var body: some View {
@@ -28,12 +32,14 @@ struct PictureSurface<Picture: View>: View {
                 .gesture(TouchGesture(holds: false) { location in focus(at: location, in: space.size, locked: false) })
                 .gesture(TouchGesture(holds: true) { location in focus(at: location, in: space.size, locked: true) })
                 .simultaneousGesture(zoomGesture)
-                .simultaneousGesture(brightnessGesture(height: space.size.height))
+                .simultaneousGesture(dragGesture(in: space.size))
                 .accessibilityElement()
                 .accessibilityLabel("Camera view")
                 .accessibilityValue(spokenState)
                 .accessibilityIdentifier("viewfinder")
                 .accessibilityAdjustableAction(changeLight)
+                .accessibilityAction(named: "Next look") { swipe(true) }
+                .accessibilityAction(named: "Previous look") { swipe(false) }
                 .accessibilityHidden(!isLive)
                 .overlay {
                     if let mark = shooting.focus {
@@ -52,12 +58,13 @@ struct PictureSurface<Picture: View>: View {
         }
         .onChange(of: isPinching) { _, isPinching in
             // Also reached when a call or a swipe breaks the pinch off.
-            if !isPinching { shooting.endPinch() }
+            guard !isPinching else { return }
+            lastPinch = .now
+            shooting.endPinch()
         }
         .onChange(of: isDragging) { _, isDragging in
-            guard !isDragging else { return }
-            dragUse = nil
-            shooting.endBrightnessDrag()
+            // Also reached when a call or a second finger breaks the drag off.
+            if !isDragging { shooting.endBrightnessDrag() }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: shooting.brightness == 0) { _, isNeutral in
             isNeutral && isDragging
@@ -101,8 +108,8 @@ struct PictureSurface<Picture: View>: View {
         return hypot(location.x - previous.place.x, location.y - previous.place.y) < 44
     }
 
-    /// Up is brighter, as on every camera, whichever way the phone is held.
-    private func brightnessGesture(height: Double) -> some Gesture {
+    /// Up is brighter, as on every camera, and sideways is another look, whichever way the phone is held.
+    private func dragGesture(in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 12)
             .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
@@ -110,19 +117,49 @@ struct PictureSurface<Picture: View>: View {
                     across: Double(value.translation.width),
                     down: Double(value.translation.height)
                 )
+                // A new drag. An old one that was broken off never said that it ended.
+                if dragStart != value.startLocation {
+                    dragStart = value.startLocation
+                    dragUse = nil
+                }
                 // One finger that stays behind after a pinch is not a drag.
-                if isPinching { dragUse = .nothing }
+                if isPinching || lastPinch.map({ $0.duration(to: .now) < .seconds(0.3) }) == true {
+                    dragUse = dragUse ?? .nothing
+                }
                 // Decided once, so that a hand that drifts sideways later still gets back to the middle.
                 if dragUse == nil {
-                    dragUse = abs(moved.down) > abs(moved.across) ? .light(from: moved.down) : .nothing
+                    // Right after a tap the sun is there and asks to be moved, so a slanted drag means the light.
+                    let slant = shooting.focus == nil ? 1.0 : 2.0
+                    let isAboutLight =
+                        abs(moved.down) * slant > abs(moved.across) || isLock(at: value.startLocation, in: size)
+                    dragUse = isAboutLight ? .light(from: moved.down) : .look
                 }
                 guard case .light(let start) = dragUse else { return }
-                shooting.dragBrightness(movedDown: (moved.down - start) / height)
+                shooting.dragBrightness(movedDown: (moved.down - start) / size.height)
             }
+            .onEnded { value in
+                defer { (dragUse, dragStart) = (nil, nil) }
+                guard case .look = dragUse else { return }
+                // Where the finger was heading counts too, so a short flick is enough. One that was taken back is none.
+                let moved = across(value.translation)
+                let heading = across(value.predictedEndTranslation)
+                if abs(heading) > 70, moved * heading > 0 { swipe(heading < 0) }
+            }
+    }
+
+    private func across(_ way: CGSize) -> Double {
+        hold.movement(across: Double(way.width), down: Double(way.height)).across
+    }
+
+    /// A finger that has just locked the focus and moves on means the light, whichever way it slips first.
+    private func isLock(at location: CGPoint, in size: CGSize) -> Bool {
+        guard let mark = shooting.focus, mark.isLocked else { return false }
+        return hypot(location.x - mark.point.x * size.width, location.y - mark.point.y * size.height) < 24
     }
 
     private enum DragUse {
         case light(from: Double)
+        case look
         case nothing
     }
 

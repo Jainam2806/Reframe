@@ -63,6 +63,10 @@ class AppTestCase: XCTestCase {
         return isOn
     }
 
+    func waitForValue(_ value: String, of element: XCUIElement) {
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)], timeout: 10)
+    }
+
     func keepScreenshot(of app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
