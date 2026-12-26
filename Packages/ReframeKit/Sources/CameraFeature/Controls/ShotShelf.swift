@@ -52,7 +52,7 @@ final class ShotShelf {
     }
 
     private func developed(_ shot: TakenPhoto, by finisher: (any PhotoFinishing)?) async -> UIImage? {
-        let data = await finisher?.version(of: shot.quickData, as: shot.finish, longestSide: Self.longestSide)
+        let data = await finisher?.version(of: shot.quickData, as: shot.finish, longestSide: Double(Self.longestSide))
         guard let data else { return nil }
         return await ScreenImage.decode(data, longestSide: Self.longestSide)
     }
