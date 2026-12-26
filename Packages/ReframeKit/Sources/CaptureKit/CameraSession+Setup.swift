@@ -29,7 +29,9 @@ extension CameraSession {
     }
 
     /// Frames for one listener. Nothing is copied or kept while nobody listens.
-    public nonisolated func frames() -> AsyncStream<VideoFrame> { relay.frames() }
+    public nonisolated func frames(for purpose: FramePurpose) -> AsyncStream<VideoFrame> {
+        relay.frames(for: purpose)
+    }
 
     /// Seconds between two frames, or nil to pause them.
     public nonisolated func setAnalysisInterval(_ interval: Double?) { relay.setInterval(interval) }
@@ -71,7 +73,7 @@ extension CameraSession {
 
     /// Photos finishes quick versions later, but only when Reframe may add them.
     func updateDeferredDelivery() {
-        let isPossible = photoOutput.isAutoDeferredPhotoDeliverySupported && canFinishPhotosLater()
+        let isPossible = photoOutput.isAutoDeferredPhotoDeliverySupported && canFinishPhotosLater() && !finishesPhotos
         if photoOutput.isAutoDeferredPhotoDeliveryEnabled != isPossible {
             photoOutput.isAutoDeferredPhotoDeliveryEnabled = isPossible
         }

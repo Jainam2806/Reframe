@@ -25,6 +25,18 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Picker("Border", selection: $guide.preferences.border) {
+                        ForEach(PhotoBorder.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                    Picker("Date on photos", selection: $guide.preferences.stamp) {
+                        ForEach(DateStamp.Style.allCases, id: \.self) { style in
+                            Text(DateStamp.text(for: .now, style: style) ?? String(localized: "Off")).tag(style)
+                        }
+                    }
+                } footer: {
+                    Text("Photos keeps the original. Open a photo there and choose Revert to take the look off.")
+                }
+                Section {
                     LabeledContent("Version", value: version.label)
                         .contentShape(.rect)
                         .onLongPressGesture { guide.preferences.showsDebug.toggle() }

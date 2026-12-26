@@ -32,9 +32,9 @@ public final class LiveSceneSource: SceneSource {
                 defer { heat.cancel() }
                 var pace = ObjectPace()
                 var follower = LookFollower()
-                for await frame in camera.frames() {
+                for await frame in camera.frames(for: .analysis) {
                     let hold = self.hold.withLock { $0 }
-                    let orientation = CGImagePropertyOrientation(hold: hold, side: frame.side, angle: frame.angle)
+                    let orientation = frame.orientation(for: hold)
                     let start = ContinuousClock.now
                     if let order = order.withLock({ order in
                         defer { order = nil }

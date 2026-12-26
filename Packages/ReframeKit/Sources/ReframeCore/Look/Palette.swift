@@ -6,6 +6,12 @@ public struct Tint: Equatable, Sendable {
     public let green: Double
     public let blue: Double
 
+    public init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
     public init(_ hex: UInt32) {
         red = Double(hex >> 16 & 0xFF) / 255
         green = Double(hex >> 8 & 0xFF) / 255

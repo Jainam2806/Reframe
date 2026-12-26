@@ -69,3 +69,12 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] A dog or cat gets guidance without a tap
 - [ ] The corners keep up with someone walking past, without a visible lag
 - [ ] Turning the phone on its side keeps the choice
+
+## v0.3 Looks and sharing
+
+- [ ] The live picture with a look runs at 30 frames a second, the right way up, on both cameras
+- [ ] The saved photo looks like the live picture did
+- [ ] In Photos, Revert brings the original back
+- [ ] A full-size photo with a look is saved within 2 seconds
+- [ ] The share sheet opens within a second, and Instagram takes the photo in 4:5, 1:1 and 9:16
+- [ ] The looks suit your friends' skin, in sun and in the shade

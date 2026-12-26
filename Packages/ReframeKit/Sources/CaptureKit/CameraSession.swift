@@ -19,6 +19,8 @@ public actor CameraSession: PhotoCamera {
     let frameQueue = DispatchQueue(label: "reframe.frames", qos: .userInitiated)
     nonisolated let relay: FrameRelay
     let telemetry: Telemetry
+    /// True while photos get a look, which needs the whole photo at once.
+    var finishesPhotos = false
     let canFinishPhotosLater: @Sendable () -> Bool
     var rotation: AVCaptureDevice.RotationCoordinator?
     /// Clockwise degrees that make the sensor's picture upright on the portrait screen.

@@ -25,6 +25,7 @@ let package = Package(
         .library(name: "CameraFeature", targets: ["CameraFeature"]),
         .library(name: "MotionKit", targets: ["MotionKit"]),
         .library(name: "PhotoLibrary", targets: ["PhotoLibrary"]),
+        .library(name: "RenderKit", targets: ["RenderKit"]),
         .library(name: "SceneAnalysis", targets: ["SceneAnalysis"]),
     ]
     package.targets += [
@@ -32,6 +33,8 @@ let package = Package(
         .target(name: "CameraFeature", dependencies: ["ReframeCore"]),
         .target(name: "MotionKit", dependencies: ["ReframeCore"]),
         .target(name: "PhotoLibrary", dependencies: ["ReframeCore"]),
+        .target(name: "RenderKit", dependencies: ["ReframeCore", "CaptureKit"]),
+        .testTarget(name: "RenderKitTests", dependencies: ["RenderKit"]),
         .target(name: "SceneAnalysis", dependencies: ["ReframeCore", "CaptureKit"]),
         .testTarget(name: "CameraFeatureTests", dependencies: ["CameraFeature"]),
     ]

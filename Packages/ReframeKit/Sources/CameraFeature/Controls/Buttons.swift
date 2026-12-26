@@ -147,23 +147,25 @@ struct LensRow: View {
 
 /// The last photo, small. It opens the shot in full.
 struct LastShotButton: View {
-    let shot: CapturedPhoto?
+    let shot: TakenPhoto?
+    let finisher: (any PhotoFinishing)?
     let hold: DeviceHold
     let action: () -> Void
 
     @Environment(\.palette) private var palette
+    @State private var finished: UIImage?
 
     var body: some View {
         Button(action: action) {
             ZStack {
                 Circle().fill(Color(palette.ink).opacity(0.1))
-                if let shot, let image = UIImage(data: (shot.thumbnail ?? shot.file).data) {
+                if let shot, let image = finished ?? UIImage(data: shot.quickData) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                         .rotationEffect(.degrees(hold.contentRotation))
                         .transition(.scale(scale: 0.9).combined(with: .opacity))
-                        .id(shot.file.data.count)
+                        .id(shot.id)
                 }
             }
             .frame(width: 52, height: 52)
@@ -172,6 +174,12 @@ struct LastShotButton: View {
             .responds(to: hold)
         }
         .buttonStyle(.plain)
+        .task(id: shot?.id) {
+            finished = nil
+            guard let shot, let finisher, !shot.finish.changesNothing else { return }
+            let small = await finisher.version(of: shot.quickData, as: shot.finish, longestSide: 400)
+            if !Task.isCancelled { finished = small.flatMap { UIImage(data: $0) } }
+        }
         .disabled(shot == nil)
         .accessibilityLabel("Last photo")
         .accessibilityHidden(shot == nil)

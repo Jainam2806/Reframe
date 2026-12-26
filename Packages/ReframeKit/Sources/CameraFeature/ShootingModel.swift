@@ -22,7 +22,7 @@ public final class ShootingModel {
     public var flash: FlashSetting = .auto
     /// Goes up with every press of the shutter, so the picture can blink.
     public private(set) var shotCount = 0
-    public private(set) var lastShot: CapturedPhoto?
+    public private(set) var lastShot: TakenPhoto?
     public var problem: Problem?
     /// Where the person tapped to focus, on the portrait screen.
     public private(set) var focus: FocusMark?
@@ -36,6 +36,7 @@ public final class ShootingModel {
 
     private let camera: any PhotoCamera
     private let saver: any PhotoSaver
+    let finisher: (any PhotoFinishing)?
     private let beginWork: @MainActor () -> @MainActor () -> Void
     private var inFlight = 0
     private var focusCount = 0
@@ -49,11 +50,13 @@ public final class ShootingModel {
     public init(
         camera: any PhotoCamera,
         saver: any PhotoSaver,
+        finisher: (any PhotoFinishing)? = nil,
         beginWork: @escaping @MainActor () -> @MainActor () -> Void = { {} }
     ) {
         self.beginWork = beginWork
         self.camera = camera
         self.saver = saver
+        self.finisher = finisher
     }
 
     /// Call whenever the camera has started.
@@ -72,7 +75,13 @@ public final class ShootingModel {
 
     public var canShoot: Bool { inFlight < Self.mostInFlight && !isSwitching }
 
-    public func shoot() async {
+    /// Call when the look or the frame changes, before the next photo.
+    public func prepare(for finish: PhotoFinish) async {
+        await camera.prepareToFinishPhotos(!finish.changesNothing)
+    }
+
+    /// - Parameter finish: What to do with the photo besides keeping the original.
+    public func shoot(as finish: PhotoFinish = PhotoFinish()) async {
         guard canShoot else { return }
         // Leaving the app right after the press must not cost the photo.
         let endWork = beginWork()
@@ -88,9 +97,9 @@ public final class ShootingModel {
             return
         }
         inFlight -= 1
-        lastShot = photo
+        lastShot = TakenPhoto(photo: photo, finish: finish, number: shotCount)
         do {
-            try await saver.save(photo.file)
+            try await saver.save(photo.file, as: finish.changesNothing ? nil : finish)
         } catch {
             problem = error == .notAllowed ? .photosNotAllowed : .notSaved
         }
@@ -173,4 +182,15 @@ public final class ShootingModel {
         // Connecting a camera can reset the zoom that was set just before.
         await camera.zoom(toFactor: factor, smoothly: false)
     }
+}
+
+/// The last photo, with what was asked for when it was taken.
+public struct TakenPhoto: Equatable, Sendable, Identifiable {
+    public let photo: CapturedPhoto
+    public let finish: PhotoFinish
+    let number: Int
+    public var id: Int { number }
+
+    /// The small version if there is one, because it can be shown at once.
+    var quickData: Data { (photo.thumbnail ?? photo.file).data }
 }

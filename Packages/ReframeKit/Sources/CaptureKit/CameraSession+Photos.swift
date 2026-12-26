@@ -3,6 +3,15 @@ import ReframeCore
 
 /// Taking photos.
 extension CameraSession {
+    public func prepareToFinishPhotos(_ isOn: Bool) {
+        guard finishesPhotos != isOn else { return }
+        finishesPhotos = isOn
+        guard input != nil else { return }
+        session.beginConfiguration()
+        updateDeferredDelivery()
+        session.commitConfiguration()
+    }
+
     public func takePhoto(flash: FlashSetting) async throws(CaptureError) -> CapturedPhoto {
         guard session.isRunning, let connection = photoOutput.connection(with: .video), connection.isActive else {
             throw .notReady

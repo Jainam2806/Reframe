@@ -102,6 +102,29 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(button.waitForNonExistence(timeout: 10))
     }
 
+    func testPicksALookAndSharesInAShape() {
+        let app = launch("--scene=empty")
+        XCTAssertTrue(app.buttons["looks"].waitForExistence(timeout: 30))
+        app.buttons["looks"].tap()
+        let dusk = app.buttons["look-dusk"]
+        XCTAssertTrue(dusk.waitForExistence(timeout: 10))
+        dusk.tap()
+        XCTAssertTrue(dusk.isSelected)
+        keepScreenshot(of: app, named: "looks")
+
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        app.buttons["last-shot"].tap()
+        XCTAssertTrue(app.buttons["1:1"].waitForExistence(timeout: 10))
+        app.buttons["1:1"].tap()
+        XCTAssertTrue(app.buttons["share"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "share")
+        app.buttons["Close"].tap()
+
+        // Leave the simulator the way it was.
+        app.buttons["look-natural"].tap()
+    }
+
     func testZoomAndCameraSwitch() {
         let app = launch("--scene=empty")
 
@@ -185,9 +208,11 @@ final class LaunchTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 30))
         app.buttons["settings"].tap()
+        XCTAssertTrue(app.collectionViews.firstMatch.waitForExistence(timeout: 10))
+        // Rows further down only exist once they are on the screen.
+        app.collectionViews.firstMatch.swipeUp()
         let version = app.descendants(matching: .any)["version"]
         XCTAssertTrue(version.waitForExistence(timeout: 10))
-        app.collectionViews.firstMatch.swipeUp()
         if !app.buttons["share-log"].exists { version.press(forDuration: 1.2) }
         app.collectionViews.firstMatch.swipeUp()
         XCTAssertTrue(app.buttons["share-log"].waitForExistence(timeout: 10))

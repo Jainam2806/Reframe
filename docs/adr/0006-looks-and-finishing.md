@@ -1,0 +1,25 @@
+# 6. Film looks as numbers, and an original that never changes
+
+Date: 2026-12-26. Status: accepted.
+
+## Context
+
+v0.3 adds film looks, borders, a date stamp and shapes for posting. The plan expected colour tables made by hand in a grading tool, custom shader kernels, and a font for the date.
+
+## Decision
+
+- **A look is a set of numbers in `ReframeCore`.** The colour table is worked out from them in OkLab, so a look can be tested, compared and changed in a pull request. Nobody needs a grading tool, and nothing is copied from a film or another app.
+- **Skin comes first.** Colour casts hit dark skin hardest, so skin colours get a quarter of them. A test holds eight skin tones, from dark to light, to a small change in hue and brightness for every look.
+- **Core Image's own filters** do glow, corners and grain. Custom kernels need special build steps in a Swift package, and the built-in ones are fast enough for live video.
+- **Every size is a share of the photo.** That is what makes the small live picture and the large file match. A test on a Mac compares both.
+- **The original is saved first and stays.** The finished version is added as an edit, so "Revert" in Photos takes the look off. If Photos refuses that, it gets both as two photos.
+- **The date is drawn with seven segments**, like the cameras that burned it into the film. No font has to be shipped.
+- **A cut goes around the person.** The guidance knows who the photo is about, so 9:16 never cuts them in half when it can be avoided.
+
+## Consequences
+
+- Photos with a look are not taken as quick versions that Photos finishes later, so they take longer to save.
+- Loopix, an open-source film camera, was looked at and not used: its licence forbids commercial use, and this repo does not want to pass that condition on.
+- A finished photo with a look loses the extra brightness of HDR, which suits faded film. A photo saved as it is keeps everything. Passing the HDR map on for photos that only get a border or a date is still to do.
+- The look is written next to the original before anything else happens. If the app is closed before the photo is developed, the next launch does it.
+- The graphics chip is off limits in the background, so a photo that is developed after the app was left takes the slower way.
