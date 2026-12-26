@@ -78,3 +78,13 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] A full-size photo with a look is saved within 2 seconds
 - [ ] The share sheet opens within a second, and Instagram takes the photo in 4:5, 1:1 and 9:16
 - [ ] The looks suit your friends' skin, in sun and in the shade
+
+## v0.4 Product photos
+
+- [ ] A product away from the middle, with the phone upright and sideways: the dot sits on the product
+- [ ] A cup, a shirt and a pair of shoes each get a frame around the whole product and nothing else
+- [ ] Ten different products come out the same size in the grid of a feed
+- [ ] The hint about the background shows on a full desk and stays away on a plain table or a sheet
+- [ ] Ten photos with the same look are taken and shared in under ten minutes
+- [ ] With the album on, the photos are in the album "Reframe", and there is only one of it
+- [ ] Saying no to full access switches the album off again and the photos still arrive

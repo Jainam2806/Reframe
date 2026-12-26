@@ -8,7 +8,7 @@ Updated with every pull request that changes it.
 | v0.1 Guided camera | Built: guidance, Ring screen, grids, level, lenses, focus, flash, both cameras and saving to Photos. Waiting for a score on test photos and for a real iPhone. |
 | v0.2 Subject tracking | Built: tap someone or something to follow them, pets, zoom from the words. Waiting for a real iPhone. |
 | v0.3 Looks and sharing | Built: five looks, borders, date stamp, shapes for posting. Waiting for a real iPhone. |
-| v0.4 Product mode | Later |
+| v0.4 Product mode | Built: same shape and room for every product, a hint for busy backgrounds, an album. Waiting for a real iPhone. |
 | v0.5 Smarter suggestions | Later |
 
 Open work and known problems are in [GitHub issues](https://github.com/Jainam2806/Reframe/issues), grouped by milestone. What needs a phone is in [device-checklist.md](device-checklist.md).

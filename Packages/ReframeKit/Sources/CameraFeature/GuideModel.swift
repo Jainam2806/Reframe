@@ -16,6 +16,12 @@ public final class GuideModel {
 
     public private(set) var guidance = GuidanceState.nothing
 
+    /// What to draw of it. Product photos are watched for their cut even when nobody wants advice.
+    var shownGuidance: GuidanceState { preferences.showsGuidance ? guidance : .nothing }
+
+    /// True while there is a reason to look at the picture.
+    var isWatching: Bool { preferences.showsGuidance || preferences.isShootingProducts }
+
     /// How the zoom can fix a size that is wrong, so that a tap on the words is enough.
     struct SizeFix: Equatable {
         /// How much more of the view the better frame takes in. Under 1 means less.
@@ -71,6 +77,7 @@ public final class GuideModel {
     private let store: PreferencesStore
     private let scene: any SceneSource
     private var engine = GuidanceEngine()
+    private var hasSaidWhatToLookFor = false
     private let gravity: any GravitySource
     private var tracker = LevelTracker()
     private var lastReading = ContinuousClock.now
@@ -95,12 +102,36 @@ public final class GuideModel {
 
     /// What to do with a photo that is taken now.
     func finish(at date: Date = .now) -> PhotoFinish {
-        PhotoFinish(
-            look: preferences.look,
+        let product = preferences.isShootingProducts ? preferences.product : nil
+        var finish = PhotoFinish(
+            look: preferences.currentLook,
+            shape: product?.shape ?? .original,
             border: preferences.border,
-            stamp: DateStamp.text(for: date, style: preferences.stamp),
-            subject: subjectInThePhoto
+            // Nobody buys a lamp with a date on it.
+            stamp: product == nil ? DateStamp.text(for: date, style: preferences.stamp) : nil,
+            subject: subjectInThePhoto,
+            product: product
         )
+        finish.isForTheAlbum = product != nil && preferences.usesTheAlbum
+        return finish
+    }
+
+    /// The part of the picture that a product photo keeps, as the person sees it.
+    var keptPart: FrameRect? {
+        guard preferences.isShootingProducts else { return nil }
+        let ratio = hold.isLandscape ? 4.0 / 3 : 3.0 / 4
+        // Lined up, it closes in on the product, which is exactly what the photo will show.
+        let exact =
+            guidance.isAligned
+            ? guidance.subject.flatMap {
+                preferences.product.cut(ofRatio: ratio, around: $0)
+            } : nil
+        return exact ?? preferences.product.shape.crop(ofRatio: ratio)
+    }
+
+    /// Says what to do about a restless background, once the framing itself is right.
+    var showsBackdropHint: Bool {
+        preferences.showsGuidance && guidance.isBackdropBusy && guidance.advice == nil && notice == nil
     }
 
     /// The front camera shows a mirror picture and saves the real one.
@@ -125,6 +156,7 @@ public final class GuideModel {
     public func followScene() async {
         await scene.setHold(hold)
         await scene.follow(.stop)
+        await changeWhatToLookFor()
         startOver()
         let watch = Task { await clearAfterSilence() }
         defer { watch.cancel() }
@@ -133,12 +165,15 @@ public final class GuideModel {
             // A picture from before the phone was turned would put everything in the wrong place.
             if let seen = reading.hold, seen != hold { continue }
             if zoom != reading.zoom { zoom = reading.zoom }
+            if await changeWhatToLookFor() { continue }
             let next = engine.update(reading, isStraight: !asksToStraighten)
             if let order = engine.takeOrder() { await scene.follow(order) }
             guard next != guidance else { continue }
             record(next)
-            if next.isAligned, !guidance.isAligned { countLineUp() }
-            if next.isChosen != guidance.isChosen { tell(next.isChosen ? "Following" : "Following ended") }
+            if next.isAligned, !guidance.isAligned, preferences.showsGuidance { countLineUp() }
+            if next.isChosen != guidance.isChosen, preferences.showsGuidance {
+                tell(next.isChosen ? "Following" : "Following ended")
+            }
             guidance = next
             if !next.isChosen {
                 chosenPlace = nil
@@ -147,6 +182,19 @@ public final class GuideModel {
             }
         }
         startOver()
+    }
+
+    /// Products and people follow different rules, so changing between them starts over.
+    @discardableResult
+    private func changeWhatToLookFor() async -> Bool {
+        let product = preferences.isShootingProducts ? preferences.product : nil
+        guard product != engine.product || !hasSaidWhatToLookFor else { return false }
+        hasSaidWhatToLookFor = true
+        engine = GuidanceEngine(product: product)
+        startOver()
+        await scene.follow(.stop)
+        await scene.lookForProducts(product?.shape)
+        return true
     }
 
     /// The camera can stop sending pictures, for example when the phone is too hot to analyse them.

@@ -8,6 +8,13 @@ public struct CameraPreferences: Equatable, Sendable {
     public var look: FilmLook
     public var border: PhotoBorder
     public var stamp: DateStamp.Style
+    /// On while products are photographed.
+    public var isShootingProducts: Bool
+    public var product: ProductStyle
+    /// The shop's own look, so switching back and forth never mixes up a feed.
+    public var shopLook: FilmLook
+    /// Puts product photos into an album of their own. Photos then asks for more access.
+    public var usesTheAlbum: Bool
     /// The hidden measurements over the picture.
     public var showsDebug: Bool
 
@@ -18,6 +25,10 @@ public struct CameraPreferences: Equatable, Sendable {
         look: FilmLook = .natural,
         border: PhotoBorder = .none,
         stamp: DateStamp.Style = .off,
+        isShootingProducts: Bool = false,
+        product: ProductStyle = ProductStyle(),
+        shopLook: FilmLook = .natural,
+        usesTheAlbum: Bool = false,
         showsDebug: Bool = false
     ) {
         self.grid = grid
@@ -26,7 +37,17 @@ public struct CameraPreferences: Equatable, Sendable {
         self.look = look
         self.border = border
         self.stamp = stamp
+        self.isShootingProducts = isShootingProducts
+        self.product = product
+        self.shopLook = shopLook
+        self.usesTheAlbum = usesTheAlbum
         self.showsDebug = showsDebug
+    }
+
+    /// The look for the next photo.
+    public var currentLook: FilmLook {
+        get { isShootingProducts ? shopLook : look }
+        set { if isShootingProducts { shopLook = newValue } else { look = newValue } }
     }
 }
 
@@ -39,6 +60,10 @@ public struct PreferencesStore {
         static let look = "photo.look"
         static let border = "photo.border"
         static let stamp = "photo.stamp"
+        static let isShootingProducts = "product.isOn"
+        static let product = "product.style"
+        static let shopLook = "product.look"
+        static let usesTheAlbum = "product.usesTheAlbum"
         static let showsDebug = "camera.showsDebug"
     }
 
@@ -65,6 +90,16 @@ public struct PreferencesStore {
         }
         preferences.border = defaults.string(forKey: Key.border).flatMap(PhotoBorder.init) ?? preferences.border
         preferences.stamp = defaults.string(forKey: Key.stamp).flatMap(DateStamp.Style.init) ?? preferences.stamp
+        if let look = FilmLook.all.first(where: { $0.id == defaults.string(forKey: Key.shopLook) }) {
+            preferences.shopLook = look
+        }
+        preferences.isShootingProducts = defaults.bool(forKey: Key.isShootingProducts)
+        preferences.usesTheAlbum = defaults.bool(forKey: Key.usesTheAlbum)
+        if let data = defaults.data(forKey: Key.product),
+            let product = try? JSONDecoder().decode(ProductStyle.self, from: data)
+        {
+            preferences.product = product
+        }
         preferences.showsDebug = defaults.bool(forKey: Key.showsDebug)
         return preferences
     }
@@ -76,6 +111,10 @@ public struct PreferencesStore {
         defaults.set(preferences.look.id, forKey: Key.look)
         defaults.set(preferences.border.rawValue, forKey: Key.border)
         defaults.set(preferences.stamp.rawValue, forKey: Key.stamp)
+        defaults.set(preferences.shopLook.id, forKey: Key.shopLook)
+        defaults.set(preferences.isShootingProducts, forKey: Key.isShootingProducts)
+        defaults.set(preferences.usesTheAlbum, forKey: Key.usesTheAlbum)
+        defaults.set(try? JSONEncoder().encode(preferences.product), forKey: Key.product)
         defaults.set(preferences.showsDebug, forKey: Key.showsDebug)
     }
 }

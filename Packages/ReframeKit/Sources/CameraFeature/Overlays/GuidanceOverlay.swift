@@ -7,6 +7,8 @@ import SwiftUI
 struct GuidanceOverlay: View {
     let state: GuidanceState
     let hold: DeviceHold
+    /// The part of the picture that the photo keeps. The suggested frame is drawn for that part.
+    var kept = FrameRect.full
 
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,11 +19,11 @@ struct GuidanceOverlay: View {
             ZStack {
                 edgeLight(in: space.size)
                 if let frame = state.frame, !state.isAligned {
-                    suggestedFrame(onScreen(frame), in: space.size)
+                    suggestedFrame(hold.toScreen(kept.inside(frame)), in: space.size)
                 }
                 if let subject = state.subject {
                     if state.isChosen {
-                        ChosenMark().rect(onScreen(subject), in: space.size)
+                        ChosenMark().rect(hold.toScreen(subject), in: space.size)
                     } else if !state.isAligned {
                         subjectMark(above: subject, in: space.size)
                     }
@@ -42,17 +44,6 @@ struct GuidanceOverlay: View {
             shape.strokeBorder(Color(palette.signal), lineWidth: 7)
             shape.strokeBorder(Color(palette.ink), lineWidth: 2)
         }
-    }
-
-    private func onScreen(_ rect: FrameRect) -> FrameRect {
-        let first = hold.toScreen(FramePoint(x: rect.x, y: rect.y))
-        let second = hold.toScreen(FramePoint(x: rect.maxX, y: rect.maxY))
-        return FrameRect(
-            x: min(first.x, second.x),
-            y: min(first.y, second.y),
-            width: abs(first.x - second.x),
-            height: abs(first.y - second.y)
-        )
     }
 
     private func suggestedFrame(_ rect: FrameRect, in size: CGSize) -> some View {

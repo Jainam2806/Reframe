@@ -4,6 +4,9 @@ public protocol SceneSource: Sendable {
     func readings() -> AsyncStream<SceneReading>
     /// Which way up the picture is, so people are found when the phone is held sideways.
     func setHold(_ hold: DeviceHold) async
+    /// Looks for products and their background instead of people. Nil goes back to people.
+    /// - Parameter shape: The part of the picture that is kept, which is where the background matters.
+    func lookForProducts(_ shape: PhotoShape?) async
     /// Starts or stops following something by its looks. Readings then carry its place in `tracked`.
     func follow(_ order: TrackingOrder) async
 }
@@ -12,6 +15,7 @@ public protocol SceneSource: Sendable {
 public struct ObjectPace: Sendable {
     /// Next to someone large, looking now and then is enough to remember the landmark they walk past.
     private static let rest = 0.25
+    private static let productRest = 0.2
     private var lastLook = -Double.infinity
 
     public init() {}
@@ -21,6 +25,13 @@ public struct ObjectPace: Sendable {
         let isRested = scene.time - lastLook >= Self.rest || scene.time < lastLook
         guard isRested || !scene.hasClearSubject else { return false }
         lastLook = scene.time
+        return true
+    }
+
+    /// Cutting out a product is the most work of all, and products stand still.
+    public mutating func shouldLookForProducts(at time: Double) -> Bool {
+        guard time - lastLook >= Self.productRest || time < lastLook else { return false }
+        lastLook = time
         return true
     }
 }

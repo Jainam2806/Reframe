@@ -38,6 +38,8 @@ public struct GuidanceState: Equatable, Sendable {
     public var side: CameraSide
     /// True when the person tapped this subject.
     public var isChosen: Bool
+    /// True when the background takes attention away from a product.
+    public var isBackdropBusy: Bool
 
     public init(
         subject: FrameRect? = nil,
@@ -45,7 +47,8 @@ public struct GuidanceState: Equatable, Sendable {
         advice: Advice? = nil,
         isAligned: Bool = false,
         side: CameraSide = .back,
-        isChosen: Bool = false
+        isChosen: Bool = false,
+        isBackdropBusy: Bool = false
     ) {
         self.subject = subject
         self.frame = frame
@@ -53,6 +56,7 @@ public struct GuidanceState: Equatable, Sendable {
         self.isAligned = isAligned
         self.side = side
         self.isChosen = isChosen
+        self.isBackdropBusy = isBackdropBusy
     }
 
     public static let nothing = GuidanceState()
@@ -91,11 +95,15 @@ public struct GuidanceEngine: Sendable {
         public var smallMove = 0.3...0.45
         /// The error at which an arrow has its full length.
         public var longMove = 0.35
+        /// The share of a background with edges in it that is called busy, and the share where it is calm again.
+        public var busyBackdrop = 0.2...0.28
 
         public init() {}
     }
 
     public let tuning: Tuning
+    /// Set while products are photographed. People are not looked for then.
+    public let product: ProductStyle?
     private var tracker: SubjectTracker
     private var last: FrameSuggestion?
     private var move: Move?
@@ -104,14 +112,25 @@ public struct GuidanceEngine: Sendable {
     private var closeSince: Double?
     private var lastSure = -Double.infinity
     private var isAligned = false
+    private var isBackdropBusy = false
 
-    public init(tuning: Tuning = Tuning()) {
+    public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil) {
         self.tuning = tuning
-        tracker = SubjectTracker(tuning: tuning.tracker)
+        self.product = product
+        var tracking = tuning.tracker
+        // A product is cut out exactly, so its size says nothing about whether it is one.
+        if product != nil { tracking.objectArea = 0.0008...1 }
+        tracker = SubjectTracker(tuning: tracking)
     }
 
     /// - Parameter isStraight: False while the horizon is visibly tilted, which is not the moment to shoot.
     public mutating func update(_ scene: SceneReading, isStraight: Bool = true) -> GuidanceState {
+        var scene = scene
+        if product != nil {
+            // A hand or a face near the product is not what the photo is about.
+            scene.faces = []
+            scene.bodies = []
+        }
         zoom = scene.zoom
         guard let result = tracker.update(scene) else {
             // The tracker keeps its memory, because someone who is covered comes back.
@@ -123,8 +142,21 @@ public struct GuidanceEngine: Sendable {
         // A new group may belong somewhere else, so the old place loses its advantage.
         if result.hasChanged { last = nil }
         let subject = result.subject
-        let suggestion = Composer.suggest(for: subject, side: scene.side, keeping: last, tuning: tuning.composer)
+        let suggestion =
+            product.map {
+                Composer.product(
+                    subject,
+                    style: $0,
+                    pictureRatio: scene.pictureRatio,
+                    keeping: last,
+                    tuning: tuning.composer
+                )
+            } ?? Composer.suggest(for: subject, side: scene.side, keeping: last, tuning: tuning.composer)
         last = suggestion
+        if let clutter = scene.clutter {
+            let limits = tuning.busyBackdrop
+            isBackdropBusy = clutter >= (isBackdropBusy ? limits.lowerBound : limits.upperBound)
+        }
 
         let errors = errors(of: suggestion)
         updateAlignment(
@@ -139,7 +171,8 @@ public struct GuidanceEngine: Sendable {
             advice: isAligned ? nil : advice(for: errors, needsRoom: suggestion.needsRoom),
             isAligned: isAligned,
             side: scene.side,
-            isChosen: tracker.isFollowingAChoice
+            isChosen: tracker.isFollowingAChoice,
+            isBackdropBusy: product != nil && isBackdropBusy
         )
     }
 
@@ -154,7 +187,7 @@ public struct GuidanceEngine: Sendable {
 
     /// Forget everything, for example when the person turns the phone or switches cameras.
     public mutating func reset() {
-        self = GuidanceEngine(tuning: tuning)
+        self = GuidanceEngine(tuning: tuning, product: product)
     }
 
     // MARK: - Advice

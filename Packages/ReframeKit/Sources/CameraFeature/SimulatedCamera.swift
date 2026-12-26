@@ -164,9 +164,18 @@ public struct SimulatedSceneSource: SceneSource {
         bodies: [FrameRect(x: 0.3, y: 0.02, width: 0.35, height: 0.94)]
     )
 
+    /// A product in the middle of its square, with the right room around it.
+    public static let product = SimulatedSceneSource(
+        faces: [],
+        bodies: [FrameRect(x: 0.276, y: 0.272, width: 0.448, height: 0.456)]
+    )
+
     public static let empty = SimulatedSceneSource(faces: [], bodies: [])
 
     public func setHold(_ hold: DeviceHold) {}
+
+    /// A product stands where the person would be, on a table with too much on it.
+    public func lookForProducts(_ shape: PhotoShape?) { followed.isProduct.withLock { $0 = shape != nil } }
 
     /// Things in the drawn scene never move, so the place that was tapped is the place to follow.
     public func follow(_ order: TrackingOrder) {
@@ -175,6 +184,7 @@ public struct SimulatedSceneSource: SceneSource {
 
     private final class Followed: Sendable {
         let box = Mutex<FrameRect?>(nil)
+        let isProduct = Mutex(false)
     }
 
     public func readings() -> AsyncStream<SceneReading> {
@@ -182,12 +192,15 @@ public struct SimulatedSceneSource: SceneSource {
             let work = Task {
                 var time = 0.0
                 while !Task.isCancelled {
+                    let isProduct = followed.isProduct.withLock { $0 }
                     continuation.yield(
                         SceneReading(
                             time: time,
                             faces: faces,
                             bodies: bodies,
-                            tracked: followed.box.withLock { $0 }
+                            objects: isProduct ? bodies.map { Subject(object: $0) } : [],
+                            tracked: followed.box.withLock { $0 },
+                            clutter: isProduct ? 0.3 : nil
                         )
                     )
                     time += 0.1
@@ -216,4 +229,6 @@ public actor SimulatedPhotoSaver: PhotoSaver {
     }
 
     public func saveWaiting() -> Int { 0 }
+
+    public func allowAlbum() -> Bool { error == nil }
 }

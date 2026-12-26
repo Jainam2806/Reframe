@@ -17,6 +17,9 @@ struct SubjectTracker: Sendable {
         var lastSeen: Double
         var confidence: Double
         var isSizeKnown = true
+        /// When a detector last gave its exact box, and where following by looks saw it since.
+        var lastExact = -Double.infinity
+        var looseCentre: FramePoint?
     }
 
     /// What the person tapped. It keeps the guidance until it is gone for a while or they let go of it.
@@ -90,6 +93,8 @@ struct SubjectTracker: Sendable {
     }
 
     private mutating func settle(_ place: FramePoint, in scene: SceneReading) {
+        // Things are not looked for in every frame, so the one that was there a moment ago counts too.
+        let known = thing.flatMap { $0.isSizeKnown ? $0.box : nil }
         letGo()
         // Where people overlap, the smallest one at that place is the one that was hard to hit by accident.
         let person =
@@ -100,13 +105,14 @@ struct SubjectTracker: Sendable {
             choice = .person(person.number)
             return
         }
-        let object = scene.objects.map(\.box)
+        let object = (scene.objects.map(\.box) + [known].compactMap { $0 })
             .filter { $0.contains(place) && tuning.objectArea.contains($0.area) }
             .min { $0.area < $1.area }
         let box = object ?? FrameRect(centre: place, width: tuning.tapSize, height: tuning.tapSize).clipped
         order = .start(box)
         choice = .thing(lastSeen: scene.time)
         thing = Thing(box: box, lastSeen: scene.time, confidence: 1, isSizeKnown: object != nil)
+        if object != nil { thing?.lastExact = scene.time }
     }
 
     private mutating func follow(_ choice: Choice, in scene: SceneReading) -> Result? {
@@ -128,7 +134,23 @@ struct SubjectTracker: Sendable {
         case .thing(let lastSeen):
             guard var thing else { return nil }
             if let seen = scene.tracked {
-                thing.box = thing.filter.filter(seen, at: scene.time)
+                // Following by looks gives a loose box. A detector that sees the same thing knows its real size.
+                let exact = scene.objects.map(\.box).max { $0.overlap(with: seen) < $1.overlap(with: seen) }
+                let isSame = exact.map { $0.overlap(with: seen) >= tuning.sameThing } ?? false
+                if isSame { thing.isSizeKnown = true }
+                // Between two exact boxes the last one stays, or the size would jump back and forth.
+                if let exact, isSame {
+                    thing.box = thing.filter.filter(exact, at: scene.time)
+                    thing.lastExact = scene.time
+                    thing.looseCentre = seen.centre
+                } else if scene.time - thing.lastExact > tuning.patience {
+                    thing.box = thing.filter.filter(seen, at: scene.time)
+                } else {
+                    let before = thing.looseCentre ?? seen.centre
+                    thing.box.x += seen.centre.x - before.x
+                    thing.box.y += seen.centre.y - before.y
+                    thing.looseCentre = seen.centre
+                }
                 thing.lastSeen = scene.time
                 self.thing = thing
                 self.choice = .thing(lastSeen: scene.time)

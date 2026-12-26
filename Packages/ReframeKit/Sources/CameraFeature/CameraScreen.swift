@@ -37,7 +37,7 @@ public struct CameraScreen<Preview: View>: View {
             Color(palette.body).ignoresSafeArea()
             // Always there, even while hidden: the picture has to be connected before the camera starts.
             RingLook(guide: guide, shooting: shooting, isLive: isLive, version: version) {
-                preview.environment(\.filmLook, guide.preferences.look)
+                preview.environment(\.filmLook, guide.preferences.currentLook)
             } notice: {
                 pauseNotice
             }
@@ -84,7 +84,7 @@ public struct CameraScreen<Preview: View>: View {
     private var isLive: Bool { model.phase == .live }
 
     private var followsScene: Bool {
-        isLive && guide.preferences.showsGuidance && !shooting.isSwitching && !shooting.isCovered
+        isLive && guide.isWatching && !shooting.isSwitching && !shooting.isCovered
     }
 
     private var showsPicture: Bool {

@@ -51,6 +51,16 @@ public struct FrameRect: Codable, Equatable, Sendable {
         return shared / (area + other.area - shared)
     }
 
+    /// This part of another box, for a box in shares of that one.
+    public func inside(_ outer: FrameRect) -> FrameRect {
+        FrameRect(
+            x: outer.x + x * outer.width,
+            y: outer.y + y * outer.height,
+            width: width * outer.width,
+            height: height * outer.height
+        )
+    }
+
     /// Where this ends up when the zoom changes. Zooming moves everything away from the middle.
     func zoomed(by ratio: Double) -> FrameRect {
         FrameRect(

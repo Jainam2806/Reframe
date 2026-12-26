@@ -1,6 +1,7 @@
 import Foundation
 import Photos
 import ReframeCore
+import Synchronization
 import UniformTypeIdentifiers
 
 /// Adds shots to the person's photo library. It can never look at what is already there.
@@ -44,10 +45,18 @@ public actor PhotoKeeper: PhotoSaver {
     }
 
     private func developed(_ item: PhotoOutbox.Item) async -> PhotoOutbox.Item {
-        guard item.finished == nil, let finish = item.finish, let original = try? Data(contentsOf: item.url),
+        guard item.finished == nil, let finish = item.finish, !finish.changesNothing,
+            let original = try? Data(contentsOf: item.url),
             let finished = await finisher.version(of: original, as: finish, longestSide: nil)
         else { return item }
         return (try? outbox.attach(finished, to: item)) ?? item
+    }
+
+    /// Finding or making an album is only possible with access to the whole library.
+    public func allowAlbum() async -> Bool {
+        guard await PHPhotoLibrary.requestAuthorization(for: .readWrite) == .authorized else { return false }
+        // Made right away, so that two quick photos never make two albums.
+        return await Self.album() != nil
     }
 
     /// Photos can only finish a quick version when Reframe may add it right away.
@@ -66,10 +75,11 @@ public actor PhotoKeeper: PhotoSaver {
 
     private func moveToLibrary(_ item: PhotoOutbox.Item) async throws(PhotoSaveError) {
         do {
+            let album = item.finish?.isForTheAlbum == true ? await Self.album() : nil
             if let finished = item.finished {
-                try await addWithLook(item, finished: finished)
+                try await addWithLook(item, finished: finished, album: album)
             } else {
-                try await PHPhotoLibrary.shared().performChanges { @Sendable in Self.add(item) }
+                try await PHPhotoLibrary.shared().performChanges { @Sendable in Self.add(item).put(into: album) }
             }
         } catch {
             throw .failed
@@ -77,13 +87,32 @@ public actor PhotoKeeper: PhotoSaver {
         outbox.remove(item)
     }
 
+    private static let albumName = "Reframe"
+
+    /// The album for product photos, made when it is missing. Nil without the access for it: the photo itself
+    /// is still saved.
+    private static func album() async -> String? {
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else { return nil }
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "title = %@", albumName)
+        let found = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: options)
+        if let album = found.firstObject { return album.localIdentifier }
+        let made = Mutex<String?>(nil)
+        try? await PHPhotoLibrary.shared().performChanges { @Sendable in
+            let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: albumName)
+            made.withLock { $0 = request.placeholderForCreatedAssetCollection.localIdentifier }
+        }
+        return made.withLock { $0 }
+    }
+
     /// Adds one photo that shows its look and still holds the original, so "Revert" in Photos takes the look off.
-    private func addWithLook(_ item: PhotoOutbox.Item, finished: URL) async throws {
+    private func addWithLook(_ item: PhotoOutbox.Item, finished: URL, album: String?) async throws {
         do {
             try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 let request = Self.add(item, copies: true)
+                request.put(into: album)
                 guard let placeholder = request.placeholderForCreatedAsset else {
-                    Self.addAlone(finished)
+                    Self.addAlone(finished).put(into: album)
                     return
                 }
                 let output = PHContentEditingOutput(placeholderForCreatedAsset: placeholder)
@@ -94,7 +123,7 @@ public actor PhotoKeeper: PhotoSaver {
                 )
                 let place = try? output.renderedContentURL(for: finished.pathExtension == "heic" ? .heic : .jpeg)
                 guard let place, (try? FileManager.default.copyItem(at: finished, to: place)) != nil else {
-                    Self.addAlone(finished)
+                    Self.addAlone(finished).put(into: album)
                     return
                 }
                 request.contentEditingOutput = output
@@ -103,13 +132,16 @@ public actor PhotoKeeper: PhotoSaver {
             // The finished photo matters most, so if Photos refuses the pair, it gets two photos.
             try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 Self.add(item, copies: true)
-                Self.addAlone(finished)
+                Self.addAlone(finished).put(into: album)
             }
         }
     }
 
-    private static func addAlone(_ finished: URL) {
-        PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: finished, options: nil)
+    @discardableResult
+    private static func addAlone(_ finished: URL) -> PHAssetCreationRequest {
+        let request = PHAssetCreationRequest.forAsset()
+        request.addResource(with: .photo, fileURL: finished, options: nil)
+        return request
     }
 
     @discardableResult
@@ -122,5 +154,18 @@ public actor PhotoKeeper: PhotoSaver {
         let request = PHAssetCreationRequest.forAsset()
         request.addResource(with: item.kind == .proxy ? .photoProxy : .photo, fileURL: item.url, options: options)
         return request
+    }
+}
+
+extension PHAssetCreationRequest {
+    /// Adds the new photo to an album, in the same change.
+    fileprivate func put(into album: String?) {
+        guard let album, let photo = placeholderForCreatedAsset,
+            let collection = PHAssetCollection.fetchAssetCollections(
+                withLocalIdentifiers: [album],
+                options: nil
+            ).firstObject
+        else { return }
+        PHAssetCollectionChangeRequest(for: collection)?.addAssets([photo] as NSArray)
     }
 }

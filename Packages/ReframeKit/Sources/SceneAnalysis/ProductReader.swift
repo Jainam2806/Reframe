@@ -1,0 +1,106 @@
+import CoreImage
+import CoreVideo
+import ImageIO
+import ReframeCore
+import Vision
+
+extension SceneAnalyzer {
+    /// Cuts out what stands in front, and looks at how restless the rest is.
+    func findProduct(
+        in pixels: CVPixelBuffer,
+        orientation: CGImagePropertyOrientation,
+        shape: PhotoShape,
+        for reading: inout SceneReading
+    ) async {
+        let request = GenerateForegroundInstanceMaskRequest()
+        // Nothing in front is a normal answer, and so is a frame that could not be read.
+        guard let found = try? await request.perform(on: pixels, orientation: orientation) else { return }
+        let size = SmallPicture.size(isLandscape: SmallPicture.isLandscape(pixels, orientation: orientation))
+        let cutouts = found.allInstances.compactMap { number in
+            (try? found.generateMask(for: IndexSet(integer: number))).flatMap { SmallPicture.cutout($0, size: size) }
+        }
+        guard let product = Cutout.product(among: cutouts), let box = product.box else { return }
+        reading.objects = [Subject(object: box)]
+        if let brightness = SmallPicture.brightness(of: pixels, orientation: orientation, size: size) {
+            let kept = shape.crop(ofRatio: Double(size.width) / Double(size.height))
+            reading.clutter = Backdrop.clutter(brightness: brightness, around: product, kept: kept)
+        }
+    }
+}
+
+/// Pictures small enough to go through dot by dot.
+enum SmallPicture {
+    struct Size: Equatable {
+        let width: Int
+        let height: Int
+    }
+
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+    private static let grey = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)
+
+    static func size(isLandscape: Bool) -> Size {
+        isLandscape ? Size(width: 128, height: 96) : Size(width: 96, height: 128)
+    }
+
+    static func isLandscape(_ pixels: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> Bool {
+        let isWide = CVPixelBufferGetWidth(pixels) > CVPixelBufferGetHeight(pixels)
+        return switch orientation {
+        case .left, .leftMirrored, .right, .rightMirrored: !isWide
+        default: isWide
+        }
+    }
+
+    /// Vision's mask has numbers from 0 to 1, or from 0 to 255 in its small version.
+    static func cutout(_ mask: CVPixelBuffer, size: Size) -> Cutout? {
+        guard CVPixelBufferLockBaseAddress(mask, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(mask) else { return nil }
+        let width = CVPixelBufferGetWidth(mask)
+        let height = CVPixelBufferGetHeight(mask)
+        let rowBytes = CVPixelBufferGetBytesPerRow(mask)
+        let isFloat = CVPixelBufferGetPixelFormatType(mask) == kCVPixelFormatType_OneComponent32Float
+        guard isFloat || CVPixelBufferGetPixelFormatType(mask) == kCVPixelFormatType_OneComponent8 else { return nil }
+        var isCovered: [Bool] = []
+        isCovered.reserveCapacity(size.width * size.height)
+        for row in 0..<size.height {
+            let line = base + (2 * row + 1) * height / (2 * size.height) * rowBytes
+            for column in 0..<size.width {
+                let place = (2 * column + 1) * width / (2 * size.width)
+                isCovered.append(
+                    isFloat
+                        ? line.load(fromByteOffset: place * MemoryLayout<Float>.stride, as: Float.self) > 0.5
+                        : line.load(fromByteOffset: place, as: UInt8.self) > 0
+                )
+            }
+        }
+        return Cutout(width: size.width, height: size.height, isCovered: isCovered)
+    }
+
+    /// How bright each place is, row by row from the top left of the picture as the person sees it.
+    static func brightness(
+        of pixels: CVPixelBuffer,
+        orientation: CGImagePropertyOrientation,
+        size: Size
+    ) -> [UInt8]? {
+        let picture = CIImage(cvPixelBuffer: pixels).oriented(orientation)
+        guard picture.extent.width > 0, picture.extent.height > 0 else { return nil }
+        let scale = CGAffineTransform(
+            scaleX: Double(size.width) / picture.extent.width,
+            y: Double(size.height) / picture.extent.height
+        )
+        let small =
+            picture
+            .transformed(by: CGAffineTransform(translationX: -picture.extent.minX, y: -picture.extent.minY))
+            .transformed(by: scale, highQualityDownsample: true)
+        var values = [UInt8](repeating: 0, count: size.width * size.height)
+        context.render(
+            small.clampedToExtent(),
+            toBitmap: &values,
+            rowBytes: size.width,
+            bounds: CGRect(x: 0, y: 0, width: size.width, height: size.height),
+            format: .L8,
+            colorSpace: grey
+        )
+        return values
+    }
+}

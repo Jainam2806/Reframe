@@ -31,6 +31,18 @@ public enum DeviceHold: Equatable, Sendable, CaseIterable {
         }
     }
 
+    /// The same for a box.
+    public func toScreen(_ rect: FrameRect) -> FrameRect {
+        let first = toScreen(FramePoint(x: rect.x, y: rect.y))
+        let second = toScreen(FramePoint(x: rect.maxX, y: rect.maxY))
+        return FrameRect(
+            x: min(first.x, second.x),
+            y: min(first.y, second.y),
+            width: abs(first.x - second.x),
+            height: abs(first.y - second.y)
+        )
+    }
+
     /// Moves a point from the portrait screen to the picture as the person sees it.
     public func fromScreen(_ point: FramePoint) -> FramePoint {
         switch self {

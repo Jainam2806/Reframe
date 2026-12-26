@@ -1,6 +1,7 @@
 import CoreTransferable
 import ReframeCore
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// The few choices that do not belong next to the shutter.
@@ -8,8 +9,11 @@ struct SettingsView: View {
     @Bindable var guide: GuideModel
     let version: AppVersion
     let telemetry: Telemetry
+    let allowAlbum: () async -> Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var isAlbumRefused = false
 
     var body: some View {
         NavigationStack {
@@ -36,6 +40,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Photos keeps the original. Open a photo there and choose Revert to take the look off.")
                 }
+                products
                 Section {
                     LabeledContent("Version", value: version.label)
                         .contentShape(.rect)
@@ -50,6 +55,14 @@ struct SettingsView: View {
                     measurements
                 }
             }
+            .alert("Photos said no to the album", isPresented: $isAlbumRefused) {
+                Button("Open Settings") {
+                    if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+                }
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text("Your photos still go to your library. The album needs full access to Photos.")
+            }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -60,6 +73,52 @@ struct SettingsView: View {
         }
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.selection, trigger: guide.preferences.showsDebug)
+    }
+
+    private var products: some View {
+        Section {
+            Toggle("Product mode", isOn: $guide.preferences.isShootingProducts.animation())
+                .accessibilityIdentifier("product-mode")
+            if guide.preferences.isShootingProducts {
+                Picker("Shape", selection: $guide.preferences.product.shape) {
+                    Text("Square").tag(PhotoShape.square)
+                    Text("4:5").tag(PhotoShape.portrait)
+                }
+                Picker("Place", selection: $guide.preferences.product.placement) {
+                    Text("Middle").tag(ProductStyle.Placement.centre)
+                    Text("To one side").tag(ProductStyle.Placement.third)
+                }
+                Stepper(value: $guide.preferences.product.margin, in: ProductStyle.margins, step: 0.02) {
+                    LabeledContent("Room around it") {
+                        Text(guide.preferences.product.margin, format: .percent.precision(.fractionLength(0)))
+                    }
+                }
+                Toggle("Reframe album", isOn: album)
+            }
+        } header: {
+            Text("Products")
+        } footer: {
+            Text(
+                guide.preferences.isShootingProducts
+                    ? "Every product gets the same shape, room and look. The album needs access to your whole library."
+                    : "For a shop: every photo with the same shape and room, and a word when the background is busy."
+            )
+        }
+    }
+
+    /// The switch only stays on when Photos agrees.
+    private var album: Binding<Bool> {
+        Binding {
+            guide.preferences.usesTheAlbum
+        } set: { isOn in
+            guide.preferences.usesTheAlbum = isOn
+            guard isOn else { return }
+            Task {
+                guard await !allowAlbum() else { return }
+                guide.preferences.usesTheAlbum = false
+                isAlbumRefused = true
+            }
+        }
     }
 
     private var measurements: some View {

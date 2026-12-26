@@ -13,7 +13,7 @@ struct ShutterRing: View {
     static let diameter: CGFloat = 140
     private static let button: CGFloat = 94
 
-    private var state: GuidanceState { guide.guidance }
+    private var state: GuidanceState { guide.shownGuidance }
 
     var body: some View {
         let gauge = RingGauge(state: state)
