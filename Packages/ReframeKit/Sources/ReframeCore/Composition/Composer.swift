@@ -87,7 +87,7 @@ public enum Composer {
         public var longBody = 2.2
         /// Without a face only the shape is left: how much taller than wide somebody looks. It takes the second to say
         /// that legs are cut off, and less than the first to take that back.
-        public var longBodyFromBehind = 1.6...2.3
+        public var longBodyFromBehind = 1.9...2.3
         /// How much of the picture a person may need before it takes more room and not only a tilt.
         public var fits = 0.85...1.0
         /// The least it asks for while feet are missing, or the advice would stop before they are in the picture.
@@ -196,7 +196,12 @@ public enum Composer {
         case .people:
             let top = above + tuning.headroom
             let feetInView = !size.choices.isCutOff || size.feet != nil
-            guard feetInView else { return max(tuning.eyeLine, top) }
+            guard feetInView else {
+                // Next to somebody who is only half in the picture, the others keep their feet.
+                let whole = subject.people.map(\.box.maxY).filter { $0 < tuning.cutBelow }.max()
+                let lowest = whole.map { 1 - tuning.edgeRoom - ($0 - anchor.y) / size.scale } ?? 1
+                return max(min(tuning.eyeLine, lowest), top)
+            }
             let bottom = 1 - tuning.edgeRoom - below
             // Someone small keeps their height in the view, as long as head and feet have room.
             let wanted = size.choices.isInAView ? anchor.y : tuning.eyeLine
@@ -287,7 +292,7 @@ public enum Composer {
         guard subject.kind == .people, advice.choices.isCutOff else { return }
         let slack = previous?.losesFeet == true ? 1 - tuning.stubbornness : 1
         let cut = subject.people.filter { person in
-            guard person.box.maxY >= tuning.cutBelow - (previous?.isCutOff == true ? 0.02 : 0) else { return false }
+            guard person.box.maxY >= tuning.cutBelow - (previous?.losesFeet == true ? 0.02 : 0) else { return false }
             return showsLegs(person, slack: slack, pictureRatio: pictureRatio, tuning: tuning)
         }
         guard !cut.isEmpty else { return }

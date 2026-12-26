@@ -145,6 +145,35 @@ struct WholePersonTests {
         #expect(states.allSatisfy { !$0.isAligned })
     }
 
+    @Test("a whole friend next to half a friend: calm, and lit in the end", arguments: [0.56, 0.6, 0.63, 0.68])
+    func wholeAndHalf(shown: Double) {
+        for seed in 1...9 {
+            for top in [0.15, 0.2] {
+                let near = Stroll(shown: shown, x: 0.65, top: top)
+                let far = Figure(x: 0.3, top: 0.2, height: 0.75)
+                // Nobody moves, so the picture stays as it is and the advice has to as well.
+                let states = Play.watch(seconds: 20, seed: UInt64(seed)) { time, random in
+                    var scene = near.reading(at: time, hasFace: true, &random)
+                    scene.faces.append(Play.shaken(far.face, by: 0.003, &random))
+                    scene.bodies.append(Play.shaken(far.body, by: 0.005, &random))
+                    return scene
+                }
+                let story = Play.story(states)
+                #expect(story.count <= 5, "seed \(seed), top \(top): \(story)")
+            }
+        }
+    }
+
+    @Test("somebody from behind who comes close is a portrait after a moment", arguments: [0.45, 0.55, 0.6])
+    func comesClose(shown: Double) {
+        let states = Play.watch(seconds: 15) { time, random in
+            let height = 0.7 + (0.85 / shown - 0.7) * min(1, max(0, (time - 2) / 4))
+            let body = FrameRect(x: 0.36 - height * 0.23, y: 0.15, width: height * 0.46, height: height).clipped
+            return SceneReading(time: time, bodies: [Play.shaken(body, by: 0.005, &random)])
+        }
+        #expect(states.last?.advice?.move != .stepBack)
+    }
+
     @Test("somebody in view from head to toe is as tall as they are, whatever their face says")
     func stature() {
         let child = Person(
