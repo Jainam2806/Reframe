@@ -214,6 +214,25 @@ final class LaunchTests: XCTestCase {
         XCTAssertFalse(app.buttons["products"].waitForExistence(timeout: 2))
     }
 
+    func testGivesATip() {
+        let app = launch("--scene=empty")
+
+        XCTAssertTrue(app.buttons["tip-button"].waitForExistence(timeout: 30))
+        app.buttons["tip-button"].tap()
+        let tip = app.buttons["tip"]
+        XCTAssertTrue(tip.waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "tip")
+        tip.tap()
+        XCTAssertTrue(tip.waitForNonExistence(timeout: 10))
+    }
+
+    func testNoTipsWithoutTheModel() {
+        let app = launch("--tips=none")
+
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["tip-button"].exists)
+    }
+
     func testSidewaysHold() {
         let app = launch("--tilt=-90")
         XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))

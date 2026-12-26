@@ -2,6 +2,7 @@ import CameraFeature
 import CaptureKit
 import MotionKit
 import PhotoLibrary
+import PhotoTips
 import ReframeCore
 import RenderKit
 import SceneAnalysis
@@ -14,6 +15,7 @@ struct ReframeApp: App {
     @State private var model: CameraModel
     @State private var guide: GuideModel
     @State private var shooting: ShootingModel
+    @State private var tips: TipModel
     private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
 
     #if targetEnvironment(simulator)
@@ -23,6 +25,7 @@ struct ReframeApp: App {
             Self.clearChoices(launchArguments: arguments)
             let camera = SimulatedCamera(launchArguments: arguments)
             _model = State(initialValue: CameraModel(camera: camera))
+            _tips = State(initialValue: TipModel(giver: SimulatedTipGiver(launchArguments: arguments)))
             _guide = State(
                 initialValue: GuideModel(
                     gravity: SimulatedGravity(launchArguments: arguments),
@@ -50,6 +53,7 @@ struct ReframeApp: App {
             let camera = CameraSession(telemetry: telemetry) { PhotoKeeper.isAllowedNow }
             self.camera = camera
             _model = State(initialValue: CameraModel(camera: camera))
+            _tips = State(initialValue: TipModel(giver: LiveTipGiver(camera: camera, telemetry: telemetry)))
             _guide = State(
                 initialValue: GuideModel(
                     gravity: MotionGravitySource(),
@@ -70,7 +74,7 @@ struct ReframeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CameraScreen(model: model, guide: guide, shooting: shooting, version: version) { picture }
+            CameraScreen(model: model, guide: guide, shooting: shooting, tips: tips, version: version) { picture }
         }
     }
 }

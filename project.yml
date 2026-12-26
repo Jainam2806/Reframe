@@ -34,6 +34,7 @@ targets:
           - CameraFeature
           - MotionKit
           - PhotoLibrary
+          - PhotoTips
           - RenderKit
           - SceneAnalysis
     settings:
