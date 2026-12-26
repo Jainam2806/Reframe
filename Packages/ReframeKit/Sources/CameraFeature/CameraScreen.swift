@@ -61,6 +61,9 @@ public struct CameraScreen<Preview: View>: View {
         .animation(.settle, value: model.phase)
         .onChange(of: model.phase) { _, phase in announce(phase) }
         .onChange(of: shooting.lastShot?.id) { AccessibilityNotification.Announcement("Photo taken").post() }
+        .onChange(of: guide.lookSwipe) {
+            AccessibilityNotification.Announcement(guide.preferences.currentLook.name).post()
+        }
         .onChange(of: shooting.blinks) {
             if isInView { mention("Someone blinked", spoken: "Someone blinked. Take one more.") }
         }

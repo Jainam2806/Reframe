@@ -19,6 +19,8 @@ public struct CameraPreferences: Equatable, Sendable {
     public var showsDebug: Bool
     /// Set after the first shot that lined up. From then on nobody has to be told how it works.
     public var hasLinedUp = false
+    /// Set after the first swipe to another look.
+    public var hasSwipedLooks = false
 
     public init(
         grid: GridStyle = .off,
@@ -68,6 +70,7 @@ public struct PreferencesStore {
         static let usesTheAlbum = "product.usesTheAlbum"
         static let showsDebug = "camera.showsDebug"
         static let hasLinedUp = "guide.hasLinedUp"
+        static let hasSwipedLooks = "guide.hasSwipedLooks"
     }
 
     private let defaults: UserDefaults
@@ -105,6 +108,7 @@ public struct PreferencesStore {
         }
         preferences.showsDebug = defaults.bool(forKey: Key.showsDebug)
         preferences.hasLinedUp = defaults.bool(forKey: Key.hasLinedUp)
+        preferences.hasSwipedLooks = defaults.bool(forKey: Key.hasSwipedLooks)
         return preferences
     }
 
@@ -121,5 +125,6 @@ public struct PreferencesStore {
         defaults.set(try? JSONEncoder().encode(preferences.product), forKey: Key.product)
         defaults.set(preferences.showsDebug, forKey: Key.showsDebug)
         defaults.set(preferences.hasLinedUp, forKey: Key.hasLinedUp)
+        defaults.set(preferences.hasSwipedLooks, forKey: Key.hasSwipedLooks)
     }
 }

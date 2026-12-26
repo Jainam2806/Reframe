@@ -22,6 +22,8 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] The last photo grows out of its corner, and a swipe down puts it back. Zooming into it still works
 - [ ] Before the first photo, the corner opens Photos
 
+- [ ] A swipe left or right over the picture changes the look, held upright and sideways, and never while pinching or changing the light
+
 ### Guidance
 
 - [ ] Someone with only their feet or shins cut off, from the front and from behind, an adult and a child: "Now" waits until the feet are in the picture. A shot from the hips up lights up without asking for more room

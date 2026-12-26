@@ -5,6 +5,12 @@ extension FilmLook {
     /// Reframe's own looks, made for people and travel. None of them copies a film or another app.
     public static let all: [FilmLook] = [natural, highland, dusk, chai, monsoon, silver]
 
+    /// The look on the left or right of this one. After the last comes the first.
+    public func neighbour(isForward: Bool) -> FilmLook {
+        let place = Self.all.firstIndex(of: self) ?? 0
+        return Self.all[(place + (isForward ? 1 : Self.all.count - 1)) % Self.all.count]
+    }
+
     /// Clear mountain air: deep blue shadows, warm light, honest skin.
     static let highland = make("highland", "Highland") { look in
         look.tone = Tone(exposure: 0.02, contrast: 0.16, fade: 0.13, white: 0.985)

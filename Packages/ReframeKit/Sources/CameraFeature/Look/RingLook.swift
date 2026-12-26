@@ -65,6 +65,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         }
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
+        .onChange(of: isShowingLooks) { _, isOpen in if !isOpen { guide.looksClosed() } }
         .onChange(of: isShowingSettings || openedShot != nil) { _, isCovered in shooting.isCovered = isCovered }
     }
 
@@ -83,7 +84,10 @@ struct RingLook<Picture: View, Notice: View>: View {
     private var framedPicture: some View {
         PictureSurface(shooting: shooting, isLive: isLive, hold: guide.hold, choose: guide.choose(at:isAnything:)) {
             picture
+        } swipe: { isForward in
+            guide.swipeLook(isForward: isForward)
         }
+        .overlay { LookName(look: guide.preferences.currentLook, swipe: guide.lookSwipe, hold: guide.hold) }
         .overlay { looksCloser }
         .overlay { GridOverlay(style: guide.preferences.grid) }
         .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
@@ -161,8 +165,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             VStack(spacing: 8) {
                 SubjectSwitch(isShootingProducts: $guide.preferences.isShootingProducts)
                 LookStrip(selection: guide.preferences.currentLook, hold: guide.hold) { look in
-                    guide.preferences.currentLook = look
-                    guide.tell(look.name)
+                    guide.pickLook(look)
                 }
             }
             .transition(.opacity)

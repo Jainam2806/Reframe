@@ -95,6 +95,8 @@ public final class GuideModel {
     private var lastReading = ContinuousClock.now
     private var lastLineUp: ContinuousClock.Instant?
     @ObservationIgnored private var noticeEnd: Task<Void, Never>?
+    /// The last words about a look since the app was opened.
+    @ObservationIgnored private var lookNotice: String?
 
     /// Advice about a picture older than this could be wrong.
     private static let longestSilence = Duration.seconds(1)
@@ -243,6 +245,40 @@ public final class GuideModel {
 
     /// Whether to say when somebody blinked. Without guidance nobody wants words, and products have no eyes.
     var watchesEyes: Bool { preferences.showsGuidance && !preferences.isShootingProducts }
+
+    /// The last swipe to another look.
+    public private(set) var lookSwipe: LookSwipe?
+
+    public struct LookSwipe: Equatable, Sendable {
+        public let isForward: Bool
+        /// Tells two swipes in the same direction apart.
+        let number: Int
+    }
+
+    /// Changes to the next look or back, without leaving the picture.
+    func swipeLook(isForward: Bool) {
+        var next = preferences
+        next.currentLook = next.currentLook.neighbour(isForward: isForward)
+        next.hasSwipedLooks = true
+        preferences = next
+        // Words about a look are out of date now. Anything else may stay.
+        if let notice, notice == lookNotice { self.notice = nil }
+        lookSwipe = LookSwipe(isForward: isForward, number: (lookSwipe?.number ?? 0) + 1)
+    }
+
+    func pickLook(_ look: FilmLook) {
+        preferences.currentLook = look
+        lookNotice = look.name
+        tell(look.name)
+    }
+
+    /// The row of looks was closed. Until the first swipe, that is the moment to mention the quicker way.
+    func looksClosed() {
+        guard lookNotice != nil, !preferences.hasSwipedLooks else { return }
+        let words = "Swipe the picture to change it"
+        lookNotice = words
+        tell(words, for: .seconds(2.5))
+    }
 
     /// Shows something for a moment, for example what a button did.
     func tell(_ words: String, for time: Duration = .seconds(1.2)) {

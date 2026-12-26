@@ -128,6 +128,19 @@ final class ShootingTests: AppTestCase {
         app.buttons["look-natural"].tap()
     }
 
+    func testASwipeChangesTheLook() {
+        let app = launch("--scene=empty")
+        let picture = viewfinder(in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 30))
+        let looks = app.buttons["looks"]
+        XCTAssertEqual(looks.value as? String, "Natural")
+        picture.swipeLeft()
+        waitForValue("Highland", of: looks)
+        keepScreenshot(of: app, named: "swiped-look")
+        picture.swipeRight()
+        waitForValue("Natural", of: looks)
+    }
+
     func testZoomAndCameraSwitch() {
         let app = launch("--scene=empty")
 
