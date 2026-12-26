@@ -74,6 +74,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      # Filming every test takes the power that the simulator needs. The tests take their own pictures.
+      captureScreenshotsAutomatically: false
       targets:
         - package: ReframeKit/ReframeCoreTests
         - package: ReframeKit/CameraFeatureTests
