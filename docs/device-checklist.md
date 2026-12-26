@@ -24,6 +24,10 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 
 - [ ] A swipe left or right over the picture changes the look, held upright and sideways, and never while pinching or changing the light
 
+- [ ] Swiping goes through the photos since the app was opened. While one is zoomed in, a drag looks around in it
+- [ ] A finger that rests on a photo with a look shows the original, and lets go of it again
+- [ ] Twelve photos in the row and one zoomed in: the app does not get slow or close itself
+
 ### Guidance
 
 - [ ] Someone with only their feet or shins cut off, from the front and from behind, an adult and a child: "Now" waits until the feet are in the picture. A shot from the hips up lights up without asking for more room

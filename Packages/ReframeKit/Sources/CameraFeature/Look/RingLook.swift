@@ -20,7 +20,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     @Namespace private var shots
     @State private var shelf = ShotShelf()
     /// Fixed while it is open. A photo that arrives late must not change what Share sends.
-    @State private var openedShot: TakenPhoto?
+    @State private var openedRoll: OpenedRoll?
     @State private var isShowingSettings = false
     @State private var isShowingLooks = false
 
@@ -37,20 +37,21 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlayPreferenceValue(ShotPlaces.self) { ShotFlight(shelf: shelf, places: $0) }
         .task(id: shooting.lastShot?.id) {
             guard let shot = shooting.lastShot else { return }
-            let place = ShotShelf.Place(
-                hold: guide.hold,
-                kept: guide.keptPart ?? .full,
-                isMirrored: shooting.abilities.side == .front
-            )
+            let place = ShotShelf.Place(guide: guide, shooting: shooting)
             let flies = !reduceMotion && !shooting.isCovered
             await shelf.bring(shot, from: place, finisher: shooting.finisher, flies: flies)
         }
         .accessibilityElement(children: .contain)
         // Two fingers, two taps: a photo from anywhere on the screen with VoiceOver.
         .accessibilityAction(.magicTap) { shoot() }
-        .fullScreenCover(item: $openedShot) { shot in
-            LastShotView(shot: shot, finisher: shooting.finisher, waitsForPhotos: shooting.waitsForPhotos)
-                .navigationTransition(.zoom(sourceID: Self.lastShot, in: shots))
+        .fullScreenCover(item: $openedRoll) { roll in
+            LastShotView(
+                shots: roll.shots,
+                start: roll.id,
+                finisher: shooting.finisher,
+                waitsForPhotos: shooting.waitsForPhotos
+            )
+            .navigationTransition(.zoom(sourceID: ShotShelf.corner, in: shots))
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(
@@ -66,14 +67,12 @@ struct RingLook<Picture: View, Notice: View>: View {
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
         .onChange(of: isShowingLooks) { _, isOpen in if !isOpen { guide.looksClosed() } }
-        .onChange(of: isShowingSettings || openedShot != nil) { _, isCovered in shooting.isCovered = isCovered }
+        .onChange(of: isShowingSettings || openedRoll != nil) { _, isCovered in shooting.isCovered = isCovered }
     }
-
-    private static var lastShot: String { "last-shot" }
 
     private func openLastShot() {
         if let shot = shelf.resting?.shot ?? shooting.lastShot {
-            openedShot = shot
+            openedRoll = OpenedRoll(id: shot.id, shots: shooting.roll)
         } else if let photos = URL(string: "photos-redirect://") {
             openURL(photos)
         }
@@ -265,7 +264,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 hold: guide.hold,
                 action: openLastShot
             )
-            .matchedTransitionSource(id: Self.lastShot, in: shots) { source in
+            .matchedTransitionSource(id: ShotShelf.corner, in: shots) { source in
                 source.clipShape(.rect(cornerRadius: LastShotButton.radius))
             }
             .anchorPreference(key: ShotPlaces.self, value: .bounds) { ShotPlaces.Value(corner: $0) }

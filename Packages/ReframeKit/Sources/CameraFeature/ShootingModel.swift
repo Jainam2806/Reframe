@@ -30,7 +30,9 @@ public final class ShootingModel {
     public var flash: FlashSetting = .auto
     /// Goes up with every press of the shutter, so the picture can blink.
     public private(set) var shotCount = 0
-    public private(set) var lastShot: TakenPhoto?
+    /// The newest photos since the app was opened, the last one at the end.
+    public private(set) var roll: [TakenPhoto] = []
+    public var lastShot: TakenPhoto? { roll.last }
     /// Goes up each time somebody had their eyes closed in the last photo.
     public private(set) var blinks = 0
     public var problem: Problem?
@@ -69,6 +71,8 @@ public final class ShootingModel {
 
     /// More shots than this at once would fill the memory faster than they can be saved.
     private static let mostInFlight = 4
+    /// They are kept in memory as they were taken, and the others are in Photos.
+    private static let longestRoll = 12
     private static let eyePatience = Duration.seconds(2)
 
     /// - Parameter beginWork: Asks for time to finish a photo after the app is left, and returns how to give it back.
@@ -136,7 +140,9 @@ public final class ShootingModel {
         }
         inFlight -= 1
         let shot = TakenPhoto(photo: photo, finish: finish, number: number)
-        lastShot = shot
+        // A press that came later can be finished first.
+        roll.insert(shot, at: roll.firstIndex { $0.id > shot.id } ?? roll.endIndex)
+        if roll.count > Self.longestRoll { roll.removeFirst() }
         if let looks { blinkWork = Task { await checkForBlinks(in: shot, looks: looks) } }
         do {
             try await saver.save(photo.file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
