@@ -41,7 +41,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     // MARK: - Picture
 
     private var framedPicture: some View {
-        PictureSurface(shooting: shooting, isLive: isLive) { picture }
+        PictureSurface(shooting: shooting, isLive: isLive, choose: guide.choose) { picture }
             .overlay { GridOverlay(style: guide.preferences.grid) }
             .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
             .overlay { GuidanceOverlay(state: guide.guidance, hold: guide.hold) }
@@ -64,6 +64,11 @@ struct RingLook<Picture: View, Notice: View>: View {
                 }
             }
             Spacer()
+            if guide.guidance.isChosen {
+                LetGoButton { guide.letGo() }
+                    .transition(.opacity)
+                Spacer()
+            }
             GuidanceButton(isOn: guide.preferences.showsGuidance, hold: guide.hold) {
                 guide.preferences.showsGuidance.toggle()
                 guide.tell(guide.preferences.showsGuidance ? "Guidance on" : "Guidance off")

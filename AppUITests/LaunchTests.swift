@@ -89,6 +89,19 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.buttons["zoom-.5"].wait(for: \.isSelected, toEqual: true, timeout: 10))
     }
 
+    func testATapPicksWhatToFollow() {
+        let app = launch()
+        let picture = viewfinder(in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 30))
+        if app.buttons["guidance"].value as? String == "Off" { app.buttons["guidance"].tap() }
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6)).tap()
+        let button = app.buttons["let-go"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "following")
+        button.tap()
+        XCTAssertTrue(button.waitForNonExistence(timeout: 10))
+    }
+
     func testZoomAndCameraSwitch() {
         let app = launch("--scene=empty")
 

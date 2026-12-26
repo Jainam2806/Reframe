@@ -19,8 +19,12 @@ struct GuidanceOverlay: View {
                 if let frame = state.frame, !state.isAligned {
                     suggestedFrame(onScreen(frame), in: space.size)
                 }
-                if let subject = state.subject, !state.isAligned {
-                    subjectMark(above: subject, in: space.size)
+                if let subject = state.subject {
+                    if state.isChosen {
+                        ChosenMark().rect(onScreen(subject), in: space.size)
+                    } else if !state.isAligned {
+                        subjectMark(above: subject, in: space.size)
+                    }
                 }
                 litBorder.opacity(state.isAligned ? 1 : 0)
             }
@@ -110,6 +114,40 @@ struct GuidanceOverlay: View {
         case 1: return .trailing
         case 2: return .bottom
         default: return .leading
+        }
+    }
+}
+
+/// Four corners around what the person picked, like a hand that holds it.
+private struct ChosenMark: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ZStack {
+            Corners().stroke(.black.opacity(Metrics.shade), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            Corners().stroke(Color(palette.signal), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+        }
+    }
+
+    func rect(_ rect: FrameRect, in size: CGSize) -> some View {
+        frame(width: max(36, rect.width * size.width + 12), height: max(36, rect.height * size.height + 12))
+            .position(x: rect.centre.x * size.width, y: rect.centre.y * size.height)
+            .transition(.opacity)
+    }
+}
+
+private struct Corners: Shape {
+    nonisolated func path(in rect: CGRect) -> Path {
+        let arm = min(22, min(rect.width, rect.height) / 3)
+        return Path { path in
+            for (corner, across, down) in [
+                (CGPoint(x: rect.minX, y: rect.minY), arm, arm), (CGPoint(x: rect.maxX, y: rect.minY), -arm, arm),
+                (CGPoint(x: rect.minX, y: rect.maxY), arm, -arm), (CGPoint(x: rect.maxX, y: rect.maxY), -arm, -arm),
+            ] {
+                path.move(to: CGPoint(x: corner.x + across, y: corner.y))
+                path.addLine(to: corner)
+                path.addLine(to: CGPoint(x: corner.x, y: corner.y + down))
+            }
         }
     }
 }

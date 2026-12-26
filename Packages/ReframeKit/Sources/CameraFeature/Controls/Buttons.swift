@@ -21,6 +21,38 @@ struct GuidanceButton: View {
     }
 }
 
+/// Shows that the guidance follows what the person tapped, and ends that.
+struct LetGoButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Following", systemImage: "xmark")
+                .labelStyle(TrailingIcon())
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background { Ground().clipShape(.capsule) }
+                .frame(minHeight: Metrics.target)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityLabel("Stop following")
+        .accessibilityIdentifier("let-go")
+    }
+
+    private struct TrailingIcon: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 6) {
+                configuration.title
+                configuration.icon.font(.caption.weight(.bold))
+            }
+        }
+    }
+}
+
 struct FlashButton: View {
     let flash: FlashSetting
     let hold: DeviceHold

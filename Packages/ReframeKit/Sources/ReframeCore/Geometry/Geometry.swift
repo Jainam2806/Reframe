@@ -51,6 +51,23 @@ public struct FrameRect: Equatable, Sendable {
         return shared / (area + other.area - shared)
     }
 
+    /// Where this ends up when the zoom changes. Zooming moves everything away from the middle.
+    func zoomed(by ratio: Double) -> FrameRect {
+        FrameRect(
+            x: 0.5 + (x - 0.5) * ratio,
+            y: 0.5 + (y - 0.5) * ratio,
+            width: width * ratio,
+            height: height * ratio
+        )
+    }
+
+    /// The part that is inside the picture.
+    var clipped: FrameRect {
+        let left = min(max(x, 0), 1)
+        let top = min(max(y, 0), 1)
+        return FrameRect(x: left, y: top, width: min(max(maxX, 0), 1) - left, height: min(max(maxY, 0), 1) - top)
+    }
+
     public func contains(_ point: FramePoint) -> Bool {
         point.x >= x && point.x <= maxX && point.y >= y && point.y <= maxY
     }

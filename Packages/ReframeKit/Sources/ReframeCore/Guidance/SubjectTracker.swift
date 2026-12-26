@@ -1,39 +1,3 @@
-import Foundation
-
-/// How long things are remembered, and who belongs in the picture.
-public struct TrackerTuning: Sendable {
-    /// Seconds a person, a face or a thing stays when it is not found.
-    public var patience = 0.6
-    /// Seconds a person of the group is waited for while somebody else is in front of them.
-    public var longPatience = 2.5
-    /// How far someone can seem to jump between two frames, and how alike in height they then have to be.
-    public var leap = 0.25
-    public var sameHeight = 0.75...1.33
-    public var coveringShare = 0.8
-    /// Seconds someone new has to stay before they join the group, or take over from a thing.
-    public var joinDelay = 1.5
-    /// Faster sideways than this, in picture widths a second, is walking by.
-    public var strollingSpeed = 0.12
-    /// How tall someone has to be next to the tallest to belong, and to stop belonging.
-    /// On the front camera one person is at arm's length, so friends behind look much smaller.
-    public var joinShare = 0.5
-    public var leaveShare = 0.38
-    public var frontJoinShare = 0.3
-    public var frontLeaveShare = 0.22
-    /// How far a face can move between two frames, in face widths.
-    public var faceReach = 1.2
-    /// Seconds a different thing has to stand out before the advice changes to it.
-    public var switchDelay = 0.4
-    public var sameThing = 0.25
-    /// A thing that covers a person this well is that person.
-    public var samePerson = 0.4
-    public var objectConfidence = 0.5
-    /// Something that fills the picture is a background. Something tiny is a detail.
-    public var objectArea = 0.008...0.8
-
-    public init() {}
-}
-
 /// Remembers who the photo is about from one frame to the next.
 ///
 /// Detection misses people for a moment, for example when someone blinks or turns away, and strangers walk through.
@@ -47,100 +11,50 @@ struct SubjectTracker: Sendable {
         var hasChanged: Bool
     }
 
-    private struct Step: Sendable {
-        let time: Double
-        let place: Double
-    }
-
-    private struct Track: Sendable {
-        let number: Int
-        var person: Person
-        var boxFilter = RectFilter()
-        var faceFilter = RectFilter()
-        let firstSeen: Double
-        var lastSeen: Double
-        var faceSeen: Double?
-        /// When more than a head was last seen.
-        var bodySeen: Double
-        /// Where they were lately, measured before the box is smoothed. Smoothing lags, and lag looks like speed.
-        private var trail: [Step] = []
-
-        /// Sideways speed over the last moments. One frame trembles too much to tell strolling from standing.
-        var pace: Double {
-            guard let first = trail.first, let last = trail.last, last.time > first.time else { return 0 }
-            return abs(last.place - first.place) / (last.time - first.time)
-        }
-
-        /// Takes in a new sighting and fills in what it missed from what was seen a moment ago.
-        mutating func absorb(_ seen: Person, at time: Double, tuning: TrackerTuning) {
-            let patience = tuning.patience
-            let memory = tuning.joinDelay
-            var next = seen
-            if let old = person.face, seen.face == nil, let faceSeen, time - faceSeen <= patience {
-                // The body is there and the face is not: move the face along with the body.
-                next.face = FrameRect(
-                    x: old.x + seen.box.centre.x - person.box.centre.x,
-                    y: old.y + seen.box.y - person.box.y,
-                    width: old.width,
-                    height: old.height
-                )
-            } else if seen.face != nil {
-                faceSeen = time
-            }
-            if let old = person.face, let new = seen.face, seen.box.height < person.box.height * 0.6,
-                time - bodySeen <= patience
-            {
-                // Only the head was found: the body is still under it.
-                next.box = FrameRect(
-                    x: person.box.x + new.centre.x - old.centre.x,
-                    y: person.box.y + new.centre.y - old.centre.y,
-                    width: person.box.width,
-                    height: person.box.height
-                )
-            } else {
-                bodySeen = time
-            }
-
-            trail.append(Step(time: time, place: next.box.centre.x))
-            trail.removeAll { time - $0.time > memory }
-            next.box = boxFilter.filter(next.box, at: time)
-            if let face = next.face {
-                next.face = faceFilter.filter(face, at: time)
-            } else {
-                faceFilter.reset()
-            }
-            person = next
-            lastSeen = time
-        }
-    }
-
-    /// Somebody remembered and somebody seen who may be the same.
-    private struct Pair {
-        let track: Int
-        let person: Int
-        let likeness: Double
-    }
-
     private struct Thing: Sendable {
         var box: FrameRect
         var filter = RectFilter()
         var lastSeen: Double
         var confidence: Double
+        var isSizeKnown = true
+    }
+
+    /// What the person tapped. It keeps the guidance until it is gone for a while or they let go of it.
+    private enum Choice {
+        case person(Int)
+        case thing(lastSeen: Double)
     }
 
     let tuning: TrackerTuning
-    private var tracks: [Track] = []
-    private var count = 0
+    private var wish: FramePoint?
+    private var zoom: Double?
+    private var choice: Choice?
+    /// What the camera should follow by its looks, because no detector knows it.
+    private(set) var order: TrackingOrder?
+    private var follower: PeopleFollower
     private var members: Set<Int> = []
     private var thing: Thing?
     private var rivalSince: Double?
 
     init(tuning: TrackerTuning = TrackerTuning()) {
         self.tuning = tuning
+        follower = PeopleFollower(tuning: tuning)
     }
 
     mutating func update(_ scene: SceneReading) -> Result? {
-        followPeople(scene.people, at: scene.time)
+        // The zoom moves everyone at once. That is no reason to lose them.
+        if let zoom, zoom != scene.zoom, zoom > 0 {
+            follower.rescale(by: scene.zoom / zoom)
+            if var thing {
+                thing.box = thing.box.zoomed(by: scene.zoom / zoom)
+                thing.filter.reset()
+                self.thing = thing
+            }
+        }
+        zoom = scene.zoom
+        follower.update(scene.people, at: scene.time, group: members, chosen: chosenPerson)
+        if let wish { settle(wish, in: scene) }
+        if let choice { return follow(choice, in: scene) }
         let before = members
         chooseMembers(side: scene.side, at: scene.time)
         let group = tracks.filter { members.contains($0.number) && scene.time - $0.lastSeen <= tuning.patience }
@@ -155,75 +69,83 @@ struct SubjectTracker: Sendable {
         return followThing(scene.objects, at: scene.time)
     }
 
+    // MARK: - A choice
+
+    var isFollowingAChoice: Bool { choice != nil }
+
+    /// Puts what is at this place in charge. Decided with the next frame, when it is known who is there.
+    mutating func choose(at place: FramePoint) { wish = place }
+
+    mutating func letGo() {
+        if case .thing = choice { order = .stop }
+        wish = nil
+        choice = nil
+        members = []
+        thing = nil
+    }
+
+    mutating func takeOrder() -> TrackingOrder? {
+        defer { order = nil }
+        return order
+    }
+
+    private mutating func settle(_ place: FramePoint, in scene: SceneReading) {
+        letGo()
+        // Where people overlap, the smallest one at that place is the one that was hard to hit by accident.
+        let person =
+            tracks
+            .filter { scene.time - $0.lastSeen <= tuning.patience && $0.person.box.contains(place) }
+            .min { $0.person.box.area < $1.person.box.area }
+        if let person {
+            choice = .person(person.number)
+            return
+        }
+        let object = scene.objects.map(\.box)
+            .filter { $0.contains(place) && tuning.objectArea.contains($0.area) }
+            .min { $0.area < $1.area }
+        let box = object ?? FrameRect(centre: place, width: tuning.tapSize, height: tuning.tapSize).clipped
+        order = .start(box)
+        choice = .thing(lastSeen: scene.time)
+        thing = Thing(box: box, lastSeen: scene.time, confidence: 1, isSizeKnown: object != nil)
+    }
+
+    private mutating func follow(_ choice: Choice, in scene: SceneReading) -> Result? {
+        switch choice {
+        case .person(let number):
+            guard let track = tracks.first(where: { $0.number == number }) else {
+                letGo()
+                return nil
+            }
+            let hasChanged = members != [number]
+            members = [number]
+            thing = nil
+            guard scene.time - track.lastSeen <= tuning.patience else { return nil }
+            return Result(
+                subject: Subject(people: [track.person]),
+                isFresh: track.lastSeen == scene.time,
+                hasChanged: hasChanged
+            )
+        case .thing(let lastSeen):
+            guard var thing else { return nil }
+            if let seen = scene.tracked {
+                thing.box = thing.filter.filter(seen, at: scene.time)
+                thing.lastSeen = scene.time
+                self.thing = thing
+                self.choice = .thing(lastSeen: scene.time)
+                return result(thing, isFresh: true)
+            }
+            if scene.time - lastSeen > tuning.longPatience { letGo() }
+            return scene.time - lastSeen <= tuning.patience ? result(thing, isFresh: false) : nil
+        }
+    }
+
+    private var chosenPerson: Int? {
+        if case .person(let number) = choice { number } else { nil }
+    }
+
+    private var tracks: [PeopleFollower.Track] { follower.tracks }
+
     // MARK: - People
-
-    private mutating func followPeople(_ people: [Person], at time: Double) {
-        // The best pairs go first, or someone walking in front would be mistaken for the friend behind them.
-        var pairs: [Pair] = []
-        for track in tracks.indices {
-            for person in people.indices {
-                let likeness = likeness(tracks[track].person, people[person])
-                if likeness > 0 { pairs.append(Pair(track: track, person: person, likeness: likeness)) }
-            }
-        }
-        var freeTracks = Set(tracks.indices)
-        var freePeople = Set(people.indices)
-        for pair in pairs.sorted(by: { $0.likeness > $1.likeness })
-        where freeTracks.contains(pair.track) && freePeople.contains(pair.person) {
-            freeTracks.remove(pair.track)
-            freePeople.remove(pair.person)
-            tracks[pair.track].absorb(people[pair.person], at: time, tuning: tuning)
-        }
-        // A quick turn of the phone can move someone further than any overlap. Whoever is left over on both sides
-        // and equally tall is then the same person.
-        for index in freeTracks.sorted() where time - tracks[index].lastSeen <= tuning.patience {
-            let old = tracks[index].person
-            let match = freePeople.sorted().first { person in
-                let share = people[person].stature / max(old.stature, 0.001)
-                let distance = abs(people[person].box.centre.x - old.box.centre.x)
-                return tuning.sameHeight.contains(share) && distance <= tuning.leap
-            }
-            guard let match else { continue }
-            freePeople.remove(match)
-            tracks[index].absorb(people[match], at: time, tuning: tuning)
-        }
-        tracks = tracks.filter { time - $0.lastSeen <= patience(for: $0, among: people) }
-        for index in freePeople.sorted() {
-            count += 1
-            let person = people[index]
-            var track = Track(number: count, person: person, firstSeen: time, lastSeen: time, bodySeen: time)
-            track.absorb(person, at: time, tuning: tuning)
-            tracks.append(track)
-        }
-    }
-
-    /// Someone of the group who vanishes where somebody else is now is probably behind them.
-    private func patience(for track: Track, among people: [Person]) -> Double {
-        guard members.contains(track.number) else { return tuning.patience }
-        let place = track.person.box
-        // Someone much smaller stands further back and covers nobody.
-        let isCovered = people.contains { other in
-            other.box.x < place.maxX && other.box.maxX > place.x
-                && other.stature >= track.person.stature * tuning.coveringShare
-        }
-        return isCovered ? tuning.longPatience : tuning.patience
-    }
-
-    /// More than 0 when two sightings can be the same person.
-    func likeness(_ old: Person, _ new: Person) -> Double {
-        if let first = old.face, let second = new.face {
-            let distance = hypot(first.centre.x - second.centre.x, first.centre.y - second.centre.y)
-            let near = tuning.faceReach - distance / max(first.width, second.width)
-            // Faces say more than bodies, so any face match beats every body match.
-            if near > 0 { return 1 + near }
-        }
-        let overlap = old.box.overlap(with: new.box)
-        if overlap >= 0.2 { return overlap }
-        // A body that is missed leaves only a head, which hardly overlaps with the whole person.
-        let whole = old.box.area > new.box.area ? old.box : new.box
-        let part = old.box.area > new.box.area ? new.box : old.box
-        return whole.contains(part.centre) && part.centre.y < whole.y + whole.height * 0.3 ? 0.1 : 0
-    }
 
     private mutating func chooseMembers(side: CameraSide, at time: Double) {
         members.formIntersection(tracks.map(\.number))
@@ -250,7 +172,7 @@ struct SubjectTracker: Sendable {
         }
     }
 
-    private func isStaying(_ track: Track, at time: Double) -> Bool {
+    private func isStaying(_ track: PeopleFollower.Track, at time: Double) -> Bool {
         time - track.firstSeen >= tuning.joinDelay && track.pace < tuning.strollingSpeed
     }
 
@@ -286,8 +208,10 @@ struct SubjectTracker: Sendable {
     }
 
     private func result(_ thing: Thing, isFresh: Bool, hasChanged: Bool = false) -> Result {
-        Result(
-            subject: Subject(object: thing.box, confidence: thing.confidence),
+        var subject = Subject(object: thing.box, confidence: thing.confidence)
+        subject.isSizeKnown = thing.isSizeKnown
+        return Result(
+            subject: subject,
             isFresh: isFresh,
             hasChanged: hasChanged
         )

@@ -31,6 +31,8 @@ public final class GuideModel {
     }
 
     private var zoom = 1.0
+    /// Where the chosen subject was last seen on the portrait screen.
+    private var chosenPlace: FramePoint?
 
     /// The level to draw, or nil when the person switched it off.
     var shownLevel: LevelReading? { preferences.showsLevel ? level : nil }
@@ -105,17 +107,27 @@ public final class GuideModel {
     /// Follows what the camera sees until the calling task is cancelled, then clears the guidance.
     public func followScene() async {
         await scene.setHold(hold)
+        await scene.follow(.stop)
         startOver()
         let watch = Task { await clearAfterSilence() }
         defer { watch.cancel() }
         for await reading in scene.readings() {
             lastReading = .now
+            // A picture from before the phone was turned would put everything in the wrong place.
+            if let seen = reading.hold, seen != hold { continue }
             if zoom != reading.zoom { zoom = reading.zoom }
             let next = engine.update(reading, isStraight: !asksToStraighten)
+            if let order = engine.takeOrder() { await scene.follow(order) }
             guard next != guidance else { continue }
             record(next)
             if next.isAligned, !guidance.isAligned { countLineUp() }
+            if next.isChosen != guidance.isChosen { tell(next.isChosen ? "Following" : "Following ended") }
             guidance = next
+            if !next.isChosen {
+                chosenPlace = nil
+            } else if let place = next.subject?.centre {
+                chosenPlace = hold.toScreen(place)
+            }
         }
         startOver()
     }
@@ -126,6 +138,7 @@ public final class GuideModel {
             try? await Task.sleep(for: Self.longestSilence / 2)
             if !Task.isCancelled, guidance != .nothing, lastReading.duration(to: .now) > Self.longestSilence {
                 startOver()
+                await scene.follow(.stop)
             }
         }
     }
@@ -159,14 +172,29 @@ public final class GuideModel {
     /// Forget the subject, for example after switching cameras.
     public func startOver() {
         engine.reset()
+        if guidance.isChosen { tell("Following ended") }
+        chosenPlace = nil
         guidance = .nothing
     }
 
+    /// Makes whoever or whatever is at this place on the portrait screen the subject.
+    public func choose(at place: FramePoint) {
+        guard preferences.showsGuidance else { return }
+        engine.choose(at: hold.fromScreen(place))
+    }
+
+    /// Lets Reframe pick the subject again.
+    public func letGo() { engine.letGo() }
+
     private func turn(to hold: DeviceHold) async {
+        let chosen = chosenPlace
         self.hold = hold
         // Everything the engine remembers is about the picture the other way up.
         startOver()
+        await scene.follow(.stop)
         await scene.setHold(hold)
+        // Except for what the person picked, which is still in the same place on the screen.
+        if let chosen { choose(at: chosen) }
     }
 
     private static func steadied(_ reading: LevelReading) -> LevelReading {

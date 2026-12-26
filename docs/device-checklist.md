@@ -60,3 +60,12 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] 10 minutes of guided shooting use less than 8% battery, and the phone stays comfortable to hold
 - [ ] 100 photos in a row without a crash
 - [ ] App Privacy Report shows no network activity for Reframe
+
+## v0.2 Subject tracking
+
+- [ ] Tap one of two friends: the corners stay on that one while both walk around
+- [ ] Tap a bicycle, a plate or a statue: the corners stay on it while the phone moves
+- [ ] Someone who hides behind a tree for a second is found again
+- [ ] A dog or cat gets guidance without a tap
+- [ ] The corners keep up with someone walking past, without a visible lag
+- [ ] Turning the phone on its side keeps the choice

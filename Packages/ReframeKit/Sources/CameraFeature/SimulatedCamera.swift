@@ -1,5 +1,6 @@
 import Foundation
 import ReframeCore
+import Synchronization
 
 #if canImport(UIKit)
     import UIKit
@@ -132,6 +133,7 @@ public struct SimulatedGravity: GravitySource {
 public struct SimulatedSceneSource: SceneSource {
     private let faces: [FrameRect]
     private let bodies: [FrameRect]
+    private let followed = Followed()
 
     /// The person in `SimulatedScene`, a little away from the best place.
     public init() {
@@ -162,12 +164,28 @@ public struct SimulatedSceneSource: SceneSource {
 
     public func setHold(_ hold: DeviceHold) {}
 
+    /// Things in the drawn scene never move, so the place that was tapped is the place to follow.
+    public func follow(_ order: TrackingOrder) {
+        followed.box.withLock { $0 = if case .start(let box) = order { box } else { nil } }
+    }
+
+    private final class Followed: Sendable {
+        let box = Mutex<FrameRect?>(nil)
+    }
+
     public func readings() -> AsyncStream<SceneReading> {
         AsyncStream { continuation in
             let work = Task {
                 var time = 0.0
                 while !Task.isCancelled {
-                    continuation.yield(SceneReading(time: time, faces: faces, bodies: bodies))
+                    continuation.yield(
+                        SceneReading(
+                            time: time,
+                            faces: faces,
+                            bodies: bodies,
+                            tracked: followed.box.withLock { $0 }
+                        )
+                    )
                     time += 0.1
                     try? await Task.sleep(for: .seconds(0.1))
                 }
