@@ -1,0 +1,26 @@
+# 4. Framing by rules, level by gravity
+
+Date: 2026-12-26. Status: accepted.
+
+## Context
+
+v0.1 needs advice that is calm, explainable and testable without a phone. The build plan suggested porting ideas from smartcrop.js and finding the horizon in the picture.
+
+## Decision
+
+- **Subjects come from Apple's Vision models:** faces and bodies first, and objectness saliency in every frame until someone is large enough to be the subject for certain. After that it runs four times a second, to remember the landmark people walk past. smartcrop's own skin and edge detection would repeat that work less well, so none of it is ported.
+- **Rules place the subject.** Each option puts it on a third or in the middle and is scored for fit, head and foot room and the length of the move.
+- **Aim first, then walk.** Errors are measured at the middle of the suggested frame, because walking straight ahead keeps that point still. Measured at the subject, every step closer undid the aim before it. 300 simulated starts now all end lined up within eight changes of advice. So do 200 with a brisk hand that reacts a quarter of a second late, at 12 frames a second, and nearly all at 5.
+- **The level comes from gravity.** It works in fog, indoors and at night, where there is no horizon to find. Finding the horizon in the picture can be added later for boats and slopes.
+- **A small person in a wide view is on purpose.** A whole person under 42% of the height is not asked to walk closer, because the view is the subject and the person gives it scale.
+- **Groups belong together.** Everyone near the same size is one subject. On the front camera a friend behind may look much smaller and still belongs.
+- **A forgotten face is not a missing person.** Detection drops people for a frame or two, so everyone is remembered for a moment. "Now" only lights up on a fresh sighting and stays lit through a blink. A horizon that is slightly off keeps it dark. One that is far off is taken as a choice.
+- **People walking by change nothing.** Someone new has to stay for a moment and stand still before the advice includes them, and a friend who is covered is waited for.
+- **Every limit has two sides.** Judging the opposite takes more than judging the same again. Without that, someone standing right at a limit got "Step back" and "Up" in turns.
+- **The front camera talks about the phone, not the view.** "Phone left" means the same thing in a mirror picture as outside it. "Left" does not.
+- **The numbers that a phone will correct are in `Tuning` structs**, all reachable from `GuidanceEngine.Tuning` and `LevelTracker.Tuning`, so they can change after trying them on a phone.
+
+## Consequences
+
+- All guidance logic runs in milliseconds on Linux and Windows.
+- The rules do not know which way someone is looking, so they cannot leave room in front of a face yet. That needs real photos.

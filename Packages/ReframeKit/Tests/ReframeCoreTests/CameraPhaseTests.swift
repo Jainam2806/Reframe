@@ -47,4 +47,23 @@ struct LensZoomTests {
         #expect(LensZoom.mainLensFactor(startsAtUltraWide: false, switchOverFactors: [3]) == 1)
         #expect(LensZoom.mainLensFactor(startsAtUltraWide: true, switchOverFactors: []) == 1)
     }
+
+    @Test("a three-lens iPhone gets a stop for each lens and the sharp crop")
+    func proStops() {
+        let stops = LensZoom.stops(
+            startsAtUltraWide: true,
+            switchOverFactors: [2, 8],
+            sharpCropFactors: [4],
+            maximum: 80
+        )
+        #expect(stops.map(\.label) == [".5", "1", "2", "4"])
+        #expect(stops.map(\.deviceFactor) == [1, 2, 4, 8])
+    }
+
+    @Test("a single lens has one stop, and unreachable or doubled ones are left out")
+    func fewStops() {
+        #expect(LensZoom.stops(startsAtUltraWide: false, switchOverFactors: [], maximum: 5).map(\.label) == ["1"])
+        let odd = LensZoom.stops(startsAtUltraWide: true, switchOverFactors: [2, 2.1, 30], maximum: 16)
+        #expect(odd.map(\.label) == [".5", "1"])
+    }
 }

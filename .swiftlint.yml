@@ -17,6 +17,9 @@ opt_in_rules:
   - implicitly_unwrapped_optional
   - unhandled_throwing_task
 identifier_name:
-  # Coordinates read best as x and y.
-  excluded: [x, y]
+  # Coordinates read best as x, y and z.
+  excluded: [x, y, z, id, on]
+cyclomatic_complexity:
+  # A long switch with one line for each case is easy to read.
+  ignores_case_statements: true
 strict: true
