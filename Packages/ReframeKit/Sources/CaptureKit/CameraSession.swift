@@ -30,6 +30,7 @@ public actor CameraSession: PhotoCamera {
     var focusReset: Task<Void, Never>?
     var isFocusLocked = false
     private var observers: NotificationTokens?
+    private var lensStatus: NSKeyValueObservation?
 
     /// Whether the app wants a picture now. The system can report errors after a stop.
     private var wantsRunning = false
@@ -82,6 +83,7 @@ public actor CameraSession: PhotoCamera {
         if !session.isRunning {
             // The person may have allowed Photos since last time.
             updateDeferredDelivery()
+            watchLens()
             session.startRunning()
             telemetry.log("camera started")
         }
@@ -124,6 +126,22 @@ public actor CameraSession: PhotoCamera {
                 },
             ]
         )
+    }
+
+    /// Looks once after each start whether the back lens is clean. More often would cost battery.
+    /// Switching cameras can turn this off, so it is asked for before every start.
+    private func watchLens() {
+        guard let device = input?.device, device.position == .back else { return }
+        guard device.activeFormat.isCameraLensSmudgeDetectionSupported else {
+            telemetry.log("lens check not supported")
+            return
+        }
+        withLock(on: device) { $0.setCameraLensSmudgeDetectionEnabled(true, detectionInterval: .invalid) }
+        lensStatus = device.observe(\.cameraLensSmudgeDetectionStatus) { [sendEvent, telemetry] device, _ in
+            guard device.cameraLensSmudgeDetectionStatus == .smudged else { return }
+            telemetry.log("lens is smudged")
+            sendEvent.yield(.lensIsSmudged)
+        }
     }
 
     private func pause(for reason: CameraInterruption) {

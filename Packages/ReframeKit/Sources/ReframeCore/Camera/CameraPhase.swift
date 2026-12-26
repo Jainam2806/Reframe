@@ -36,6 +36,7 @@ public enum CameraPhase: Equatable, Sendable {
         case .interrupted(let reason): return .interrupted(reason)
         case .resumed: return .live
         case .failed(let error): return .failed(error)
+        case .lensIsSmudged: return self
         }
     }
 }

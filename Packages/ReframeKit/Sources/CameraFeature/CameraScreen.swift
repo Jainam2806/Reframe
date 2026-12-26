@@ -56,10 +56,20 @@ public struct CameraScreen<Preview: View>: View {
         .tint(Color(palette.signal))
         .animation(.settle, value: model.phase)
         .onChange(of: model.phase) { _, phase in announce(phase) }
+        .onChange(of: shooting.blinks) {
+            if isInView { mention("Someone blinked", spoken: "Someone blinked. Take one more.") }
+        }
+        .onChange(of: isInView && model.needsLensWarning, initial: true) { _, isNeeded in
+            guard isNeeded else { return }
+            mention("Wipe the lens", spoken: "The picture is hazy. Wipe the lens.")
+            model.lensWarningIsShown()
+        }
         .task(id: guide.spokenLine) { await announceAdvice() }
         .onCameraCaptureEvent(isEnabled: isLive && !shooting.isCovered) { event in
             // The volume buttons and Camera Control take photos too.
-            if event.phase == .ended { Task { await shooting.shoot(as: guide.finish()) } }
+            if event.phase == .ended {
+                Task { await shooting.shoot(as: guide.finish(), watchesEyes: guide.watchesEyes) }
+            }
         }
         .problemAlert(shooting: shooting) { perform(.openSettings) }
         .task(id: scenePhase) {
@@ -109,6 +119,17 @@ public struct CameraScreen<Preview: View>: View {
     // MARK: - VoiceOver
 
     /// Tells VoiceOver about a change that sighted people see happen.
+    /// The picture is there, and nothing hides it.
+    private var isInView: Bool { isLive && !shooting.isCovered }
+
+    /// Says something that matters more than the next line of advice.
+    private func mention(_ words: String, spoken: String) {
+        guide.tell(words, for: .seconds(3))
+        var announcement = AttributedString(spoken)
+        announcement.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(announcement).post()
+    }
+
     private func announce(_ phase: CameraPhase) {
         if let message = PhaseMessage(phase) {
             AccessibilityNotification.ScreenChanged(message.title).post()

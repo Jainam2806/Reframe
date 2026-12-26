@@ -254,3 +254,28 @@ public struct SimulatedTipGiver: TipGiver {
 
     public func tip(for hold: DeviceHold) async -> PhotoTip? { tip }
 }
+
+/// Sees one person, with open eyes in the live picture.
+public struct SimulatedEyeReader: EyeReader {
+    private let blinks: Bool
+    private let isStuck: Bool
+
+    /// - Parameters:
+    ///   - blinks: Whether their eyes are closed in every photo.
+    ///   - isStuck: No live picture comes, as after leaving the app.
+    public init(blinks: Bool = false, isStuck: Bool = false) {
+        self.blinks = blinks
+        self.isStuck = isStuck
+    }
+
+    private func reading(_ openness: Double) -> EyeReading {
+        EyeReading(face: FrameRect(x: 0.4, y: 0.3, width: 0.1, height: 0.1), openness: openness)
+    }
+
+    public func eyesInView() async -> [[EyeReading]] {
+        if isStuck { try? await Task.sleep(for: .seconds(60)) }
+        return Array(repeating: [reading(0.3)], count: 4)
+    }
+
+    public func eyes(in photo: PhotoFile) async -> [EyeReading] { [reading(blinks ? 0.05 : 0.28)] }
+}

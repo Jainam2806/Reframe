@@ -48,6 +48,9 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] Flash on, off and automatic all do what they say
 - [ ] The volume buttons and Camera Control take a photo
 
+- [ ] A friend who closes their eyes in the photo: "Someone blinked" shows within two seconds
+- [ ] Friends with open eyes, also narrow ones, with glasses, or laughing: it stays away
+
 ### Controls
 
 - [ ] .5, 1, 2 and the long lens match the same steps in Apple's Camera app
@@ -58,6 +61,8 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] Take a call while zoomed in: the number on the zoom button is still right afterwards
 - [ ] The last photo opens sharp
 - [ ] VoiceOver can take a guided photo from start to finish
+
+- [ ] Breathe on the back lens and open Reframe: it says "Wipe the lens" once. With a clean lens it never does.
 
 ### Endurance
 

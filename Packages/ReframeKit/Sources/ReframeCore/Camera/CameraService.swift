@@ -26,6 +26,8 @@ public enum CameraEvent: Equatable, Sendable {
     case interrupted(CameraInterruption)
     case resumed
     case failed(CameraError)
+    /// A fingerprint, a drop or dust makes the picture hazy.
+    case lensIsSmudged
 }
 
 /// The camera, as the rest of the app sees it. Tests and the simulator use a stand-in.

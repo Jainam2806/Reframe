@@ -17,6 +17,13 @@ final class ShootingTests: AppTestCase {
         XCTAssertTrue(app.images["photo"].waitForNonExistence(timeout: 10))
     }
 
+    func testABlinkInThePhotoIsMentioned() {
+        let app = launch("--scene=empty", "--eyes=closed")
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        waitForCaption("Someone blinked", in: app)
+    }
+
     func testAPhotoThatCannotBeSavedSaysItIsSafe() {
         let app = launch("--photos=denied")
 
