@@ -6,11 +6,14 @@ import UIKit
 struct PictureSurface<Picture: View>: View {
     let shooting: ShootingModel
     let isLive: Bool
+    let hold: DeviceHold
     let choose: (FramePoint) -> Void
     @ViewBuilder let picture: Picture
 
     @State private var isBlinking = false
     @GestureState private var isPinching = false
+    @GestureState private var isDragging = false
+    @State private var dragUse: DragUse?
 
     var body: some View {
         GeometryReader { space in
@@ -22,18 +25,23 @@ struct PictureSurface<Picture: View>: View {
                 .gesture(TouchGesture(holds: false) { location in focus(at: location, in: space.size, locked: false) })
                 .gesture(TouchGesture(holds: true) { location in focus(at: location, in: space.size, locked: true) })
                 .simultaneousGesture(zoomGesture)
+                .simultaneousGesture(brightnessGesture(height: space.size.height))
                 .accessibilityElement()
                 .accessibilityLabel("Camera view")
-                .accessibilityValue(isLocked ? Text("Focus locked") : Text(verbatim: ""))
+                .accessibilityValue(spokenState)
                 .accessibilityIdentifier("viewfinder")
+                .accessibilityAdjustableAction(changeLight)
                 .accessibilityHidden(!isLive)
                 .overlay {
                     if let mark = shooting.focus {
-                        FocusMarkView(mark: mark)
+                        FocusMarkView(mark: mark, brightness: shooting.brightness, hold: hold)
+                            .rotationEffect(.degrees(hold.contentRotation))
                             .position(x: mark.point.x * space.size.width, y: mark.point.y * space.size.height)
                             .id(mark.number)
-                            .task {
-                                try? await Task.sleep(for: .seconds(1.6))
+                            .task(id: isDragging || shooting.brightness != 0) {
+                                // A photo made brighter keeps its sun, or nobody would know why it looks that way.
+                                guard !isDragging, shooting.brightness == 0 else { return }
+                                try? await Task.sleep(for: .seconds(2))
                                 if !Task.isCancelled { shooting.fadeFocus(mark) }
                             }
                     }
@@ -43,12 +51,34 @@ struct PictureSurface<Picture: View>: View {
             // Also reached when a call or a swipe breaks the pinch off.
             if !isPinching { shooting.endPinch() }
         }
+        .onChange(of: isDragging) { _, isDragging in
+            guard !isDragging else { return }
+            dragUse = nil
+            shooting.endBrightnessDrag()
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: shooting.brightness == 0) { _, isNeutral in
+            isNeutral && isDragging
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: isLocked) { _, isLocked in isLocked }
         .onChange(of: shooting.shotCount) {
             // The blink says "taken" faster than any thumbnail could.
             isBlinking = true
             withAnimation(.easeOut(duration: 0.22).delay(0.03)) { isBlinking = false }
         }
+    }
+
+    private var spokenState: Text {
+        let light = shooting.brightness.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always()))
+        return switch (isLocked, shooting.brightness == 0) {
+        case (true, true): Text("Focus locked")
+        case (true, false): Text("Focus locked, brightness \(light)")
+        case (false, true): Text(verbatim: "")
+        case (false, false): Text("Brightness \(light)")
+        }
+    }
+
+    private func changeLight(_ direction: AccessibilityAdjustmentDirection) {
+        Task { await shooting.stepBrightness(isUp: direction == .increment) }
     }
 
     private var isLocked: Bool { shooting.focus?.isLocked == true }
@@ -58,6 +88,31 @@ struct PictureSurface<Picture: View>: View {
         // Holding is about light and focus alone.
         if !locked { choose(place) }
         Task { await shooting.focus(at: place, locked: locked) }
+    }
+
+    /// Up is brighter, as on every camera, whichever way the phone is held.
+    private func brightnessGesture(height: Double) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
+            .onChanged { value in
+                let moved = hold.movement(
+                    across: Double(value.translation.width),
+                    down: Double(value.translation.height)
+                )
+                // One finger that stays behind after a pinch is not a drag.
+                if isPinching { dragUse = .nothing }
+                // Decided once, so that a hand that drifts sideways later still gets back to the middle.
+                if dragUse == nil {
+                    dragUse = abs(moved.down) > abs(moved.across) ? .light(from: moved.down) : .nothing
+                }
+                guard case .light(let start) = dragUse else { return }
+                shooting.dragBrightness(movedDown: (moved.down - start) / height)
+            }
+    }
+
+    private enum DragUse {
+        case light(from: Double)
+        case nothing
     }
 
     private var zoomGesture: some Gesture {
@@ -74,11 +129,24 @@ private struct TouchGesture: UIGestureRecognizerRepresentable {
     let holds: Bool
     let action: (CGPoint) -> Void
 
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> HoldPolicy { HoldPolicy() }
+
     func makeUIGestureRecognizer(context: Context) -> UIGestureRecognizer {
         guard holds else { return UITapGestureRecognizer() }
         let recognizer = UILongPressGestureRecognizer()
         recognizer.minimumPressDuration = 0.5
+        recognizer.delegate = context.coordinator
         return recognizer
+    }
+
+    /// Lets a drag go on after a hold, so locking and changing the light are one movement. A tap still loses.
+    final class HoldPolicy: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            !(other is UITapGestureRecognizer)
+        }
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UIGestureRecognizer, context: Context) {
@@ -89,6 +157,8 @@ private struct TouchGesture: UIGestureRecognizerRepresentable {
 /// Shows where the camera is focusing. A lock keeps the mark and says so.
 private struct FocusMarkView: View {
     let mark: ShootingModel.FocusMark
+    let brightness: Double
+    let hold: DeviceHold
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hasLanded = false
@@ -102,11 +172,28 @@ private struct FocusMarkView: View {
                     Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.white)
                 }
             }
+            .overlay(alignment: isNearTheRightEdge ? .leading : .trailing) {
+                sun.offset(x: isNearTheRightEdge ? -30 : 30)
+            }
             .shadow(color: .black.opacity(0.5), radius: 2)
             .scaleEffect(hasLanded || reduceMotion ? 1 : 1.35)
             .opacity(hasLanded ? 1 : 0)
             .onAppear { withAnimation(.snappy(duration: 0.22)) { hasLanded = true } }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    private var isNearTheRightEdge: Bool { hold.fromScreen(mark.point).x > 0.75 }
+
+    /// A small sun on a line. Where it sits on the line is how bright the photo gets.
+    private var sun: some View {
+        ZStack {
+            Capsule().fill(.white).frame(width: 2, height: 96).opacity(brightness == 0 ? 0 : 0.8)
+            Image(systemName: "sun.max.fill")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .offset(y: -brightness / BrightnessDrag.limits.upperBound * 48)
+        }
+        .frame(width: 24)
     }
 }

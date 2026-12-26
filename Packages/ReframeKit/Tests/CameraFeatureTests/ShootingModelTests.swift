@@ -143,4 +143,32 @@ struct ShootingModelTests {
         #expect(model.focus?.isLocked == true)
         #expect(await camera.focus == .centre)
     }
+
+    @Test("a drag after a tap changes the light, and the next tap starts over")
+    func brightness() async {
+        let model = ShootingModel(camera: camera, saver: saver)
+        await model.dragBrightness(movedDown: -0.2)?.value
+        #expect(model.brightness == 0, "without a focus mark a drag means nothing")
+        await model.focus(at: .centre)
+        await model.dragBrightness(movedDown: -0.09)?.value
+        await model.dragBrightness(movedDown: -0.18)?.value
+        #expect(abs(model.brightness - 1) < 0.001, "measured from the start of the drag")
+        model.endBrightnessDrag()
+        await model.dragBrightness(movedDown: -1)?.value
+        #expect(model.brightness == 2)
+        #expect(await camera.brightness == 2)
+        model.endBrightnessDrag()
+        await model.dragBrightness(movedDown: 0.35)?.value
+        #expect(model.brightness == 0, "the middle is easy to find again")
+        model.endBrightnessDrag()
+        await model.stepBrightness(isUp: false)
+        #expect(model.brightness == -0.5)
+        if let mark = model.focus { model.fadeFocus(mark) }
+        #expect(model.focus != nil, "the mark stays while the light is changed")
+        await model.cameraStarted()
+        #expect(await camera.brightness == -0.5, "a pause does not forget it")
+        await model.focus(at: .centre)
+        #expect(model.brightness == 0)
+        #expect(await camera.brightness == 0)
+    }
 }

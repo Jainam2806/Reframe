@@ -15,6 +15,8 @@ public struct VideoFrame: @unchecked Sendable {
     public let angle: Double
     /// The zoom it was taken with, 1 for the main lens.
     public let zoom: Double
+    /// Stops brighter or darker than the camera would choose, because somebody asked for it.
+    public let brightness: Double
 
     /// How the raw frame has to be turned for the way the phone is held. The front camera shows a mirror picture.
     public func orientation(for hold: DeviceHold) -> CGImagePropertyOrientation {
@@ -119,7 +121,8 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             time: time,
             side: camera.side,
             angle: camera.angle,
-            zoom: factor / camera.mainLensFactor
+            zoom: factor / camera.mainLensFactor,
+            brightness: device.map { Double($0.exposureTargetBias) } ?? 0
         )
         for listener in listeners { listener.continuation.yield(frame) }
     }

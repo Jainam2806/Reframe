@@ -76,7 +76,14 @@ public actor SimulatedCamera: PhotoCamera {
 
     public func zoom(toFactor factor: Double, smoothly: Bool) { self.factor = factor }
 
-    public func focus(at point: FramePoint?, locked: Bool) { focus = point }
+    public func focus(at point: FramePoint?, locked: Bool) {
+        focus = point
+        brightness = 0
+    }
+
+    public private(set) var brightness = 0.0
+
+    public func brighten(by stops: Double) { brightness = stops }
 
     public func takePhoto(flash: FlashSetting) throws(CaptureError) -> CapturedPhoto {
         guard isRunning else { throw .notReady }

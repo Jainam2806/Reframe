@@ -1,0 +1,142 @@
+import XCTest
+
+/// Everything a finger does on the way to a photo.
+@MainActor
+final class ShootingTests: AppTestCase {
+    func testTakesAPhotoAndShowsIt() {
+        let app = launch("--scene=empty")
+
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["last-shot"].exists)
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "after-a-shot")
+        app.buttons["last-shot"].tap()
+        XCTAssertTrue(app.images["photo"].waitForExistence(timeout: 10))
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.images["photo"].waitForNonExistence(timeout: 10))
+    }
+
+    func testAPhotoThatCannotBeSavedSaysItIsSafe() {
+        let app = launch("--photos=denied")
+
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.alerts["Your photo is waiting"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.alerts.buttons["Open Settings"].exists)
+    }
+
+    func testHoldLocksTheFocusAndATapFreesIt() {
+        let app = launch("--scene=empty")
+
+        let picture = viewfinder(in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 30))
+        picture.press(forDuration: 1)
+        wait(
+            for: [expectation(for: NSPredicate(format: "value == 'Focus locked'"), evaluatedWith: picture)],
+            timeout: 5
+        )
+        picture.tap()
+        wait(
+            for: [expectation(for: NSPredicate(format: "value != 'Focus locked'"), evaluatedWith: picture)],
+            timeout: 5
+        )
+    }
+
+    func testADragAfterATapOrAHoldChangesTheLight() {
+        let app = launch("--scene=empty")
+
+        let picture = viewfinder(in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 30))
+        let middle = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let above = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        middle.tap()
+        middle.press(forDuration: 0.05, thenDragTo: above)
+        wait(
+            for: [expectation(for: NSPredicate(format: "value BEGINSWITH 'Brightness +'"), evaluatedWith: picture)],
+            timeout: 5
+        )
+        keepScreenshot(of: app, named: "brighter")
+        middle.press(forDuration: 1, thenDragTo: above)
+        wait(
+            for: [expectation(for: NSPredicate(format: "value BEGINSWITH 'Focus locked, b'"), evaluatedWith: picture)],
+            timeout: 5
+        )
+    }
+
+    func testTheWordsCanBeTappedToZoom() {
+        let app = launch("--scene=close")
+        let words = app.buttons["caption"]
+        XCTAssertTrue(words.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["zoom-1"].isSelected)
+        words.tap()
+        XCTAssertTrue(app.buttons["zoom-.5"].wait(for: \.isSelected, toEqual: true, timeout: 10))
+    }
+
+    func testATapPicksWhatToFollow() {
+        let app = launch()
+        let picture = viewfinder(in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 30))
+        if app.buttons["guidance"].value as? String == "Off" { app.buttons["guidance"].tap() }
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6)).tap()
+        let button = app.buttons["let-go"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "following")
+        button.tap()
+        XCTAssertTrue(button.waitForNonExistence(timeout: 10))
+    }
+
+    func testPicksALookAndSharesInAShape() {
+        let app = launch("--scene=empty")
+        XCTAssertTrue(app.buttons["looks"].waitForExistence(timeout: 30))
+        app.buttons["looks"].tap()
+        let dusk = app.buttons["look-dusk"]
+        XCTAssertTrue(dusk.waitForExistence(timeout: 10))
+        dusk.tap()
+        XCTAssertTrue(dusk.isSelected)
+        keepScreenshot(of: app, named: "looks")
+
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        app.buttons["last-shot"].tap()
+        XCTAssertTrue(app.buttons["1:1"].waitForExistence(timeout: 10))
+        app.buttons["1:1"].tap()
+        XCTAssertTrue(app.buttons["share"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "share")
+        app.buttons["Close"].tap()
+
+        // Leave the simulator the way it was.
+        app.buttons["look-natural"].tap()
+    }
+
+    func testZoomAndCameraSwitch() {
+        let app = launch("--scene=empty")
+
+        let wide = app.buttons["zoom-.5"]
+        XCTAssertTrue(wide.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["zoom-1"].isSelected)
+        wide.tap()
+        XCTAssertTrue(wide.isSelected)
+
+        app.buttons["switch"].tap()
+        XCTAssertTrue(wide.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["flash"].exists)
+    }
+
+    func testProductMode() {
+        let app = launch("--scene=product")
+
+        XCTAssertTrue(app.buttons["looks"].waitForExistence(timeout: 30))
+        app.buttons["looks"].tap()
+        XCTAssertTrue(app.buttons["Products"].waitForExistence(timeout: 10))
+        app.buttons["Products"].tap()
+        app.buttons["looks"].tap()
+        waitForCaption("Now", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["busy-background"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "product")
+        app.buttons["products"].tap()
+        app.buttons["People and places"].tap()
+        app.buttons["looks"].tap()
+        XCTAssertFalse(app.buttons["products"].waitForExistence(timeout: 2))
+    }
+}

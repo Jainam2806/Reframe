@@ -48,7 +48,8 @@ public struct LiveTipGiver: TipGiver {
         let orientation = frame.orientation(for: hold)
         let facts = await SceneAnalyzer().light(in: frame.pixels, orientation: orientation)
         // What can be measured needs no model, and is right more often.
-        if let certain = facts?.certainTip { return certain }
+        // A picture that somebody made darker on purpose measures dark as well.
+        if frame.brightness >= 0, let certain = facts?.certainTip { return certain }
         do {
             let session = LanguageModelSession(instructions: Self.instructions)
             let answer = try await session.respond(
