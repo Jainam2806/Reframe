@@ -91,6 +91,9 @@ public struct SceneReading: Equatable, Sendable {
 
     /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.
     public var people: [Person] { PeopleFinder.people(faces: faces, bodies: bodies) }
+
+    /// Whether looking for things is worth the work. Next to small people there may be a landmark that matters more.
+    public var needsObjects: Bool { people.allSatisfy { $0.stature < PeopleFinder.surelyTheSubject } }
 }
 
 /// Puts faces and bodies together into people.
@@ -98,6 +101,8 @@ enum PeopleFinder {
     /// Shares of the picture's height. Smaller than this is a passer-by in the distance.
     static let smallestFace = 0.025
     static let smallestBody = 0.12
+    /// Someone this tall is what the photo is about, whatever else is in it.
+    static let surelyTheSubject = 0.4
 
     static func people(faces: [FrameRect], bodies: [FrameRect]) -> [Person] {
         var free = bodies.filter { $0.height >= smallestBody }

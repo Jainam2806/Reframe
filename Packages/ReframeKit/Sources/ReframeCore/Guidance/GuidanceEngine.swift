@@ -55,6 +55,7 @@ public struct GuidanceState: Equatable, Sendable {
 public struct GuidanceEngine: Sendable {
     public struct Tuning: Sendable {
         public var composer = Composer.Tuning()
+        public var tracker = TrackerTuning()
 
         /// How close counts as right, in shares of the picture. Leaving takes a larger error than arriving.
         public var arrive = 0.035
@@ -67,6 +68,8 @@ public struct GuidanceEngine: Sendable {
         public var sizeWeight = 0.3
         /// Seconds the framing has to hold before the shutter lights up.
         public var settle = 0.3
+        /// Seconds the shutter stays lit while the subject is not found, which covers a blink.
+        public var blink = 0.35
         /// A frame this small is too far to walk, so the zoom does it. Below the first it says zoom,
         /// above the second it says walk again.
         public var zoomInstead = 0.6...0.75
@@ -81,33 +84,33 @@ public struct GuidanceEngine: Sendable {
     }
 
     public let tuning: Tuning
-    private var tracker = SubjectTracker()
-    private var column: FrameSuggestion.Column?
+    private var tracker: SubjectTracker
+    private var last: FrameSuggestion?
     private var move: Move?
     private var isSmall = false
     private var closeSince: Double?
+    private var lastSure = -Double.infinity
     private var isAligned = false
 
     public init(tuning: Tuning = Tuning()) {
         self.tuning = tuning
+        tracker = SubjectTracker(tuning: tuning.tracker)
     }
 
     /// - Parameter isStraight: False while the horizon is visibly tilted, which is not the moment to shoot.
     public mutating func update(_ scene: SceneReading, isStraight: Bool = true) -> GuidanceState {
         guard let result = tracker.update(scene) else {
+            // The tracker keeps its memory, because someone who is covered comes back.
+            let tracker = tracker
             reset()
+            self.tracker = tracker
             return .nothing
         }
         // A new group may belong somewhere else, so the old place loses its advantage.
-        if result.hasChanged { column = nil }
+        if result.hasChanged { last = nil }
         let subject = result.subject
-        let suggestion = Composer.suggest(
-            for: subject,
-            side: scene.side,
-            keeping: column,
-            tuning: tuning.composer
-        )
-        column = suggestion.column
+        let suggestion = Composer.suggest(for: subject, side: scene.side, keeping: last, tuning: tuning.composer)
+        last = suggestion
 
         let errors = errors(of: suggestion)
         updateAlignment(
@@ -190,8 +193,9 @@ public struct GuidanceEngine: Sendable {
     }
 
     private mutating func updateAlignment(error: Double, isSure: Bool, isStraight: Bool, at time: Double) {
+        if isSure { lastSure = time }
         if isAligned {
-            isAligned = error <= tuning.leave && isStraight
+            isAligned = error <= tuning.leave && isStraight && time - lastSure <= tuning.blink
             if !isAligned { closeSince = nil }
             return
         }

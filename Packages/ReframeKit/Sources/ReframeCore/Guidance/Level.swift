@@ -27,6 +27,12 @@ public struct LevelTracker: Sendable {
         /// Degrees at which the picture counts as level, and at which it counts as tilted again.
         public var level = 0.5
         public var tilted = 1.0
+        /// A slight tilt is a mistake and a strong one is a choice. These are the limits to call it a mistake,
+        /// and the wider ones to stop calling it that.
+        public var crooked = 2.5...14.0
+        public var stillCrooked = 1.5...16.0
+        /// How many readings in a row it takes, so that turning the phone does not count.
+        public var crookedReadings = 6
 
         public init() {}
     }
@@ -34,6 +40,9 @@ public struct LevelTracker: Sendable {
     public private(set) var hold: DeviceHold = .portrait
     public private(set) var isFlat = false
     public private(set) var isLevel = true
+    /// The horizon is off by an amount that looks like a mistake.
+    public private(set) var isCrooked = false
+    private var crookedCount = 0
     private let tuning: Tuning
 
     public init(tuning: Tuning = Tuning()) {
@@ -44,6 +53,8 @@ public struct LevelTracker: Sendable {
         let through = abs(gravity.z)
         isFlat = through > (isFlat ? tuning.leaveFlat : tuning.enterFlat)
         if isFlat {
+            isCrooked = false
+            crookedCount = 0
             // Flat, there is no telling which way is up, so the last hold stays.
             return .flat(offset: FramePoint(x: gravity.x, y: -gravity.y))
         }
@@ -55,7 +66,18 @@ public struct LevelTracker: Sendable {
         }
         let tilt = Self.wrapped(angle - Self.restingAngle(hold))
         isLevel = abs(tilt) <= (isLevel ? tuning.tilted : tuning.level)
+        updateCrooked(abs(tilt))
         return .horizon(tilt: tilt)
+    }
+
+    private mutating func updateCrooked(_ tilt: Double) {
+        if isCrooked {
+            isCrooked = tuning.stillCrooked.contains(tilt)
+            crookedCount = 0
+        } else {
+            crookedCount = tuning.crooked.contains(tilt) ? crookedCount + 1 : 0
+            isCrooked = crookedCount >= tuning.crookedReadings
+        }
     }
 
     /// The angle of gravity on the screen for each hold: 0 is straight down, positive is toward the right edge.

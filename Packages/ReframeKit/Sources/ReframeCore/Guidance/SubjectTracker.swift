@@ -1,31 +1,41 @@
 import Foundation
 
+/// How long things are remembered, and who belongs in the picture.
+public struct TrackerTuning: Sendable {
+    /// Seconds a person, a face or a thing stays when it is not found.
+    public var patience = 0.6
+    /// Seconds a person of the group is waited for while somebody else is in front of them.
+    public var longPatience = 2.5
+    /// How far someone can seem to jump between two frames, and how alike in height they then have to be.
+    public var leap = 0.25
+    public var sameHeight = 0.75...1.33
+    /// Seconds someone new has to stay before they join the group, or take over from a thing.
+    public var joinDelay = 1.5
+    /// Faster sideways than this, in picture widths a second, is walking by.
+    public var strollingSpeed = 0.12
+    /// How tall someone has to be next to the tallest to belong, and to stop belonging.
+    /// On the front camera one person is at arm's length, so friends behind look much smaller.
+    public var joinShare = 0.5
+    public var leaveShare = 0.38
+    public var frontJoinShare = 0.3
+    public var frontLeaveShare = 0.22
+    /// How far a face can move between two frames, in face widths.
+    public var faceReach = 1.2
+    /// Seconds a different thing has to stand out before the advice changes to it.
+    public var switchDelay = 0.4
+    public var sameThing = 0.25
+    public var objectConfidence = 0.5
+    /// Something that fills the picture is a background. Something tiny is a detail.
+    public var objectArea = 0.008...0.8
+
+    public init() {}
+}
+
 /// Remembers who the photo is about from one frame to the next.
 ///
 /// Detection misses people for a moment, for example when someone blinks or turns away, and strangers walk through.
 /// Each person therefore has a memory of their own, and joining or leaving the group takes time.
 struct SubjectTracker: Sendable {
-    struct Tuning: Sendable {
-        /// Seconds a person, a face or a thing stays when it is not found.
-        var patience = 0.6
-        /// Seconds someone new has to stay before they join the group.
-        var joinDelay = 1.5
-        /// Faster sideways than this, in picture widths a second, is walking by.
-        var strollingSpeed = 0.12
-        /// How tall someone has to be next to the tallest to belong, and to stop belonging.
-        /// On the front camera one person is at arm's length, so friends behind look much smaller.
-        var joinShare = 0.5
-        var leaveShare = 0.38
-        var frontJoinShare = 0.3
-        var frontLeaveShare = 0.22
-        /// Seconds a different thing has to stand out before the advice changes to it.
-        var switchDelay = 0.4
-        var sameThing = 0.25
-        var objectConfidence = 0.5
-        /// Something that fills the picture is a background. Something tiny is a detail.
-        var objectArea = 0.008...0.8
-    }
-
     /// The subject now, and whether it was really seen in this frame rather than remembered.
     struct Result {
         var subject: Subject
@@ -91,6 +101,13 @@ struct SubjectTracker: Sendable {
         }
     }
 
+    /// Somebody remembered and somebody seen who may be the same.
+    private struct Pair {
+        let track: Int
+        let person: Int
+        let likeness: Double
+    }
+
     private struct Thing: Sendable {
         var box: FrameRect
         var filter = RectFilter()
@@ -98,14 +115,14 @@ struct SubjectTracker: Sendable {
         var confidence: Double
     }
 
-    let tuning: Tuning
+    let tuning: TrackerTuning
     private var tracks: [Track] = []
     private var count = 0
     private var members: Set<Int> = []
     private var thing: Thing?
     private var rivalSince: Double?
 
-    init(tuning: Tuning = Tuning()) {
+    init(tuning: TrackerTuning = TrackerTuning()) {
         self.tuning = tuning
     }
 
@@ -113,7 +130,7 @@ struct SubjectTracker: Sendable {
         followPeople(scene.people, at: scene.time)
         let before = members
         chooseMembers(side: scene.side, at: scene.time)
-        let group = tracks.filter { members.contains($0.number) }
+        let group = tracks.filter { members.contains($0.number) && scene.time - $0.lastSeen <= tuning.patience }
         if !group.isEmpty {
             thing = nil
             return Result(
@@ -128,28 +145,68 @@ struct SubjectTracker: Sendable {
     // MARK: - People
 
     private mutating func followPeople(_ people: [Person], at time: Double) {
-        var found = people
-        for index in tracks.indices {
-            let best = found.indices.max { first, second in
-                likeness(tracks[index].person, found[first]) < likeness(tracks[index].person, found[second])
+        // The best pairs go first, or someone walking in front would be mistaken for the friend behind them.
+        var pairs: [Pair] = []
+        for track in tracks.indices {
+            for person in people.indices {
+                let likeness = likeness(tracks[track], people[person], at: time)
+                if likeness > 0 { pairs.append(Pair(track: track, person: person, likeness: likeness)) }
             }
-            guard let best, likeness(tracks[index].person, found[best]) > 0 else { continue }
-            tracks[index].absorb(found.remove(at: best), at: time, patience: tuning.patience)
         }
-        tracks.removeAll { time - $0.lastSeen > tuning.patience }
-        for person in found {
+        var freeTracks = Set(tracks.indices)
+        var freePeople = Set(people.indices)
+        for pair in pairs.sorted(by: { $0.likeness > $1.likeness })
+        where freeTracks.contains(pair.track) && freePeople.contains(pair.person) {
+            freeTracks.remove(pair.track)
+            freePeople.remove(pair.person)
+            tracks[pair.track].absorb(people[pair.person], at: time, patience: tuning.patience)
+        }
+        // A quick turn of the phone can move someone further than any overlap. Whoever is left over on both sides
+        // and equally tall is then the same person.
+        for index in freeTracks.sorted() where time - tracks[index].lastSeen <= tuning.patience {
+            let old = tracks[index].person
+            let match = freePeople.sorted().first { person in
+                let share = people[person].stature / max(old.stature, 0.001)
+                let distance = abs(people[person].box.centre.x - old.box.centre.x)
+                return tuning.sameHeight.contains(share) && distance <= tuning.leap
+            }
+            guard let match else { continue }
+            freePeople.remove(match)
+            tracks[index].absorb(people[match], at: time, patience: tuning.patience)
+        }
+        tracks = tracks.filter { time - $0.lastSeen <= patience(for: $0, among: people) }
+        for index in freePeople.sorted() {
             count += 1
+            let person = people[index]
             var track = Track(number: count, person: person, firstSeen: time, lastSeen: time, bodySeen: time)
             track.absorb(person, at: time, patience: tuning.patience)
             tracks.append(track)
         }
     }
 
-    /// More than 0 when two sightings can be the same person. Faces decide when both have one.
+    /// Someone of the group who vanishes where somebody else is now is probably behind them.
+    private func patience(for track: Track, among people: [Person]) -> Double {
+        guard members.contains(track.number) else { return tuning.patience }
+        let place = track.person.box
+        let isCovered = people.contains { $0.box.x < place.maxX && $0.box.maxX > place.x }
+        return isCovered ? tuning.longPatience : tuning.patience
+    }
+
+    /// More than 0 when a sighting can be this person, at the place they were or the place they were heading for.
+    private func likeness(_ track: Track, _ new: Person, at time: Double) -> Double {
+        let step = min(time - track.lastSeen, 0.3) * track.speed
+        var ahead = track.person
+        ahead.box.x += step
+        ahead.face?.x += step
+        return max(likeness(track.person, new), likeness(ahead, new))
+    }
+
     private func likeness(_ old: Person, _ new: Person) -> Double {
         if let first = old.face, let second = new.face {
             let distance = hypot(first.centre.x - second.centre.x, first.centre.y - second.centre.y)
-            return max(0, 1.2 - distance / max(first.width, second.width))
+            let near = tuning.faceReach - distance / max(first.width, second.width)
+            // Faces say more than bodies, so any face match beats every body match.
+            if near > 0 { return 1 + near }
         }
         let overlap = old.box.overlap(with: new.box)
         if overlap >= 0.2 { return overlap }
@@ -167,8 +224,10 @@ struct SubjectTracker: Sendable {
 
         guard !members.isEmpty else {
             // Nobody yet: the tallest person and everyone about as tall start together.
-            guard let tallest = tracks.map(\.person.stature).max() else { return }
-            members = Set(tracks.filter { $0.person.stature >= tallest * join }.map(\.number))
+            // A thing that has the guidance keeps it while people only walk past.
+            let candidates = thing == nil ? tracks : tracks.filter { isStaying($0, at: time) }
+            guard let tallest = candidates.map(\.person.stature).max() else { return }
+            members = Set(candidates.filter { $0.person.stature >= tallest * join }.map(\.number))
             return
         }
         let tallest = tracks.filter { members.contains($0.number) }.map(\.person.stature).max() ?? 0
@@ -176,12 +235,14 @@ struct SubjectTracker: Sendable {
             let share = track.person.stature / max(tallest, 0.001)
             if members.contains(track.number) {
                 if share < leave { members.remove(track.number) }
-            } else if share >= join, time - track.firstSeen >= tuning.joinDelay,
-                abs(track.speed) < tuning.strollingSpeed
-            {
+            } else if share >= join, isStaying(track, at: time) {
                 members.insert(track.number)
             }
         }
+    }
+
+    private func isStaying(_ track: Track, at time: Double) -> Bool {
+        time - track.firstSeen >= tuning.joinDelay && abs(track.speed) < tuning.strollingSpeed
     }
 
     // MARK: - Things

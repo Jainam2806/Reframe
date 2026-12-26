@@ -27,9 +27,9 @@ public enum GuidanceWords {
     }
 
     /// The one line to show now. Framing comes before the horizon, because moving changes the horizon anyway.
-    public static func caption(for state: GuidanceState, level: LevelReading?) -> String? {
+    public static func caption(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return caption(for: advice, side: state.side) }
-        if let level, !isStraight(level) { return straighten }
+        if isCrooked { return straighten }
         return state.isAligned ? aligned : nil
     }
 
@@ -45,12 +45,6 @@ public enum GuidanceWords {
         case .zoomIn: "Zoom in"
         case .stepBack: "Step back"
         }
-    }
-
-    /// A slight tilt is a mistake. A strong one is a choice.
-    public static func isStraight(_ level: LevelReading) -> Bool {
-        guard case .horizon(let tilt) = level else { return true }
-        return !(2...15).contains(abs(tilt))
     }
 
     private static func direction(of move: Move) -> String? {

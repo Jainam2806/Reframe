@@ -168,6 +168,12 @@ struct GuidanceEngineTests {
         _ = engine.update(Scene(subject: person).reading(at: 0, using: &random))
         #expect(engine.update(SceneReading(time: 0.3)).subject != nil)
         #expect(engine.update(SceneReading(time: 1)) == .nothing)
+
+        var tuning = GuidanceEngine.Tuning()
+        tuning.tracker.patience = 2
+        var patient = GuidanceEngine(tuning: tuning)
+        _ = patient.update(Scene(subject: person).reading(at: 0, using: &random))
+        #expect(patient.update(SceneReading(time: 1)).subject != nil, "the numbers can be changed from outside")
     }
 
     /// Plays seconds of frames and returns every state.

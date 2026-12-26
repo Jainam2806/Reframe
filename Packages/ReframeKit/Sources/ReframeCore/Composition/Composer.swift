@@ -23,6 +23,18 @@ public struct FrameSuggestion: Equatable, Sendable {
     /// True when part of the subject is cut off or crowded and only more distance helps.
     public var needsRoom: Bool
 
+    /// What was decided on the way, so that the next frame does not decide the opposite over a trifle.
+    var choices = Choices()
+
+    struct Choices: Equatable, Sendable {
+        /// A small whole person, who is part of a wider view.
+        var isInAView = false
+        var isCutOff = false
+        var losesFeet = false
+        /// Where down the frame an object goes.
+        var row: Double?
+    }
+
     /// The point on the subject that the frame is built around, in units of the current picture.
     public var anchor: FramePoint
 
@@ -46,6 +58,9 @@ public enum Composer {
         public var tallestPerson = 0.82
         /// Below this, a whole person is part of a view, and only their place from left to right matters.
         public var personInAView = 0.42
+        /// Once a size or a cut has been judged, it takes this much more to judge the opposite.
+        /// Bodies are measured with a tremble, and advice must not tremble along.
+        public var stubbornness = 0.12
         public var objectSize = 0.28...0.68
         /// The most it asks for at once. Further than this is a different photo.
         public var scaleLimits = 0.35...1.6
@@ -63,32 +78,35 @@ public enum Composer {
         public init() {}
     }
 
-    /// The best framing. `keeping` is the column already on screen, which wins ties so the advice stays calm.
+    /// The best framing. `keeping` is the one already on screen, which wins ties so the advice stays calm.
     public static func suggest(
         for subject: Subject,
         side: CameraSide = .back,
-        keeping current: FrameSuggestion.Column? = nil,
+        keeping current: FrameSuggestion? = nil,
         loyalty: Double = 0.1,
         tuning: Tuning = Tuning()
     ) -> FrameSuggestion {
-        let options = FrameSuggestion.Column.allCases.map { framing(subject, in: $0, side: side, tuning: tuning) }
+        let options = FrameSuggestion.Column.allCases.map {
+            framing(subject, in: $0, side: side, after: current?.choices, tuning: tuning)
+        }
         let ranked = options.map { option in
-            (option, option.score + (option.column == current ? loyalty : 0))
+            (option, option.score + (option.column == current?.column ? loyalty : 0))
         }
         // The array always holds three options, so the fallback never runs.
-        return ranked.max { $0.1 < $1.1 }?.0 ?? framing(subject, in: .centre, side: side, tuning: tuning)
+        return ranked.max { $0.1 < $1.1 }?.0 ?? options[0]
     }
 
     static func framing(
         _ subject: Subject,
         in column: FrameSuggestion.Column,
         side: CameraSide,
+        after previous: FrameSuggestion.Choices? = nil,
         tuning: Tuning
     ) -> FrameSuggestion {
-        let size = sizeAdvice(for: subject, side: side, tuning: tuning)
+        let size = sizeAdvice(for: subject, side: side, after: previous, tuning: tuning)
         let scale = size.scale
         let anchor = subject.anchor
-        let row = row(for: subject, anchor: anchor, size: size, tuning: tuning)
+        let row = row(for: subject, size: size, after: previous, tuning: tuning)
 
         // Slide the frame so the whole subject stays inside, even if it then misses the exact line.
         let half = subject.box.width / scale / 2
@@ -101,7 +119,16 @@ public enum Composer {
         let move = hypot(frame.centre.x - 0.5, frame.centre.y - 0.5) + abs(log(scale)) * 0.3
         let placement = placement(of: subject, in: column, side: side, scale: scale, tuning: tuning)
         let score = min(1, max(0, placement - missed * 2 - move * tuning.moveCost))
-        return FrameSuggestion(frame: frame, column: column, score: score, needsRoom: size.needsRoom, anchor: anchor)
+        var choices = size.choices
+        if subject.kind == .object { choices.row = row }
+        return FrameSuggestion(
+            frame: frame,
+            column: column,
+            score: score,
+            needsRoom: size.needsRoom,
+            choices: choices,
+            anchor: anchor
+        )
     }
 
     /// How well a column suits the subject: thirds for someone small, the middle for a large or close one.
@@ -120,23 +147,30 @@ public enum Composer {
             : 1 - 0.25 * share
     }
 
-    private static func row(for subject: Subject, anchor: FramePoint, size: SizeAdvice, tuning: Tuning) -> Double {
+    private static func row(
+        for subject: Subject,
+        size: SizeAdvice,
+        after previous: FrameSuggestion.Choices?,
+        tuning: Tuning
+    ) -> Double {
+        let anchor = subject.anchor
         let above = (anchor.y - subject.box.y) / size.scale
         let below = (max(subject.box.maxY, size.feet ?? 0) - anchor.y) / size.scale
         switch subject.kind {
         case .people:
             let top = above + tuning.headroom
-            let feetInView = subject.box.maxY < tuning.cutBelow || size.feet != nil
+            let feetInView = !size.choices.isCutOff || size.feet != nil
             guard feetInView else { return max(tuning.eyeLine, top) }
             let bottom = 1 - tuning.edgeRoom - below
             // Someone small keeps their height in the view, as long as head and feet have room.
-            let wanted = size.isInAView ? anchor.y : tuning.eyeLine
+            let wanted = size.choices.isInAView ? anchor.y : tuning.eyeLine
             return max(min(wanted, bottom), top)
         case .object:
             let lines = [1.0 / 3, 0.5, 2.0 / 3]
             let fitting = lines.filter { $0 - above >= tuning.edgeRoom && $0 + below <= 1 - tuning.edgeRoom }
-            // The line nearest to where the object already sits.
-            return fitting.min { abs($0 - anchor.y) < abs($1 - anchor.y) } ?? 0.5
+            // The line nearest to where the object already sits. The one in use gets a head start.
+            func distance(_ line: Double) -> Double { abs(line - anchor.y) - (line == previous?.row ? 0.05 : 0) }
+            return fitting.min { distance($0) < distance($1) } ?? 0.5
         }
     }
 
@@ -145,52 +179,75 @@ public enum Composer {
     private struct SizeAdvice {
         var scale = 1.0
         var needsRoom = false
-        /// True for a small whole person, who is part of a wider view.
-        var isInAView = false
+        var choices = FrameSuggestion.Choices()
         /// Where the feet would be when they are cut off and worth bringing back.
         var feet: Double?
     }
 
-    private static func sizeAdvice(for subject: Subject, side: CameraSide, tuning: Tuning) -> SizeAdvice {
+    private static func sizeAdvice(
+        for subject: Subject,
+        side: CameraSide,
+        after previous: FrameSuggestion.Choices?,
+        tuning: Tuning
+    ) -> SizeAdvice {
         switch subject.kind {
         case .object:
             return fitted(max(subject.box.width, subject.box.height), to: tuning.objectSize, subject, tuning)
         case .people:
+            let previous = previous ?? FrameSuggestion.Choices()
+            let isCutOff = subject.box.maxY >= tuning.cutBelow - (previous.isCutOff ? 0.02 : 0)
             // Nobody can step back from their own arm.
-            if side == .front { return SizeAdvice() }
-            return peopleAdvice(for: subject, tuning: tuning)
+            var advice =
+                side == .front
+                ? SizeAdvice() : peopleAdvice(for: subject, isCutOff: isCutOff, after: previous, tuning: tuning)
+            advice.choices.isCutOff = isCutOff
+            return advice
         }
     }
 
-    private static func peopleAdvice(for subject: Subject, tuning: Tuning) -> SizeAdvice {
-        let isWhole = subject.box.maxY < tuning.cutBelow
+    private static func peopleAdvice(
+        for subject: Subject,
+        isCutOff: Bool,
+        after previous: FrameSuggestion.Choices,
+        tuning: Tuning
+    ) -> SizeAdvice {
         let tallest = subject.people.map(\.box.height).max() ?? subject.box.height
+        func wholePerson() -> SizeAdvice {
+            var advice = fitted(tallest, to: 0...tuning.tallestPerson, subject, tuning)
+            let limit = tuning.personInAView * (previous.isInAView ? 1 + tuning.stubbornness : 1)
+            advice.choices.isInAView = tallest < limit
+            return advice
+        }
         guard let face = subject.faceHeight else {
             // From behind: whole people can be judged, half ones say too little about their size.
-            return isWhole ? wholePerson(tallest, subject, tuning) : SizeAdvice()
+            return isCutOff ? SizeAdvice() : wholePerson()
         }
-        if isWhole {
+        if !isCutOff {
             // A close portrait has no body in view, so the face decides.
-            return tallest < face * 2
-                ? fitted(face, to: tuning.faceHeight, subject, tuning) : wholePerson(tallest, subject, tuning)
+            return tallest < face * 2 ? fitted(face, to: tuning.faceHeight, subject, tuning) : wholePerson()
         }
-        if let cut = subject.people.first(where: { losesFeet($0, tuning: tuning) }), let height = cut.face?.height {
+        let cut = subject.people.first { losesFeet($0, after: previous, tuning: tuning) }
+        if let cut, let height = cut.face?.height {
             let feet = cut.box.y + height * (Person.facesPerBody + 0.4)
             let scale = max(1.08, (feet - cut.box.y) / tuning.tallestPerson)
-            return SizeAdvice(scale: min(scale, tuning.scaleLimits.upperBound), needsRoom: true, feet: feet)
+            var advice = SizeAdvice(scale: min(scale, tuning.scaleLimits.upperBound), needsRoom: true, feet: feet)
+            advice.choices.losesFeet = true
+            return advice
         }
         return fitted(face, to: tuning.faceHeightHalfLength, subject, tuning)
     }
 
-    private static func losesFeet(_ person: Person, tuning: Tuning) -> Bool {
-        guard let face = person.face, person.box.maxY >= tuning.cutBelow else { return false }
-        return tuning.cutAtTheFeet.contains(person.box.height / face.height)
-    }
-
-    private static func wholePerson(_ height: Double, _ subject: Subject, _ tuning: Tuning) -> SizeAdvice {
-        var advice = fitted(height, to: 0...tuning.tallestPerson, subject, tuning)
-        advice.isInAView = height < tuning.personInAView
-        return advice
+    private static func losesFeet(
+        _ person: Person,
+        after previous: FrameSuggestion.Choices,
+        tuning: Tuning
+    ) -> Bool {
+        guard let face = person.face, person.box.maxY >= tuning.cutBelow - (previous.isCutOff ? 0.02 : 0)
+        else { return false }
+        let slack = previous.losesFeet ? tuning.stubbornness : 0
+        let limits = tuning.cutAtTheFeet
+        let shown = person.box.height / face.height
+        return shown >= limits.lowerBound * (1 - slack) && shown <= limits.upperBound * (1 + slack)
     }
 
     /// The scale that brings a measure into its range and keeps the whole width in the frame.

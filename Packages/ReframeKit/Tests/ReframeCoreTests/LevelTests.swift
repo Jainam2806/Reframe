@@ -56,6 +56,39 @@ struct LevelTests {
         #expect(level.isLevel)
     }
 
+    /// How often the word "Straighten" comes or goes in a quarter of a minute with a trembling hand.
+    private func flickers(around middle: Double) -> (changes: Int, isCrooked: Bool) {
+        var level = LevelTracker()
+        var random = SeededRandom(seed: 6)
+        var changes = 0
+        for _ in 0..<450 {
+            let before = level.isCrooked
+            _ = level.update(upright(turned: middle + Double.random(in: -0.45...0.45, using: &random)))
+            if level.isCrooked != before { changes += 1 }
+        }
+        return (changes, level.isCrooked)
+    }
+
+    @Test("a slight tilt is a mistake, a strong one is a choice, and neither flickers")
+    func crooked() {
+        for middle in stride(from: 0.5, through: 20, by: 0.25) {
+            #expect(flickers(around: middle).changes <= 1, "at \(middle) degrees")
+        }
+        #expect(!flickers(around: 1.5).isCrooked)
+        #expect(flickers(around: 4).isCrooked)
+        #expect(flickers(around: -4).isCrooked)
+        #expect(!flickers(around: 20).isCrooked)
+    }
+
+    @Test("turning the phone on its side is not a crooked horizon")
+    func quickTurn() {
+        var level = LevelTracker()
+        for step in 0...18 {
+            _ = level.update(upright(turned: Double(step) * 5))
+            #expect(!level.isCrooked)
+        }
+    }
+
     @Test("switches to the flat guide when pointing down, and keeps the last hold")
     func flat() {
         var level = LevelTracker()

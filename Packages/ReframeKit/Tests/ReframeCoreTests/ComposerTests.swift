@@ -160,8 +160,30 @@ struct ComposerTests {
     @Test("the column on screen wins a close call")
     func staysLoyal() {
         let middle = person(x: 0.5, top: 0.3, height: 0.45)
-        #expect(Composer.suggest(for: middle, keeping: .left).column == .left)
-        #expect(Composer.suggest(for: middle, keeping: .right).column == .right)
+        for column in [FrameSuggestion.Column.left, .right] {
+            let shown = Composer.framing(middle, in: column, side: .back, tuning: Composer.Tuning())
+            #expect(Composer.suggest(for: middle, keeping: shown).column == column)
+        }
+    }
+
+    @Test("what was decided stays decided at the limit")
+    func staysDecided() {
+        // Just past halfway between the upper line and the middle.
+        func thing(_ middle: Double) -> Subject {
+            Subject(object: FrameRect(centre: FramePoint(x: 0.35, y: middle), width: 0.3, height: 0.3))
+        }
+        let upper = Composer.suggest(for: thing(0.40))
+        #expect(upper.choices.row == 1.0 / 3)
+        #expect(Composer.suggest(for: thing(0.43)).choices.row == 0.5)
+        #expect(Composer.suggest(for: thing(0.43), keeping: upper).choices.row == 1.0 / 3)
+        #expect(Composer.suggest(for: thing(0.46), keeping: upper).choices.row == 0.5)
+
+        func cutOff(_ bottom: Double) -> Subject { person(x: 0.4, top: 0.2, height: bottom - 0.2) }
+        let cut = Composer.suggest(for: cutOff(0.975))
+        #expect(cut.choices.isCutOff)
+        #expect(!Composer.suggest(for: cutOff(0.96)).choices.isCutOff)
+        #expect(Composer.suggest(for: cutOff(0.96), keeping: cut).choices.isCutOff)
+        #expect(!Composer.suggest(for: cutOff(0.94), keeping: cut).choices.isCutOff)
     }
 
     @Test("every suggestion is usable", arguments: 0..<200)
