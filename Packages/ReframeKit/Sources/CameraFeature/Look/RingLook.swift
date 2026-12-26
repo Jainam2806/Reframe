@@ -96,6 +96,8 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     private var words: some View {
         Text(caption ?? " ")
+            // Without words this only keeps the place free, and is nothing to point at.
+            .accessibilityIdentifier(caption == nil ? "" : "caption")
             .font(.title2.bold())
             .foregroundStyle(captionStyle)
             .lineLimit(1)
@@ -105,7 +107,6 @@ struct RingLook<Picture: View, Notice: View>: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .opacity(guide.hold.isLandscape ? 0 : 1)
             .accessibilityHidden(caption == nil || guide.hold.isLandscape)
-            .accessibilityIdentifier("caption")
             .rotationEffect(.degrees(guide.hold == .upsideDown ? 180 : 0))
             .padding(.vertical, 3)
     }

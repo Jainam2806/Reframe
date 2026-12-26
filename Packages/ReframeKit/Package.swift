@@ -18,6 +18,7 @@ let package = Package(
 
 // ReframeCore is plain Swift, so its tests run on Windows and Linux.
 // Modules that wrap Apple frameworks only exist when the host is a Mac (see docs/adr/0002).
+// The screens do too, but the models behind them are plain Swift and get tested everywhere.
 #if canImport(Darwin)
     package.products += [
         .library(name: "CaptureKit", targets: ["CaptureKit"]),
@@ -32,6 +33,18 @@ let package = Package(
         .target(name: "MotionKit", dependencies: ["ReframeCore"]),
         .target(name: "PhotoLibrary", dependencies: ["ReframeCore"]),
         .target(name: "SceneAnalysis", dependencies: ["ReframeCore", "CaptureKit"]),
+        .testTarget(name: "CameraFeatureTests", dependencies: ["CameraFeature"]),
+    ]
+#else
+    package.targets += [
+        .target(
+            name: "CameraFeature",
+            dependencies: ["ReframeCore"],
+            exclude: [
+                "CameraScreen.swift", "Controls", "Look", "MessageView.swift", "Overlays", "Settings",
+                "SimulatedScene.swift",
+            ]
+        ),
         .testTarget(name: "CameraFeatureTests", dependencies: ["CameraFeature"]),
     ]
 #endif

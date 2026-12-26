@@ -15,7 +15,7 @@ Keep the app target tiny and put everything else in `Packages/ReframeKit`, split
 3. **Adapters**, such as `CaptureKit`: thin wrappers around one Apple framework each.
 4. **Core**, `ReframeCore`: rules, state and protocols in plain Swift.
 
-`Package.swift` adds the Apple-only modules only when the host is a Mac, so `swift test` runs the core on Windows and Linux.
+`Package.swift` adds the Apple-only modules only when the host is a Mac, so `swift test` runs the core on Windows and Linux. The models behind the screens are plain Swift as well: away from a Mac, `CameraFeature` is built without its views, and its tests run too.
 
 A module is created when it has code to hold. The planned ones are `SceneAnalysis`, `GuidanceOverlay`, `PhotoLibrary`, `RenderKit`, `LookEditor`, `ShareFeature`, `Settings` and `OnDeviceLLM`.
 

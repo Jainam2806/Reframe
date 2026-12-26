@@ -5,6 +5,14 @@
 
     // UI tests open the app in a given state with these launch arguments.
 
+    extension ReframeApp {
+        /// `--fresh` forgets every setting from an earlier start.
+        static func clearChoices(launchArguments: [String]) {
+            guard launchArguments.contains("--fresh"), let name = Bundle.main.bundleIdentifier else { return }
+            UserDefaults.standard.removePersistentDomain(forName: name)
+        }
+    }
+
     extension SimulatedCamera {
         /// `--camera=not-asked`, `--camera=denied` or `--camera=broken`.
         init(launchArguments: [String]) {

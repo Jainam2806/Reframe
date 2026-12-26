@@ -143,6 +143,6 @@ struct LastShotButton: View {
         .disabled(shot == nil)
         .accessibilityLabel("Last photo")
         .accessibilityHidden(shot == nil)
-        .accessibilityIdentifier("last-shot")
+        .accessibilityIdentifier(shot == nil ? "" : "last-shot")
     }
 }

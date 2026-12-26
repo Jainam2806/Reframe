@@ -18,6 +18,7 @@ struct ReframeApp: App {
         // The simulator has no camera, so it runs the same screens on a drawn scene.
         init() {
             let arguments = CommandLine.arguments
+            Self.clearChoices(launchArguments: arguments)
             let camera = SimulatedCamera(launchArguments: arguments)
             _model = State(initialValue: CameraModel(camera: camera))
             _guide = State(

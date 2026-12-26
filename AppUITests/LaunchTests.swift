@@ -24,7 +24,7 @@ final class LaunchTests: XCTestCase {
             for: [expectation(for: NSPredicate(format: "value BEGINSWITH 'Lined up'"), evaluatedWith: shutter)],
             timeout: 10
         )
-        XCTAssertEqual(app.staticTexts["caption"].label, "Now")
+        waitForCaption("Now", in: app)
         keepScreenshot(of: app, named: "lined-up")
     }
 
@@ -56,7 +56,6 @@ final class LaunchTests: XCTestCase {
 
         let guidance = app.buttons["guidance"]
         XCTAssertTrue(guidance.waitForExistence(timeout: 30))
-        if guidance.value as? String == "Off" { guidance.tap() }
         XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
         guidance.tap()
         XCTAssertTrue(app.staticTexts["caption"].waitForNonExistence(timeout: 10))
@@ -141,17 +140,15 @@ final class LaunchTests: XCTestCase {
         XCTAssertNotEqual(before, after)
 
         app.terminate()
-        app = launch()
+        app = launch(keepsChoices: true)
         XCTAssertTrue(app.buttons["guidance"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.buttons["guidance"].value as? String, after)
-        app.buttons["guidance"].tap()
     }
 
     func testTiltAsksToStraighten() {
         let app = launch("--tilt=5", "--scene=empty")
-        let caption = app.staticTexts["caption"]
-        XCTAssertTrue(caption.waitForExistence(timeout: 30))
-        XCTAssertEqual(caption.label, "Straighten")
+        XCTAssertTrue(viewfinder(in: app).waitForExistence(timeout: 30))
+        waitForCaption("Straighten", in: app)
         keepScreenshot(of: app, named: "tilted")
     }
 
@@ -183,9 +180,20 @@ final class LaunchTests: XCTestCase {
         app.descendants(matching: .any)["viewfinder"]
     }
 
-    private func launch(_ arguments: String..., largestText: Bool = false) -> XCUIApplication {
+    private func waitForCaption(_ words: String, in app: XCUIApplication) {
+        let caption = app.staticTexts["caption"]
+        wait(for: [expectation(for: NSPredicate(format: "label == %@", words), evaluatedWith: caption)], timeout: 15)
+    }
+
+    /// Every test starts with fresh settings, so one that fails halfway cannot break the next.
+    private func launch(
+        _ arguments: String...,
+        largestText: Bool = false,
+        keepsChoices: Bool = false
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = arguments
+        if !keepsChoices { app.launchArguments.append("--fresh") }
         if largestText {
             app.launchArguments += [
                 "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",

@@ -76,7 +76,7 @@ struct GuideModelTests {
 
     @Test("a crooked phone is not the moment, and guidance off means no words", .timeLimit(.minutes(1)))
     func crooked() async throws {
-        let tilted = Playlist(gravity: Array(repeating: Gravity(x: sin(0.08), y: -cos(0.08), z: 0), count: 10))
+        let tilted = Playlist(gravity: Array(repeating: Gravity(x: sin(0.08), y: -cos(0.08), z: 0), count: 20))
         let model = GuideModel(gravity: tilted, scene: SimulatedSceneSource.linedUp, store: try store())
         await model.followGravity()
         let watching = Task { await model.followScene() }

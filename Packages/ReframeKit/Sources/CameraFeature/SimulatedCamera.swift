@@ -1,7 +1,9 @@
 import Foundation
 import ReframeCore
-import SwiftUI
-import UIKit
+
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 /// Stands in for the camera where there is none: the simulator, previews and tests.
 public actor SimulatedCamera: PhotoCamera {
@@ -79,18 +81,7 @@ public actor SimulatedCamera: PhotoCamera {
         guard isRunning else { throw .notReady }
         if failsToShoot { throw .failed }
         photosTaken += 1
-        return CapturedPhoto(file: PhotoFile(data: Self.drawnPhoto(number: photosTaken)))
-    }
-
-    /// A small real picture, and a different one for each shot.
-    private static func drawnPhoto(number: Int) -> Data {
-        let size = CGSize(width: 300, height: 400)
-        return UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { context in
-            UIColor(hue: CGFloat(number % 10) / 10, saturation: 0.5, brightness: 0.7, alpha: 1).setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            UIColor.white.setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 90, y: 90, width: 120, height: 120))
-        }
+        return CapturedPhoto(file: PhotoFile(data: SimulatedPhoto.data(number: photosTaken)))
     }
 
     public func failShots() { failsToShoot = true }
@@ -98,55 +89,21 @@ public actor SimulatedCamera: PhotoCamera {
     public func change(permission: CameraPermission) { current = permission }
 }
 
-/// A drawn landscape with a person in it, so screens look like a real shot without a photo in the repo.
-public struct SimulatedScene: View {
-    public init() {}
-
-    public var body: some View {
-        Canvas { context, size in
-            func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * size.width, y: y * size.height) }
-            func ridge(_ points: [(Double, Double)]) -> Path {
-                Path { path in
-                    path.move(to: point(0, 1))
-                    for (x, y) in points { path.addLine(to: point(x, y)) }
-                    path.addLine(to: point(1, 1))
-                    path.closeSubpath()
-                }
+/// A small real picture, and a different one for each shot.
+enum SimulatedPhoto {
+    static func data(number: Int) -> Data {
+        #if canImport(UIKit)
+            let size = CGSize(width: 300, height: 400)
+            return UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { context in
+                UIColor(hue: CGFloat(number % 10) / 10, saturation: 0.5, brightness: 0.7, alpha: 1).setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                UIColor.white.setFill()
+                context.cgContext.fillEllipse(in: CGRect(x: 90, y: 90, width: 120, height: 120))
             }
-
-            let sky = Gradient(colors: [
-                Color(red: 0.24, green: 0.42, blue: 0.62), Color(red: 0.96, green: 0.78, blue: 0.60),
-            ])
-            context.fill(
-                Path(CGRect(origin: .zero, size: size)),
-                with: .linearGradient(sky, startPoint: point(0, 0), endPoint: point(0, 0.62))
-            )
-            context.fill(
-                ridge([(0, 0.52), (0.18, 0.36), (0.34, 0.50), (0.60, 0.28), (0.82, 0.47), (1, 0.40)]),
-                with: .color(Color(red: 0.42, green: 0.46, blue: 0.58))
-            )
-            context.fill(
-                ridge([(0, 0.66), (0.40, 0.60), (0.75, 0.65), (1, 0.60)]),
-                with: .color(Color(red: 0.28, green: 0.34, blue: 0.30))
-            )
-
-            let coat = Color(red: 0.78, green: 0.27, blue: 0.20)
-            let head = CGRect(
-                x: 0.62 * size.width,
-                y: 0.46 * size.height,
-                width: 0.08 * size.width,
-                height: 0.08 * size.width
-            )
-            let body = CGRect(
-                x: 0.595 * size.width,
-                y: 0.525 * size.height,
-                width: 0.13 * size.width,
-                height: 0.26 * size.height
-            )
-            context.fill(Path(roundedRect: body, cornerRadius: 0.05 * size.width), with: .color(coat))
-            context.fill(Path(ellipseIn: head), with: .color(Color(red: 0.55, green: 0.38, blue: 0.28)))
-        }
-        .accessibilityHidden(true)
+        #else
+            // Tests away from Apple's systems only need to tell the shots apart.
+            return Data("photo \(number)".utf8)
+        #endif
     }
 }
 
@@ -179,8 +136,8 @@ public struct SimulatedSceneSource: SceneSource {
     /// The person in `SimulatedScene`, a little away from the best place.
     public init() {
         self.init(
-            faces: [FrameRect(x: 0.63, y: 0.47, width: 0.06, height: 0.045)],
-            bodies: [FrameRect(x: 0.595, y: 0.46, width: 0.13, height: 0.325)]
+            faces: [FrameRect(x: 0.455, y: 0.47, width: 0.06, height: 0.045)],
+            bodies: [FrameRect(x: 0.42, y: 0.46, width: 0.13, height: 0.325)]
         )
     }
 
