@@ -32,6 +32,8 @@ public struct Subject: Equatable, Sendable {
     public var people: [Person]
     /// 0 to 1.
     public var confidence: Double
+    /// False when the box is only a guess around a tap. Nothing can be said about its size then.
+    public var isSizeKnown = true
 
     /// Someone, or a group standing together.
     public init(people: [Person]) {
@@ -74,8 +76,12 @@ public struct SceneReading: Equatable, Sendable {
     public var bodies: [FrameRect]
     /// Things that stand out, each with how sure the camera is.
     public var objects: [Subject]
+    /// The thing the person tapped, as long as the camera recognises it.
+    public var tracked: FrameRect?
     /// The zoom this frame was taken with, 1 for the main lens.
     public var zoom: Double
+    /// How the phone was held for this frame, if the source knows.
+    public var hold: DeviceHold?
 
     public init(
         time: Double,
@@ -83,14 +89,18 @@ public struct SceneReading: Equatable, Sendable {
         faces: [FrameRect] = [],
         bodies: [FrameRect] = [],
         objects: [Subject] = [],
-        zoom: Double = 1
+        tracked: FrameRect? = nil,
+        zoom: Double = 1,
+        hold: DeviceHold? = nil
     ) {
         self.time = time
         self.side = side
         self.faces = faces
         self.bodies = bodies
         self.objects = objects
+        self.tracked = tracked
         self.zoom = zoom
+        self.hold = hold
     }
 
     /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.

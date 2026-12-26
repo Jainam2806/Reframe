@@ -42,14 +42,45 @@ public struct SceneAnalyzer: Sendable {
             scene.faces = faces.map { FrameRect($0.boundingBox) }
             scene.bodies = bodies.map { FrameRect($0.boundingBox) }
         }
-        if pace.shouldLook(in: scene),
-            let saliency = try? await handler.perform(GenerateObjectnessBasedSaliencyImageRequest())
-        {
-            scene.objects = saliency.salientObjects.map { object in
-                Subject(object: FrameRect(object.boundingBox), confidence: Double(object.confidence))
-            }
+        if pace.shouldLook(in: scene) {
+            scene.objects = await things(with: handler)
         }
         return scene
+    }
+
+    /// Whatever stands out, and pets, which are a subject for certain.
+    private func things(with handler: ImageRequestHandler) async -> [Subject] {
+        let saliency = GenerateObjectnessBasedSaliencyImageRequest()
+        guard let (standing, animals) = try? await handler.perform(saliency, RecognizeAnimalsRequest()) else {
+            return []
+        }
+        return standing.salientObjects.map { object in
+            Subject(object: FrameRect(object.boundingBox), confidence: Double(object.confidence))
+        } + animals.map { Subject(object: FrameRect($0.boundingBox)) }
+    }
+}
+
+/// Follows one thing by its looks, frame after frame.
+struct LookFollower {
+    /// Below this, Vision is guessing.
+    private static let leastConfidence: Float = 0.3
+    private var request: TrackObjectRequest?
+
+    mutating func obey(_ order: TrackingOrder) {
+        switch order {
+        case .start(let box):
+            let place = NormalizedRect(x: box.x, y: 1 - box.maxY, width: box.width, height: box.height)
+            request = TrackObjectRequest(detectedObject: DetectedObjectObservation(boundingBox: place))
+        case .stop:
+            request = nil
+        }
+    }
+
+    func place(in pixels: CVPixelBuffer, orientation: CGImagePropertyOrientation) async -> FrameRect? {
+        guard let request else { return nil }
+        let seen: DetectedObjectObservation? = try? await request.perform(on: pixels, orientation: orientation)
+        guard let seen, seen.confidence >= Self.leastConfidence else { return nil }
+        return FrameRect(seen.boundingBox)
     }
 }
 

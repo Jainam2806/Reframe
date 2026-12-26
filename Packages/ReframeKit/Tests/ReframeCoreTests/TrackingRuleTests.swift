@@ -119,7 +119,7 @@ struct TrackingRuleTests {
             box: FrameRect(x: 0.42, y: 0.3, width: 0.2, height: 0.6),
             face: FrameRect(x: 0.5, y: 0.33, width: 0.06, height: 0.06)
         )
-        let tracker = SubjectTracker()
+        let tracker = PeopleFollower(tuning: TrackerTuning())
         let swapped = Person(box: second.box, face: first.face)
         #expect(tracker.likeness(first, swapped) > tracker.likeness(second, swapped))
     }

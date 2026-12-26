@@ -6,6 +6,7 @@ import UIKit
 struct PictureSurface<Picture: View>: View {
     let shooting: ShootingModel
     let isLive: Bool
+    let choose: (FramePoint) -> Void
     @ViewBuilder let picture: Picture
 
     @State private var isBlinking = false
@@ -54,6 +55,8 @@ struct PictureSurface<Picture: View>: View {
 
     private func focus(at location: CGPoint, in size: CGSize, locked: Bool) {
         let place = FramePoint(x: location.x / size.width, y: location.y / size.height)
+        // Holding is about light and focus alone.
+        if !locked { choose(place) }
         Task { await shooting.focus(at: place, locked: locked) }
     }
 

@@ -10,6 +10,7 @@ public final class LiveSceneSource: SceneSource {
     private let analyzer = SceneAnalyzer()
     private let telemetry: Telemetry
     private let hold = Mutex(DeviceHold.portrait)
+    private let order = Mutex<TrackingOrder?>(nil)
 
     public init(camera: CameraSession, telemetry: Telemetry = Telemetry()) {
         self.telemetry = telemetry
@@ -20,16 +21,27 @@ public final class LiveSceneSource: SceneSource {
         self.hold.withLock { $0 = hold }
     }
 
+    public func follow(_ order: TrackingOrder) {
+        self.order.withLock { $0 = order }
+    }
+
     public func readings() -> AsyncStream<SceneReading> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let work = Task(priority: .userInitiated) { [self] in
                 let heat = Task { await followHeat() }
                 defer { heat.cancel() }
                 var pace = ObjectPace()
+                var follower = LookFollower()
                 for await frame in camera.frames() {
                     let hold = self.hold.withLock { $0 }
                     let orientation = CGImagePropertyOrientation(hold: hold, side: frame.side, angle: frame.angle)
                     let start = ContinuousClock.now
+                    if let order = order.withLock({ order in
+                        defer { order = nil }
+                        return order
+                    }) {
+                        follower.obey(order)
+                    }
                     var reading = await analyzer.read(
                         frame.pixels,
                         orientation: orientation,
@@ -38,6 +50,8 @@ public final class LiveSceneSource: SceneSource {
                         pace: &pace
                     )
                     reading.zoom = frame.zoom
+                    reading.hold = hold
+                    reading.tracked = await follower.place(in: frame.pixels, orientation: orientation)
                     telemetry.analysisFinished(after: (ContinuousClock.now - start) / .seconds(1))
                     continuation.yield(reading)
                 }

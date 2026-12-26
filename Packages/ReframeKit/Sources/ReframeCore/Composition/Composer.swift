@@ -191,6 +191,8 @@ public enum Composer {
         tuning: Tuning
     ) -> SizeAdvice {
         switch subject.kind {
+        case .object where !subject.isSizeKnown:
+            return SizeAdvice()
         case .object:
             return fitted(max(subject.box.width, subject.box.height), to: tuning.objectSize, subject, tuning)
         case .people:

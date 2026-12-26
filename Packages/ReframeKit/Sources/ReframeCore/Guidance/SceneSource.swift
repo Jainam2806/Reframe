@@ -4,6 +4,8 @@ public protocol SceneSource: Sendable {
     func readings() -> AsyncStream<SceneReading>
     /// Which way up the picture is, so people are found when the phone is held sideways.
     func setHold(_ hold: DeviceHold) async
+    /// Starts or stops following something by its looks. Readings then carry its place in `tracked`.
+    func follow(_ order: TrackingOrder) async
 }
 
 /// Says when to look for things as well as people, which is the slowest part of reading a scene.

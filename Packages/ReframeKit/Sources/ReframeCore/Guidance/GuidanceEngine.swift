@@ -36,19 +36,23 @@ public struct GuidanceState: Equatable, Sendable {
     public var isAligned: Bool
     /// The camera in use. The front one has its own words.
     public var side: CameraSide
+    /// True when the person tapped this subject.
+    public var isChosen: Bool
 
     public init(
         subject: FrameRect? = nil,
         frame: FrameRect? = nil,
         advice: Advice? = nil,
         isAligned: Bool = false,
-        side: CameraSide = .back
+        side: CameraSide = .back,
+        isChosen: Bool = false
     ) {
         self.subject = subject
         self.frame = frame
         self.advice = advice
         self.isAligned = isAligned
         self.side = side
+        self.isChosen = isChosen
     }
 
     public static let nothing = GuidanceState()
@@ -114,7 +118,7 @@ public struct GuidanceEngine: Sendable {
             let tracker = tracker
             reset()
             self.tracker = tracker
-            return .nothing
+            return GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
         }
         // A new group may belong somewhere else, so the old place loses its advantage.
         if result.hasChanged { last = nil }
@@ -134,9 +138,19 @@ public struct GuidanceEngine: Sendable {
             frame: suggestion.frame,
             advice: isAligned ? nil : advice(for: errors, needsRoom: suggestion.needsRoom),
             isAligned: isAligned,
-            side: scene.side
+            side: scene.side,
+            isChosen: tracker.isFollowingAChoice
         )
     }
+
+    /// Makes what is at this place the subject, in the picture as the person sees it.
+    public mutating func choose(at place: FramePoint) { tracker.choose(at: place) }
+
+    /// Goes back to finding the subject by itself.
+    public mutating func letGo() { tracker.letGo() }
+
+    /// What the camera has to start or stop following since the last call.
+    public mutating func takeOrder() -> TrackingOrder? { tracker.takeOrder() }
 
     /// Forget everything, for example when the person turns the phone or switches cameras.
     public mutating func reset() {

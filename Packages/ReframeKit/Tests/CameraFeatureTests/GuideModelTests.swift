@@ -17,6 +17,7 @@ struct GuideModelTests {
         var gravity: [Gravity] = []
 
         func setHold(_ hold: DeviceHold) {}
+        func follow(_ order: TrackingOrder) {}
 
         func readings() -> AsyncStream<SceneReading> {
             AsyncStream { continuation in
@@ -93,6 +94,7 @@ struct GuideModelTests {
     /// Sees one thing and then nothing more, like a phone that got too hot.
     private struct OneLook: SceneSource {
         func setHold(_ hold: DeviceHold) {}
+        func follow(_ order: TrackingOrder) {}
 
         func readings() -> AsyncStream<SceneReading> {
             AsyncStream { continuation in
@@ -100,6 +102,24 @@ struct GuideModelTests {
                 continuation.yield(SceneReading(time: 0, bodies: [person]))
             }
         }
+    }
+
+    @Test("a tap picks the subject, and letting go frees it", .timeLimit(.minutes(1)))
+    func choosing() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource(), store: try store())
+        let watching = Task { await model.followScene() }
+        while model.guidance.subject == nil { await Task.yield() }
+        #expect(!model.guidance.isChosen)
+
+        // The sky, where nobody stands.
+        model.choose(at: FramePoint(x: 0.2, y: 0.2))
+        while !model.guidance.isChosen { await Task.yield() }
+        #expect(abs(try #require(model.guidance.subject).centre.x - 0.2) < 0.02)
+
+        model.letGo()
+        while model.guidance.isChosen { await Task.yield() }
+        watching.cancel()
+        await watching.value
     }
 
     @Test("remembers choices")
