@@ -137,7 +137,9 @@ public struct GuidanceEngine: Sendable {
         if !isAligned { jump.land() }
         updateAlignment(
             // Only up and down are forgiven, or a phone that moves away would keep the light.
-            error: errors.filter { !isJumping || !$0.move.isUpOrDown }.map(\.size).max() ?? 0,
+            // Nothing is right while feet are missing.
+            error: suggestion.choices.lacksFeet
+                ? .infinity : errors.filter { !isJumping || !$0.move.isUpOrDown }.map(\.size).max() ?? 0,
             isSure: result.isFresh,
             isStraight: isStraight,
             at: scene.time
@@ -177,7 +179,13 @@ public struct GuidanceEngine: Sendable {
         guard let product else {
             var composer = tuning.composer
             if room.isAccepted { composer.cutAtTheSide = -1 ... -1 }
-            return Composer.suggest(for: subject, side: scene.side, keeping: last, tuning: composer)
+            return Composer.suggest(
+                for: subject,
+                side: scene.side,
+                keeping: last,
+                pictureRatio: scene.pictureRatio,
+                tuning: composer
+            )
         }
         return Composer.product(
             subject,

@@ -31,6 +31,10 @@ public struct FrameSuggestion: Equatable, Sendable {
         var isInAView = false
         var isCutOff = false
         var losesFeet = false
+        /// And they are not there at this moment, which is no time for a photo.
+        var lacksFeet = false
+        /// They do not even fit, so tilting is not enough.
+        var isTooClose = false
         /// People at both sides are cut off.
         var losesPeople = false
         /// Where down the frame an object goes.
@@ -72,9 +76,22 @@ public enum Composer {
         public var scaleLimits = 0.35...1.6
         /// A body box this close to the bottom means the legs run out of the picture.
         public var cutBelow = 0.97
-        /// Someone who shows this many face heights and is cut off has lost their feet or shins, which looks
-        /// like an accident. Fewer is a half-length shot, more would be a whole person.
-        public var cutAtTheFeet = 5.6...8.5
+        /// A box that ends this low has run out of the picture for certain. Above it, the feet are there and only close
+        /// to the edge.
+        public var runsOut = 0.985
+        /// Someone who shows this many face heights and is cut off has lost their shins or feet, which looks like an
+        /// accident. Fewer is a half-length shot. This is just below the knee of an adult.
+        public var showsLegs = 7.0
+        /// A child has fewer faces from head to knee, and is told from a grown-up by the shape of what is there.
+        public var showsShortLegs = 5.6
+        public var longBody = 2.2
+        /// Without a face only the shape is left: how much taller than wide somebody looks. It takes the second to say
+        /// that legs are cut off, and less than the first to take that back.
+        public var longBodyFromBehind = 1.6...2.3
+        /// How much of the picture a person may need before it takes more room and not only a tilt.
+        public var fits = 0.85...1.0
+        /// The least it asks for while feet are missing, or the advice would stop before they are in the picture.
+        public var roomForFeet = 1.14
         /// What a centred subject scores next to one on a thirds line, when small and when large.
         public var centreWhenSmall = 0.72
         public var centreWhenLarge = 1.02
@@ -92,10 +109,18 @@ public enum Composer {
         side: CameraSide = .back,
         keeping current: FrameSuggestion? = nil,
         loyalty: Double = 0.1,
+        pictureRatio: Double = 3.0 / 4,
         tuning: Tuning = Tuning()
     ) -> FrameSuggestion {
         let options = FrameSuggestion.Column.allCases.map {
-            framing(subject, in: $0, side: side, after: current?.choices, tuning: tuning)
+            framing(
+                subject,
+                in: $0,
+                side: side,
+                after: current?.choices,
+                pictureRatio: pictureRatio,
+                tuning: tuning
+            )
         }
         let ranked = options.map { option in
             (option, option.score + (option.column == current?.column ? loyalty : 0))
@@ -109,9 +134,13 @@ public enum Composer {
         in column: FrameSuggestion.Column,
         side: CameraSide,
         after previous: FrameSuggestion.Choices? = nil,
+        pictureRatio: Double = 3.0 / 4,
         tuning: Tuning
     ) -> FrameSuggestion {
-        let size = sizeAdvice(for: subject, side: side, after: previous, tuning: tuning)
+        var size = sizeAdvice(for: subject, side: side, after: previous, tuning: tuning)
+        if side == .back {
+            bringBackFeet(of: subject, after: previous, pictureRatio: pictureRatio, advice: &size, tuning: tuning)
+        }
         let scale = size.scale
         let anchor = subject.anchor
         let row = row(for: subject, size: size, after: previous, tuning: tuning)
@@ -241,28 +270,55 @@ public enum Composer {
             // A close portrait has no body in view, so the face decides.
             return tallest < face * 2 ? fitted(face, to: tuning.faceHeight, subject, tuning) : wholePerson()
         }
-        let cut = subject.people.first { losesFeet($0, after: previous, tuning: tuning) }
-        if let cut, let height = cut.face?.height {
-            let feet = cut.box.y + height * (Person.facesPerBody + 0.4)
-            let scale = max(1.08, (feet - cut.box.y) / tuning.tallestPerson)
-            var advice = SizeAdvice(scale: min(scale, tuning.scaleLimits.upperBound), needsRoom: true, feet: feet)
-            advice.choices.losesFeet = true
-            return advice
-        }
         return fitted(face, to: tuning.faceHeightHalfLength, subject, tuning)
     }
 
-    private static func losesFeet(
-        _ person: Person,
-        after previous: FrameSuggestion.Choices,
+    /// Asks for room while the feet of someone are missing who is in the picture from head to shin.
+    ///
+    /// How far the feet are away is only a guess, because nobody knows how tall somebody is in faces. Whether they are
+    /// there is not: the body then ends above the edge of the picture. So this goes on until it does.
+    private static func bringBackFeet(
+        of subject: Subject,
+        after previous: FrameSuggestion.Choices?,
+        pictureRatio: Double,
+        advice: inout SizeAdvice,
         tuning: Tuning
-    ) -> Bool {
-        guard let face = person.face, person.box.maxY >= tuning.cutBelow - (previous.isCutOff ? 0.02 : 0)
-        else { return false }
-        let slack = previous.losesFeet ? tuning.stubbornness : 0
-        let limits = tuning.cutAtTheFeet
-        let shown = person.box.height / face.height
-        return shown >= limits.lowerBound * (1 - slack) && shown <= limits.upperBound * (1 + slack)
+    ) {
+        guard subject.kind == .people, advice.choices.isCutOff else { return }
+        let slack = previous?.losesFeet == true ? 1 - tuning.stubbornness : 1
+        let cut = subject.people.filter { person in
+            guard person.box.maxY >= tuning.cutBelow - (previous?.isCutOff == true ? 0.02 : 0) else { return false }
+            return showsLegs(person, slack: slack, pictureRatio: pictureRatio, tuning: tuning)
+        }
+        guard !cut.isEmpty else { return }
+        let feet =
+            cut.map { person in
+                max(person.box.y + person.stature, person.box.maxY)
+            }.max() ?? 1
+        let top = cut.map(\.box.y).min() ?? 0
+        let needed = (feet - top) / tuning.tallestPerson
+        let isTooClose = needed > (previous?.isTooClose == true ? tuning.fits.lowerBound : tuning.fits.upperBound)
+        let wanted = max(isTooClose ? tuning.roomForFeet : 1, advice.scale, needed)
+        advice.scale = min(wanted, tuning.scaleLimits.upperBound)
+        advice.needsRoom = advice.needsRoom || isTooClose
+        advice.choices.isTooClose = isTooClose
+        advice.feet = feet
+        advice.choices.losesFeet = true
+        advice.choices.lacksFeet = cut.contains { $0.box.maxY >= tuning.runsOut }
+    }
+
+    /// - Parameter slack: Below 1 for somebody whose feet were missing a moment ago.
+    private static func showsLegs(_ person: Person, slack: Double, pictureRatio: Double, tuning: Tuning) -> Bool {
+        let shape = person.box.height / (person.box.width * pictureRatio)
+        // Half a person looks twice as long.
+        let isCutAtTheSide = person.box.x < 0.02 || person.box.maxX > 0.98
+        guard let face = person.face else {
+            let limits = tuning.longBodyFromBehind
+            return slack < 1 ? shape >= limits.lowerBound : shape >= limits.upperBound && !isCutAtTheSide
+        }
+        let faces = person.box.height / face.height
+        return faces >= tuning.showsLegs * slack
+            || faces >= tuning.showsShortLegs * slack && shape >= tuning.longBody * slack && !isCutAtTheSide
     }
 
     /// The scale that brings a measure into its range and keeps the whole width in the frame.
