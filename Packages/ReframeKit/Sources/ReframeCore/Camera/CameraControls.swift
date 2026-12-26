@@ -64,9 +64,27 @@ public protocol PhotoCamera: CameraService {
     func zoom(toFactor factor: Double, smoothly: Bool) async
     /// Focuses and sets the brightness for a place on the portrait screen, or goes back to automatic for nil.
     func focus(at point: FramePoint?, locked: Bool) async
+    /// Makes the picture brighter above 0 and darker below, in stops. Focusing starts over at 0.
+    func brighten(by stops: Double) async
     /// Photos with a look are finished right away, so the camera has to deliver the whole photo at once.
     func prepareToFinishPhotos(_ isOn: Bool) async
     func takePhoto(flash: FlashSetting) async throws(CaptureError) -> CapturedPhoto
+}
+
+/// How far a finger has to move to change the brightness.
+public enum BrightnessDrag {
+    /// More than this ruins a photo instead of saving it.
+    public static let limits = -2.0...2.0
+    /// The share of the picture's height for one stop.
+    private static let reach = 0.18
+
+    /// - Parameter share: How far the finger moved down, as a share of the picture's height.
+    public static func stops(from start: Double, movedDown share: Double) -> Double {
+        let wanted = start - share / reach
+        // Back at the middle, it holds on for a moment, because that is hard to hit.
+        let caught = abs(wanted) < 0.12 ? 0 : wanted
+        return min(max(caught, limits.lowerBound), limits.upperBound)
+    }
 }
 
 /// Turns places on the portrait screen into places on the sensor.

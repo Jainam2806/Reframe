@@ -21,6 +21,16 @@ public enum DeviceHold: Equatable, Sendable, CaseIterable {
         }
     }
 
+    /// How far a finger that moved across the portrait screen went down and to the right for the person.
+    public func movement(across: Double, down: Double) -> (across: Double, down: Double) {
+        switch self {
+        case .portrait: (across, down)
+        case .landscapeLeft: (down, -across)
+        case .landscapeRight: (-down, across)
+        case .upsideDown: (-across, -down)
+        }
+    }
+
     /// Moves a point from the picture as the person sees it to the portrait screen.
     public func toScreen(_ point: FramePoint) -> FramePoint {
         switch self {

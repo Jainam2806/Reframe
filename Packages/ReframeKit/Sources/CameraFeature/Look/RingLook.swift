@@ -55,7 +55,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     // MARK: - Picture
 
     private var framedPicture: some View {
-        PictureSurface(shooting: shooting, isLive: isLive, choose: guide.choose) { picture }
+        PictureSurface(shooting: shooting, isLive: isLive, hold: guide.hold, choose: guide.choose) { picture }
             .overlay { looksCloser }
             .overlay { GridOverlay(style: guide.preferences.grid) }
             .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
@@ -254,6 +254,7 @@ private struct TipMoment: Equatable {
     let shots: Int
     let side: CameraSide
     let isShootingProducts: Bool
+    let brightness: Double
 
     @MainActor
     init(guide: GuideModel, shooting: ShootingModel) {
@@ -261,5 +262,6 @@ private struct TipMoment: Equatable {
         shots = shooting.shotCount
         side = shooting.abilities.side
         isShootingProducts = guide.preferences.isShootingProducts
+        brightness = shooting.brightness
     }
 }

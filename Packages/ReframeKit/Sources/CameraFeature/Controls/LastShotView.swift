@@ -11,6 +11,7 @@ struct LastShotView: View {
     let finisher: (any PhotoFinishing)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(\.palette) private var palette
     @State private var image: UIImage?
     @State private var shape = PhotoShape.original
@@ -22,9 +23,17 @@ struct LastShotView: View {
                 if let image = image ?? UIImage(data: shot.quickData) {
                     ZoomablePhoto(image: image)
                 }
-                IconButton(title: "Close", symbol: "xmark") { dismiss() }
-                    .environment(\.isOverPicture, true)
-                    .padding(8)
+                HStack {
+                    // The others from this batch are there.
+                    IconButton(title: "Open Photos", symbol: "photo.stack") {
+                        if let photos = URL(string: "photos-redirect://") { openURL(photos) }
+                    }
+                    .accessibilityIdentifier("open-photos")
+                    Spacer()
+                    IconButton(title: "Close", symbol: "xmark") { dismiss() }
+                }
+                .environment(\.isOverPicture, true)
+                .padding(8)
             }
             if finisher != nil { tray }
         }

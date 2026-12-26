@@ -26,6 +26,8 @@ public final class ShootingModel {
     public var problem: Problem?
     /// Where the person tapped to focus, on the portrait screen.
     public private(set) var focus: FocusMark?
+    /// Stops above or below what the camera would choose. Every new focus starts at 0.
+    public private(set) var brightness = 0.0
 
     public struct FocusMark: Equatable, Sendable {
         public let point: FramePoint
@@ -41,6 +43,7 @@ public final class ShootingModel {
     private var inFlight = 0
     private var focusCount = 0
     private var pinchStart: Double?
+    private var brightnessStart: Double?
     private var zoomWork: Task<Void, Never>?
 
     /// More shots than this at once would fill the memory faster than they can be saved.
@@ -68,6 +71,10 @@ public final class ShootingModel {
         }
         // A camera that was interrupted may have forgotten its zoom.
         await camera.zoom(toFactor: factor, smoothly: false)
+        if let focus {
+            await camera.focus(at: focus.point, locked: focus.isLocked)
+            if brightness != 0 { await camera.brighten(by: brightness) }
+        }
         await saver.saveWaiting()
     }
 
@@ -166,12 +173,38 @@ public final class ShootingModel {
     public func focus(at point: FramePoint, locked: Bool = false) async {
         focusCount += 1
         focus = FocusMark(point: point, isLocked: locked, number: focusCount)
+        brightness = 0
         await camera.focus(at: point, locked: locked)
     }
 
-    /// Takes the mark off the screen. A lock stays in force, and its mark with it.
+    /// Changes the light with a drag, while the focus mark is there to show it.
+    /// - Parameter share: How far the finger moved down since it touched, as a share of the picture's height.
+    @discardableResult
+    public func dragBrightness(movedDown share: Double) -> Task<Void, Never>? {
+        guard focus != nil else { return nil }
+        let start = brightnessStart ?? brightness
+        brightnessStart = start
+        return setBrightness(BrightnessDrag.stops(from: start, movedDown: share))
+    }
+
+    public func endBrightnessDrag() { brightnessStart = nil }
+
+    /// One step brighter or darker, for people who do not drag.
+    public func stepBrightness(isUp: Bool) async {
+        if focus == nil { await focus(at: .centre) }
+        let next = brightness + (isUp ? 0.5 : -0.5)
+        await setBrightness(min(max(next, BrightnessDrag.limits.lowerBound), BrightnessDrag.limits.upperBound))?.value
+    }
+
+    private func setBrightness(_ stops: Double) -> Task<Void, Never>? {
+        guard stops != brightness else { return nil }
+        brightness = stops
+        return Task { await camera.brighten(by: stops) }
+    }
+
+    /// Takes the mark off the screen. A lock or a changed brightness stays in force, and its mark with it.
     public func fadeFocus(_ mark: FocusMark) {
-        if focus == mark, !mark.isLocked { focus = nil }
+        if focus == mark, !mark.isLocked, brightness == 0 { focus = nil }
     }
 
     public func switchSide() async {
@@ -179,6 +212,9 @@ public final class ShootingModel {
         isSwitching = true
         defer { isSwitching = false }
         focus = nil
+        brightness = 0
+        // Or an old lock would be back together with this camera.
+        await camera.focus(at: nil, locked: false)
         guard let abilities = try? await camera.switchSide() else { return }
         self.abilities = abilities
         factor = abilities.mainLensFactor

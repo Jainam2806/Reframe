@@ -60,6 +60,9 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] 10 minutes of guided shooting use less than 8% battery, and the phone stays comfortable to hold
 - [ ] 100 photos in a row without a crash
 - [ ] App Privacy Report shows no network activity for Reframe
+- [ ] Tap the sky and drag up and down: the picture gets brighter and darker without jumping, and the photo matches
+- [ ] After a hold, dragging still changes the light
+- [ ] The Photos button on the last shot opens the Photos app
 
 ## v0.2 Subject tracking
 

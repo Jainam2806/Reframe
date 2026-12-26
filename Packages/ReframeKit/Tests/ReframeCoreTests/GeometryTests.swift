@@ -24,4 +24,16 @@ struct GeometryTests {
         #expect(DeviceHold.landscapeLeft.toScreen(FramePoint(x: 0, y: 0)) == FramePoint(x: 1, y: 0))
         #expect(DeviceHold.landscapeRight.toScreen(FramePoint(x: 0, y: 0)) == FramePoint(x: 0, y: 1))
     }
+
+    @Test(
+        "a finger that moves goes the same way for the person, however the phone is held",
+        arguments: DeviceHold.allCases
+    )
+    func movement(hold: DeviceHold) {
+        let start = hold.fromScreen(FramePoint(x: 0.5, y: 0.5))
+        let end = hold.fromScreen(FramePoint(x: 0.6, y: 0.8))
+        let moved = hold.movement(across: 0.1, down: 0.3)
+        #expect(abs(moved.across - (end.x - start.x)) < 1e-9)
+        #expect(abs(moved.down - (end.y - start.y)) < 1e-9)
+    }
 }

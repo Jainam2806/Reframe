@@ -28,6 +28,7 @@ public actor CameraSession: PhotoCamera {
     var receivers: [Int64: PhotoReceiver] = [:]
     var waitingForShots: [CheckedContinuation<Void, Never>] = []
     var focusReset: Task<Void, Never>?
+    var isFocusLocked = false
     private var observers: NotificationTokens?
 
     /// Whether the app wants a picture now. The system can report errors after a stop.

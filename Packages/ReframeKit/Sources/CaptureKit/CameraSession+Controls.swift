@@ -67,13 +67,37 @@ extension CameraSession {
             if device.isExposurePointOfInterestSupported { device.exposurePointOfInterest = place }
             let exposure: AVCaptureDevice.ExposureMode = locked ? .autoExpose : .continuousAutoExposure
             if device.isExposureModeSupported(exposure) { device.exposureMode = exposure }
+            device.setExposureTargetBias(0, completionHandler: nil)
         }
+        isFocusLocked = once && locked
         guard once, !locked else { return }
+        goBackToAutomaticLater()
+    }
+
+    public func brighten(by stops: Double) {
+        guard let device = input?.device else { return }
+        let bias = min(max(Float(stops), device.minExposureTargetBias), device.maxExposureTargetBias)
+        withLock(on: device) { $0.setExposureTargetBias(bias, completionHandler: nil) }
+        // Someone who is still changing the light is not done with this shot.
+        if focusReset != nil, !isFocusLocked { goBackToAutomaticLater() }
+    }
+
+    private func goBackToAutomaticLater() {
+        focusReset?.cancel()
         // A tap is about this shot. After a while the camera looks after itself again.
         focusReset = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
             guard !Task.isCancelled else { return }
-            await self?.focus(at: nil, locked: false)
+            await self?.goBackToAutomatic()
+        }
+    }
+
+    private func goBackToAutomatic() {
+        guard let device = input?.device else { return }
+        guard device.exposureTargetBias != 0 else { return focus(at: nil, locked: false) }
+        // The light was somebody's choice and stays. Only the sharpness follows the scene again.
+        withLock(on: device) { device in
+            if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
         }
     }
 }
