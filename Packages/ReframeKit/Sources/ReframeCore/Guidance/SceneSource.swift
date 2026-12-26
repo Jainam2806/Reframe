@@ -16,7 +16,9 @@ public struct ObjectPace: Sendable {
     /// Next to someone large, looking now and then is enough to remember the landmark they walk past.
     private static let rest = 0.25
     private static let productRest = 0.2
+    private static let placeRest = 0.5
     private var lastLook = -Double.infinity
+    private var lastPlace = -Double.infinity
 
     public init() {}
 
@@ -25,6 +27,13 @@ public struct ObjectPace: Sendable {
         let isRested = scene.time - lastLook >= Self.rest || scene.time < lastLook
         guard isRested || !scene.hasClearSubject else { return false }
         lastLook = scene.time
+        return true
+    }
+
+    /// Buildings stand still.
+    public mutating func shouldLookAtThePlace(at time: Double) -> Bool {
+        guard time - lastPlace >= Self.placeRest || time < lastPlace else { return false }
+        lastPlace = time
         return true
     }
 

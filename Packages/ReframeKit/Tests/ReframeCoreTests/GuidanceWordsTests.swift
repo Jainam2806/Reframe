@@ -6,10 +6,14 @@ import Testing
 struct GuidanceWordsTests {
     @Test("every move has its own words, near and far")
     func unique() {
-        let captions = Move.allCases.flatMap { move in
-            [true, false].map { GuidanceWords.caption(for: .init(move: move, amount: 0.5, isSmall: $0)) }
-        }
+        // The phone is upright or sideways, so that one has no small version.
+        let captions =
+            ["Turn sideways"]
+            + Move.allCases.filter { $0 != .turnSideways }.flatMap { move in
+                [true, false].map { GuidanceWords.caption(for: .init(move: move, amount: 0.5, isSmall: $0)) }
+            }
         #expect(Set(captions).count == captions.count)
+        #expect(GuidanceWords.caption(for: .init(move: .turnSideways, amount: 1)) == "Turn sideways")
         #expect(captions.allSatisfy { $0.count <= 14 }, "has to fit on one line")
     }
 

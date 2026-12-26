@@ -56,6 +56,7 @@ private struct Scene {
         case .tiltDown: tilt += step * width
         case .comeCloser, .zoomIn: width *= 1 - step
         case .stepBack, .zoomOut: width *= 1 + step
+        case .turnSideways: break
         }
     }
 }

@@ -1,0 +1,65 @@
+/// One thing to do with the phone.
+public enum Move: Equatable, Sendable, CaseIterable {
+    case turnLeft, turnRight, tiltUp, tiltDown, comeCloser, zoomIn, stepBack, zoomOut, turnSideways
+
+    /// True for the moves that change how large the subject is.
+    public var isSizing: Bool {
+        switch self {
+        case .comeCloser, .zoomIn, .stepBack, .zoomOut: true
+        case .turnLeft, .turnRight, .tiltUp, .tiltDown, .turnSideways: false
+        }
+    }
+}
+
+extension Move {
+    var isUpOrDown: Bool { self == .tiltUp || self == .tiltDown }
+}
+
+/// What the guidance overlay shows.
+public struct GuidanceState: Equatable, Sendable {
+    public struct Advice: Equatable, Sendable {
+        public var move: Move
+        /// How far to go: 1 for a long way, near 0 when almost there.
+        public var amount: Double
+        /// True for the last bit of the way, which gets gentler words.
+        public var isSmall: Bool
+
+        public init(move: Move, amount: Double, isSmall: Bool = false) {
+            self.move = move
+            self.amount = amount
+            self.isSmall = isSmall
+        }
+    }
+
+    /// The subject, in the picture as the person sees it.
+    public var subject: FrameRect?
+    public var frame: FrameRect?
+    public var advice: Advice?
+    public var isAligned: Bool
+    /// The camera in use. The front one has its own words.
+    public var side: CameraSide
+    /// True when the person tapped this subject.
+    public var isChosen: Bool
+    /// True when the background takes attention away from a product.
+    public var isBackdropBusy: Bool
+
+    public init(
+        subject: FrameRect? = nil,
+        frame: FrameRect? = nil,
+        advice: Advice? = nil,
+        isAligned: Bool = false,
+        side: CameraSide = .back,
+        isChosen: Bool = false,
+        isBackdropBusy: Bool = false
+    ) {
+        self.subject = subject
+        self.frame = frame
+        self.advice = advice
+        self.isAligned = isAligned
+        self.side = side
+        self.isChosen = isChosen
+        self.isBackdropBusy = isBackdropBusy
+    }
+
+    public static let nothing = GuidanceState()
+}

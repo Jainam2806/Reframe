@@ -16,7 +16,12 @@ public struct SceneAnalyzer: Sendable {
         pace: inout ObjectPace
     ) async -> SceneReading {
         let handler = ImageRequestHandler(pixels, orientation: orientation)
-        return await read(with: handler, side: side, time: time, pace: &pace)
+        var scene = await read(with: handler, side: side, time: time, pace: &pace)
+        // A selfie belongs in the middle anyway.
+        if side == .back, pace.shouldLookAtThePlace(at: time) {
+            scene.symmetry = SmallPicture.symmetry(of: pixels, orientation: orientation, people: scene.people)
+        }
+        return scene
     }
 
     public func read(_ image: CGImage, orientation: CGImagePropertyOrientation = .up, time: Double = 0) async

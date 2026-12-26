@@ -66,6 +66,7 @@ struct ProductTests {
             case .tiltDown: box.y -= 0.01
             case .comeCloser, .zoomIn: box = box.zoomed(by: 1.02)
             case .stepBack, .zoomOut: box = box.zoomed(by: 1 / 1.02)
+            case .turnSideways: break
             }
         }
         #expect(state.isAligned)

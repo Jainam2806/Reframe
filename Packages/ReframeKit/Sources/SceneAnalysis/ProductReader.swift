@@ -68,6 +68,23 @@ enum SmallPicture {
         }
     }
 
+    /// The mirror line of the place around these people. Strength 0 when there is none.
+    static func symmetry(
+        of pixels: CVPixelBuffer,
+        orientation: CGImagePropertyOrientation,
+        people: [Person]
+    ) -> Symmetry? {
+        let size =
+            isLandscape(pixels, orientation: orientation) ? Size(width: 32, height: 24) : Size(width: 24, height: 32)
+        guard let brightness = brightness(of: pixels, orientation: orientation, size: size) else { return nil }
+        return Symmetry.measure(
+            brightness: brightness,
+            width: size.width,
+            height: size.height,
+            without: people
+        ) ?? Symmetry(axis: 0.5, strength: 0)
+    }
+
     /// Vision's mask has numbers from 0 to 1, or from 0 to 255 in its small version.
     static func cutout(_ mask: CVPixelBuffer, size: Size) -> Cutout? {
         guard CVPixelBufferLockBaseAddress(mask, .readOnly) == kCVReturnSuccess else { return nil }
