@@ -1,0 +1,136 @@
+/// One person in the picture.
+public struct Person: Equatable, Sendable {
+    /// All that is visible of them, hair included.
+    public var box: FrameRect
+    public var face: FrameRect?
+
+    public init(box: FrameRect, face: FrameRect? = nil) {
+        self.box = box
+        self.face = face
+    }
+
+    /// Roughly how tall the whole person would be in the picture. A face alone says a lot about that,
+    /// so someone cut off at the waist can be compared with someone seen from head to toe.
+    public var stature: Double {
+        max(box.height, (face?.height ?? 0) * Self.facesPerBody)
+    }
+
+    /// A standing adult is about this many Vision face boxes tall.
+    static let facesPerBody = 7.5
+}
+
+/// What the photo is about, in the picture as the person holding the phone sees it.
+public struct Subject: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case people
+        case object
+    }
+
+    public var kind: Kind
+    /// Everything that has to stay in the frame.
+    public var box: FrameRect
+    public var people: [Person]
+    /// 0 to 1.
+    public var confidence: Double
+
+    /// Someone, or a group standing together.
+    public init(people: [Person]) {
+        kind = .people
+        self.people = people
+        box = people.dropFirst().reduce(people.first?.box ?? .full) { $0.union($1.box) }
+        confidence = 1
+    }
+
+    public init(object box: FrameRect, confidence: Double = 1) {
+        kind = .object
+        self.box = box
+        people = []
+        self.confidence = confidence
+    }
+
+    /// The height of the largest single face. A group is not one tall face.
+    public var faceHeight: Double? { people.compactMap(\.face?.height).max() }
+
+    /// The place that goes on a guide line: between the eyes of everyone in it, or the middle of an object.
+    public var anchor: FramePoint {
+        guard kind == .people, !people.isEmpty else { return box.centre }
+        let eyes = people.map { person in
+            if let face = person.face {
+                return FramePoint(x: face.centre.x, y: face.y + face.height * 0.35)
+            }
+            return FramePoint(x: person.box.centre.x, y: person.box.y + person.box.height * 0.07)
+        }
+        let count = Double(eyes.count)
+        return FramePoint(x: eyes.map(\.x).reduce(0, +) / count, y: eyes.map(\.y).reduce(0, +) / count)
+    }
+}
+
+/// Everything found in one camera frame.
+public struct SceneReading: Equatable, Sendable {
+    /// Seconds on any steady clock.
+    public var time: Double
+    public var side: CameraSide
+    public var faces: [FrameRect]
+    public var bodies: [FrameRect]
+    /// Things that stand out, each with how sure the camera is.
+    public var objects: [Subject]
+
+    public init(
+        time: Double,
+        side: CameraSide = .back,
+        faces: [FrameRect] = [],
+        bodies: [FrameRect] = [],
+        objects: [Subject] = []
+    ) {
+        self.time = time
+        self.side = side
+        self.faces = faces
+        self.bodies = bodies
+        self.objects = objects
+    }
+
+    /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.
+    public var people: [Person] { PeopleFinder.people(faces: faces, bodies: bodies) }
+}
+
+/// Puts faces and bodies together into people.
+enum PeopleFinder {
+    /// Shares of the picture's height. Smaller than this is a passer-by in the distance.
+    static let smallestFace = 0.025
+    static let smallestBody = 0.12
+
+    static func people(faces: [FrameRect], bodies: [FrameRect]) -> [Person] {
+        var free = bodies.filter { $0.height >= smallestBody }
+        var people: [Person] = []
+        // Large faces choose first, so a face behind someone's shoulder does not take their body.
+        for face in faces.sorted(by: { $0.area > $1.area }) {
+            let head = headBox(of: face)
+            if let index = free.firstIndex(where: { isBody($0, of: face) }) {
+                people.append(Person(box: free.remove(at: index).union(head), face: face))
+            } else if face.height >= smallestFace {
+                people.append(Person(box: head, face: face))
+            }
+        }
+        // Someone seen from behind has no face and still counts.
+        return people + free.map { Person(box: $0) }
+    }
+
+    /// Face boxes run from the brows to the chin, so the head reaches about a third of that higher.
+    static func headBox(of face: FrameRect) -> FrameRect {
+        FrameRect(
+            x: face.x - face.width * 0.1,
+            y: face.y - face.height * 0.35,
+            width: face.width * 1.2,
+            height: face.height * 1.35
+        )
+    }
+
+    private static func isBody(_ body: FrameRect, of face: FrameRect) -> Bool {
+        let centre = face.centre
+        return centre.x >= body.x && centre.x <= body.maxX
+            && centre.y > body.y - face.height
+            && centre.y < body.y + body.height * 0.5
+            // A small face in front of a large body belongs to someone further back.
+            && face.height * 14 > body.height
+    }
+}

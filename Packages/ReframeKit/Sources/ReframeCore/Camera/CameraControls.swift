@@ -1,0 +1,91 @@
+public enum CameraSide: Equatable, Sendable {
+    case back, front
+}
+
+public enum FlashSetting: String, CaseIterable, Sendable {
+    case auto, on, off
+
+    public var next: FlashSetting {
+        switch self {
+        case .auto: .on
+        case .on: .off
+        case .off: .auto
+        }
+    }
+}
+
+/// What the camera in use can do.
+public struct CameraAbilities: Equatable, Sendable {
+    public var side: CameraSide
+    public var stops: [LensStop]
+    public var hasFlash: Bool
+    /// The device zoom factor that is 1x to the person.
+    public var mainLensFactor: Double
+    /// The furthest zoom that still looks good, as a device factor.
+    public var maximumFactor: Double
+
+    public init(
+        side: CameraSide = .back,
+        stops: [LensStop] = [],
+        hasFlash: Bool = false,
+        mainLensFactor: Double = 1,
+        maximumFactor: Double = 1
+    ) {
+        self.side = side
+        self.stops = stops
+        self.hasFlash = hasFlash
+        self.mainLensFactor = mainLensFactor
+        self.maximumFactor = maximumFactor
+    }
+}
+
+/// One finished shot, as a file ready to be saved.
+public struct CapturedPhoto: Equatable, Sendable {
+    public var file: PhotoFile
+    /// A small picture to show at once.
+    public var thumbnail: PhotoFile?
+
+    public init(file: PhotoFile, thumbnail: PhotoFile? = nil) {
+        self.file = file
+        self.thumbnail = thumbnail
+    }
+}
+
+public enum CaptureError: Error, Equatable, Sendable {
+    case notReady
+    case failed
+}
+
+/// A camera that takes photos and can be aimed and zoomed.
+public protocol PhotoCamera: CameraService {
+    func abilities() async -> CameraAbilities
+    /// Puts the other camera to work and says what it can do.
+    func switchSide() async throws(CameraError) -> CameraAbilities
+    func zoom(toFactor factor: Double, smoothly: Bool) async
+    /// Focuses and sets the brightness for a place on the portrait screen, or goes back to automatic for nil.
+    func focus(at point: FramePoint?, locked: Bool) async
+    func takePhoto(flash: FlashSetting) async throws(CaptureError) -> CapturedPhoto
+}
+
+/// Turns places on the portrait screen into places on the sensor.
+public enum SensorMap {
+    /// - Parameters:
+    ///   - angle: How far the sensor's picture is turned clockwise for the screen. Most sensors lie on their side,
+    ///     which makes it 90. Some front cameras stand upright, which makes it 0.
+    ///   - isMirrored: The front picture is shown as in a mirror.
+    public static func sensorPoint(for screen: FramePoint, angle: Double, isMirrored: Bool) -> FramePoint {
+        let seen = isMirrored ? FramePoint(x: 1 - screen.x, y: screen.y) : screen
+        switch (Int((angle / 90).rounded()) % 4 + 4) % 4 {
+        case 1: return FramePoint(x: seen.y, y: 1 - seen.x)
+        case 2: return FramePoint(x: 1 - seen.x, y: 1 - seen.y)
+        case 3: return FramePoint(x: 1 - seen.y, y: seen.x)
+        default: return seen
+        }
+    }
+
+    /// Clockwise quarter turns that make a raw frame upright for the person, before any mirroring.
+    public static func quarterTurns(angle: Double, hold: DeviceHold, isMirrored: Bool) -> Int {
+        let degrees = isMirrored ? angle + hold.contentRotation : angle - hold.contentRotation
+        return (Int((degrees / 90).rounded()) % 4 + 4) % 4
+    }
+}

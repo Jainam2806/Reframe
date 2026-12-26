@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+
+@testable import ReframeCore
+
+@Suite("Photo outbox")
+struct PhotoOutboxTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "outbox-\(UUID().uuidString)")
+
+    @Test("keeps shots in order until they are removed")
+    func keepsOrder() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outbox = PhotoOutbox(folder: folder)
+        #expect(outbox.waiting().isEmpty, "a folder that does not exist yet is just empty")
+
+        let later = try outbox.add(PhotoFile(data: Data([2]), kind: .proxy), at: Date(timeIntervalSince1970: 2_000))
+        let first = try outbox.add(PhotoFile(data: Data([1])), at: Date(timeIntervalSince1970: 999))
+        let waiting = PhotoOutbox(folder: folder).waiting()
+        #expect(waiting.map(\.kind) == [.photo, .proxy])
+        #expect(try Data(contentsOf: waiting[0].url) == Data([1]))
+
+        outbox.remove(first)
+        #expect(outbox.waiting().map(\.url.lastPathComponent) == [later.url.lastPathComponent])
+    }
+
+    @Test("names say what is inside, so Photos can tell")
+    func names() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outbox = PhotoOutbox(folder: folder)
+        let heic = Data([0, 0, 0, 24] + Array("ftypheic".utf8))
+        #expect(try outbox.add(PhotoFile(data: heic, kind: .proxy)).url.pathExtension == "heic")
+        #expect(try outbox.add(PhotoFile(data: Data([0xFF, 0xD8, 0xFF]))).url.pathExtension == "jpg")
+        #expect(Set(outbox.waiting().map(\.kind)) == [.photo, .proxy])
+    }
+
+    @Test("ignores files that are not shots")
+    func ignoresOthers() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data().write(to: folder.appending(path: "note.txt"))
+        #expect(PhotoOutbox(folder: folder).waiting().isEmpty)
+    }
+}
+
+@Suite("Camera controls")
+struct CameraControlTests {
+    @Test("flash steps through auto, on and off")
+    func flash() {
+        #expect(FlashSetting.auto.next == .on)
+        #expect(FlashSetting.on.next == .off)
+        #expect(FlashSetting.off.next == .auto)
+    }
+
+    @Test("a tap reaches the right corner of the sensor")
+    func sensor() {
+        func place(_ x: Double, _ y: Double, angle: Double, isMirrored: Bool = false) -> FramePoint {
+            SensorMap.sensorPoint(for: FramePoint(x: x, y: y), angle: angle, isMirrored: isMirrored)
+        }
+        // A sensor on its side: the top right of the picture is its origin.
+        #expect(place(1, 0, angle: 90) == FramePoint(x: 0, y: 0))
+        #expect(place(0, 1, angle: 90) == FramePoint(x: 1, y: 1))
+        #expect(place(0, 0, angle: 90, isMirrored: true) == FramePoint(x: 0, y: 0))
+        // An upright front sensor, seen as in a mirror.
+        #expect(place(0, 0, angle: 0, isMirrored: true) == FramePoint(x: 1, y: 0))
+        #expect(place(0.5, 0.5, angle: 270) == .centre)
+        #expect(place(0, 0, angle: 180) == FramePoint(x: 1, y: 1))
+    }
+
+    @Test("a point keeps its place whichever way it travels", arguments: DeviceHold.allCases, [0.0, 90, 270])
+    func turns(hold: DeviceHold, angle: Double) {
+        // Turning the raw frame for Vision and turning the screen for a tap have to agree.
+        for isMirrored in [false, true] {
+            var place = FramePoint(x: 0.2, y: 0.3)
+            let turns = SensorMap.quarterTurns(angle: angle, hold: hold, isMirrored: isMirrored)
+            for _ in 0..<turns { place = FramePoint(x: 1 - place.y, y: place.x) }
+            if isMirrored { place.x = 1 - place.x }
+            let back = SensorMap.sensorPoint(for: hold.toScreen(place), angle: angle, isMirrored: isMirrored)
+            #expect(abs(back.x - 0.2) < 1e-9 && abs(back.y - 0.3) < 1e-9)
+        }
+    }
+}
