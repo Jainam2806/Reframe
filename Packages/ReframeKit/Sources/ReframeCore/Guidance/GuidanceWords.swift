@@ -9,20 +9,20 @@ public enum GuidanceWords {
             return advice.isSmall ? "Phone a bit \(direction)" : "Phone \(direction)"
         }
         return switch (advice.move, advice.isSmall) {
-        case (.turnLeft, false): "Left"
-        case (.turnLeft, true): "A touch left"
-        case (.turnRight, false): "Right"
-        case (.turnRight, true): "A touch right"
-        case (.tiltUp, false): "Up"
-        case (.tiltUp, true): "A touch up"
-        case (.tiltDown, false): "Down"
-        case (.tiltDown, true): "A touch down"
-        case (.comeCloser, false): "Closer"
+        case (.turnLeft, false): "Aim left"
+        case (.turnLeft, true): "A bit left"
+        case (.turnRight, false): "Aim right"
+        case (.turnRight, true): "A bit right"
+        case (.tiltUp, false): "Aim up"
+        case (.tiltUp, true): "A bit up"
+        case (.tiltDown, false): "Aim down"
+        case (.tiltDown, true): "A bit down"
+        case (.comeCloser, false): "Step closer"
         case (.comeCloser, true): "A bit closer"
         case (.zoomIn, false): "Zoom in"
-        case (.zoomIn, true): "Zoom a bit"
+        case (.zoomIn, true): "Zoom in a bit"
         case (.stepBack, false): "Step back"
-        case (.stepBack, true): "A bit further"
+        case (.stepBack, true): "A bit back"
         }
     }
 
@@ -33,7 +33,13 @@ public enum GuidanceWords {
         return state.isAligned ? aligned : nil
     }
 
-    /// The full sentence for VoiceOver, which has no picture to lean on.
+    /// The same line as a full sentence for VoiceOver, which has no picture to lean on.
+    public static func spoken(for state: GuidanceState, isCrooked: Bool) -> String? {
+        if let advice = state.advice { return spoken(for: advice.move, side: state.side) }
+        if isCrooked { return "Straighten the phone" }
+        return state.isAligned ? "Lined up. Take the photo." : nil
+    }
+
     public static func spoken(for move: Move, side: CameraSide = .back) -> String {
         if side == .front, let direction = direction(of: move) { return "Move the phone \(direction)" }
         return switch move {

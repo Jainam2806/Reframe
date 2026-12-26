@@ -12,3 +12,51 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] Say no to the camera: Reframe points to Settings, and works after allowing it there
 - [ ] Leave the app and return: the green camera light goes off, then the picture comes back
 - [ ] Take a FaceTime or WhatsApp video call: Reframe says the camera is busy, then recovers
+
+## v0.1 Guided camera
+
+### Guidance
+
+- [ ] A person standing off to one side gets the right direction, in portrait and with the phone held sideways both ways
+- [ ] The same with the front camera. "Left" and "Right" match what your hand has to do.
+- [ ] A subject appears within 300 ms of pointing at it
+- [ ] The advice does not flicker while holding still
+- [ ] The edge light and the tap are noticed without looking down at the shutter, also in a sunset and over snow
+- [ ] The ticks on the way in help and do not annoy
+- [ ] The phone taps once when lined up, and not again until after moving away
+- [ ] A friend far away in a wide landscape gets no advice to come closer
+- [ ] Someone seen from behind counts as a person
+- [ ] Two or three people together are framed as one group, also in a selfie
+- [ ] A stranger walking past does not take the advice away from your friend
+- [ ] An empty wall or a plain sky gives no advice
+- [ ] The level agrees with a real horizon within half a degree
+- [ ] The bubble shows when pointing straight down at a table
+
+### Photos
+
+- [ ] The first photo asks to add to Photos, and the photo arrives
+- [ ] Say no: Reframe says the photo is waiting. Allow it in Settings, open Reframe, and the photo arrives once.
+- [ ] Photos are upright from all four ways of holding the phone, on both cameras
+- [ ] Photos are 24 megapixels and look finished after a moment in Photos
+- [ ] The shutter feels instant (target 200 ms), also for five quick presses
+- [ ] The saved photo shows what the view showed, at every zoom
+- [ ] Flash on, off and automatic all do what they say
+- [ ] The volume buttons and Camera Control take a photo
+
+### Controls
+
+- [ ] .5, 1, 2 and the long lens match the same steps in Apple's Camera app
+- [ ] The front camera's picture is upright, and a tap focuses where you tap, not on the other side
+- [ ] Tapping focuses there, and holding keeps focus and brightness locked
+- [ ] Pinching zooms smoothly
+- [ ] Leave the app right after a photo: the photo still arrives
+- [ ] Take a call while zoomed in: the number on the zoom button is still right afterwards
+- [ ] The last photo opens sharp
+- [ ] VoiceOver can take a guided photo from start to finish
+
+### Endurance
+
+- [ ] 30 frames a second while guiding (hold the version number in Settings to see it)
+- [ ] 10 minutes of guided shooting use less than 8% battery, and the phone stays comfortable to hold
+- [ ] 100 photos in a row without a crash
+- [ ] App Privacy Report shows no network activity for Reframe

@@ -1,0 +1,156 @@
+import ReframeCore
+import SwiftUI
+
+/// The camera as one instrument: a nearly empty picture, and a shutter that shows the way.
+///
+/// This is the only view that knows the layout. Another look can replace it and use the same models.
+struct RingLook<Picture: View, Notice: View>: View {
+    let guide: GuideModel
+    let shooting: ShootingModel
+    let isLive: Bool
+    let version: AppVersion
+    @ViewBuilder let picture: Picture
+    /// Covers the picture and everything on it while the camera is paused.
+    @ViewBuilder let notice: Notice
+
+    @Environment(\.palette) private var palette
+    @State private var isShowingLastShot = false
+    @State private var isShowingSettings = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            framedPicture
+            Spacer(minLength: 0)
+            LensRow(shooting: shooting, hold: guide.hold)
+            words
+            controls
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .contain)
+        // Two fingers, two taps: a photo from anywhere on the screen with VoiceOver.
+        .accessibilityAction(.magicTap) { shoot() }
+        .fullScreenCover(isPresented: $isShowingLastShot) {
+            if let shot = shooting.lastShot { LastShotView(shot: shot) }
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsView(guide: guide, version: version, telemetry: guide.telemetry)
+        }
+        .onChange(of: isShowingSettings || isShowingLastShot) { _, isCovered in shooting.isCovered = isCovered }
+    }
+
+    // MARK: - Picture
+
+    private var framedPicture: some View {
+        PictureSurface(shooting: shooting, isLive: isLive) { picture }
+            .overlay { GridOverlay(style: guide.preferences.grid) }
+            .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
+            .overlay { GuidanceOverlay(state: guide.guidance, hold: guide.hold) }
+            .overlay(alignment: .top) { topControls }
+            .overlay(alignment: .bottomLeading) { measurements }
+            .overlay { turnedWords }
+            .overlay { notice }
+            .aspectRatio(3 / 4, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: Metrics.pictureRadius))
+    }
+
+    private var topControls: some View {
+        HStack(spacing: 4) {
+            IconButton(title: "Settings", symbol: "gearshape", hold: guide.hold) { isShowingSettings = true }
+                .accessibilityIdentifier("settings")
+            if shooting.abilities.hasFlash {
+                FlashButton(flash: shooting.flash, hold: guide.hold) {
+                    shooting.flash = shooting.flash.next
+                    guide.tell(shooting.flash.words)
+                }
+            }
+            Spacer()
+            GuidanceButton(isOn: guide.preferences.showsGuidance, hold: guide.hold) {
+                guide.preferences.showsGuidance.toggle()
+                guide.tell(guide.preferences.showsGuidance ? "Guidance on" : "Guidance off")
+            }
+        }
+        .padding(12)
+        .environment(\.isOverPicture, true)
+    }
+
+    @ViewBuilder private var measurements: some View {
+        if guide.preferences.showsDebug {
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                DebugReadout(snapshot: guide.telemetry.snapshot())
+            }
+            .foregroundStyle(.white)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(10)
+            .background(.black.opacity(0.6), in: .rect(cornerRadius: 10))
+            .fixedSize()
+            .padding(16)
+            .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: - Words
+
+    private var caption: String? { isLive ? guide.caption : nil }
+
+    private var captionStyle: Color { Color(caption == GuidanceWords.aligned ? palette.signal : palette.ink) }
+
+    private var words: some View {
+        Text(caption ?? " ")
+            .font(.title2.bold())
+            .foregroundStyle(captionStyle)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .contentTransition(.opacity)
+            .animation(.settle, value: caption)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .opacity(guide.hold.isLandscape ? 0 : 1)
+            .accessibilityHidden(caption == nil || guide.hold.isLandscape)
+            .accessibilityIdentifier("caption")
+            .rotationEffect(.degrees(guide.hold == .upsideDown ? 180 : 0))
+            .padding(.vertical, 3)
+    }
+
+    /// Held sideways, the words move to the edge of the picture that is now at the bottom.
+    @ViewBuilder private var turnedWords: some View {
+        if guide.hold.isLandscape, let caption {
+            GeometryReader { space in
+                Text(caption)
+                    .font(.title3.bold())
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .foregroundStyle(Color(palette.ink))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color(palette.body).opacity(0.78), in: .capsule)
+                    .fixedSize()
+                    .rotationEffect(.degrees(guide.hold.contentRotation))
+                    .position(
+                        x: guide.hold == .landscapeLeft ? 36 : space.size.width - 36,
+                        y: space.size.height / 2
+                    )
+                    .accessibilityIdentifier("caption")
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: - Controls
+
+    private var controls: some View {
+        HStack {
+            LastShotButton(shot: shooting.lastShot, hold: guide.hold) { isShowingLastShot = true }
+                .frame(maxWidth: .infinity)
+            ShutterRing(guide: guide, isEnabled: isLive && shooting.canShoot, action: shoot)
+            IconButton(title: "Switch camera", symbol: "arrow.triangle.2.circlepath", hold: guide.hold) {
+                Task { await shooting.switchSide() }
+            }
+            .disabled(!isLive || shooting.isSwitching)
+            .accessibilityIdentifier("switch")
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(1)
+    }
+
+    private func shoot() { Task { await shooting.shoot() } }
+}

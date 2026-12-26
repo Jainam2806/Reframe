@@ -1,3 +1,4 @@
+import AVKit
 import ReframeCore
 import SwiftUI
 import UIKit
@@ -5,26 +6,43 @@ import UIKit
 /// The main screen: the live camera, or one clear message about why there is none.
 public struct CameraScreen<Preview: View>: View {
     private let model: CameraModel
+    private let guide: GuideModel
+    private let shooting: ShootingModel
     private let version: AppVersion
     private let preview: Preview
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.palette) private var palette
+    /// When each line of advice was last read out.
+    @State private var spoken: [String: ContinuousClock.Instant] = [:]
 
     /// - Parameter preview: The camera's picture. The app passes the real one, the simulator a drawn scene.
-    public init(model: CameraModel, version: AppVersion, @ViewBuilder preview: () -> Preview) {
+    public init(
+        model: CameraModel,
+        guide: GuideModel,
+        shooting: ShootingModel,
+        version: AppVersion,
+        @ViewBuilder preview: () -> Preview
+    ) {
         self.model = model
+        self.guide = guide
+        self.shooting = shooting
         self.version = version
         self.preview = preview()
     }
 
     public var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color(palette.body).ignoresSafeArea()
             // Always there, even while hidden: the picture has to be connected before the camera starts.
-            viewfinder
-                .opacity(showsPicture ? 1 : 0)
-                .accessibilityHidden(!showsPicture)
+            RingLook(guide: guide, shooting: shooting, isLive: isLive, version: version) {
+                preview
+            } notice: {
+                pauseNotice
+            }
+            .opacity(showsPicture ? 1 : 0)
+            .accessibilityHidden(!showsPicture)
             if model.phase == .checking || model.phase == .starting {
                 StartingView { perform(.tryAgain) }
             } else if !showsPicture, let message = PhaseMessage(model.phase) {
@@ -32,8 +50,15 @@ public struct CameraScreen<Preview: View>: View {
             }
         }
         .preferredColorScheme(.dark)
-        .animation(.easeOut(duration: 0.2), value: model.phase)
+        .tint(Color(palette.signal))
+        .animation(.settle, value: model.phase)
         .onChange(of: model.phase) { _, phase in announce(phase) }
+        .task(id: guide.spokenLine) { await announceAdvice() }
+        .onCameraCaptureEvent(isEnabled: isLive && !shooting.isCovered) { event in
+            // The volume buttons and Camera Control take photos too.
+            if event.phase == .ended { Task { await shooting.shoot() } }
+        }
+        .problemAlert(shooting: shooting) { perform(.openSettings) }
         .task(id: scenePhase) {
             switch scenePhase {
             case .active: await model.activate()
@@ -41,6 +66,25 @@ public struct CameraScreen<Preview: View>: View {
             default: break
             }
         }
+        .task(id: isLive) {
+            guard isLive else { return }
+            await guide.followGravity()
+        }
+        .task(id: isLive && scenePhase == .active) {
+            // Also after coming back from another app, when the camera counts as live all along.
+            guard isLive, scenePhase == .active else { return }
+            await shooting.cameraStarted()
+        }
+        .task(id: followsScene) {
+            guard followsScene else { return }
+            await guide.followScene()
+        }
+    }
+
+    private var isLive: Bool { model.phase == .live }
+
+    private var followsScene: Bool {
+        isLive && guide.preferences.showsGuidance && !shooting.isSwitching && !shooting.isCovered
     }
 
     private var showsPicture: Bool {
@@ -50,34 +94,15 @@ public struct CameraScreen<Preview: View>: View {
         }
     }
 
-    private var isInterrupted: Bool {
-        if case .interrupted = model.phase { true } else { false }
-    }
-
-    private var viewfinder: some View {
-        VStack(spacing: 16) {
-            preview
-                .aspectRatio(3 / 4, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 20))
-                .accessibilityElement()
-                .accessibilityLabel("Camera view")
-                .accessibilityIdentifier("viewfinder")
-                .accessibilityHidden(isInterrupted)
-                .overlay { pauseNotice }
-            Text("Reframe \(version.label)")
-                .font(.footnote.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("version")
-        }
-        .frame(maxHeight: .infinity)
-    }
-
     @ViewBuilder private var pauseNotice: some View {
-        if isInterrupted, let message = PhaseMessage(model.phase) {
+        if case .interrupted = model.phase, let message = PhaseMessage(model.phase) {
             MessageView(message: message, action: perform)
-                .background(.ultraThinMaterial, in: .rect(cornerRadius: 20))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(palette.body).opacity(0.88))
         }
     }
+
+    // MARK: - VoiceOver
 
     /// Tells VoiceOver about a change that sighted people see happen.
     private func announce(_ phase: CameraPhase) {
@@ -88,12 +113,58 @@ public struct CameraScreen<Preview: View>: View {
         }
     }
 
+    /// Reads the advice out once it has settled, and does not repeat itself for a while.
+    private func announceAdvice() async {
+        guard UIAccessibility.isVoiceOverRunning, let line = guide.spokenLine, isLive else { return }
+        if !guide.guidance.isAligned { try? await Task.sleep(for: .seconds(0.6)) }
+        guard !Task.isCancelled else { return }
+        if let last = spoken[line], last.duration(to: .now) < .seconds(4) { return }
+        spoken[line] = .now
+        AccessibilityNotification.Announcement(line).post()
+    }
+
     private func perform(_ action: PhaseMessage.Action) {
         switch action {
         case .askForCamera: Task { await model.continueToPermission() }
         case .openSettings:
             if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
         case .tryAgain: Task { await model.retry() }
+        }
+    }
+}
+
+extension View {
+    /// Says what went wrong with a shot, and that nothing is lost.
+    fileprivate func problemAlert(shooting: ShootingModel, openSettings: @escaping () -> Void) -> some View {
+        let isShowing = Binding(get: { shooting.problem != nil }, set: { if !$0 { shooting.problem = nil } })
+        return alert(problemTitle(shooting.problem), isPresented: isShowing) {
+            if shooting.problem == .photosNotAllowed {
+                Button("Open Settings", action: openSettings)
+                Button("Later", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: {
+            Text(problemDetail(shooting.problem))
+        }
+    }
+
+    private func problemTitle(_ problem: ShootingModel.Problem?) -> LocalizedStringKey {
+        switch problem {
+        case .photosNotAllowed: "Your photo is waiting"
+        case .notSaved: "Photos couldn’t save this one"
+        case .notTaken, nil: "That photo didn’t work"
+        }
+    }
+
+    private func problemDetail(_ problem: ShootingModel.Problem?) -> LocalizedStringKey {
+        switch problem {
+        case .photosNotAllowed:
+            "Allow Reframe to add photos in Settings. This one is safe and is added the next time you open Reframe."
+        case .notSaved:
+            "Reframe kept it and tries again next time you open the app. Check that your iPhone has free space."
+        case .notTaken, nil:
+            "The camera didn’t finish the shot. Please take it again."
         }
     }
 }

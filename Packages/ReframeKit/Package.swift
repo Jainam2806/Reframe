@@ -22,10 +22,21 @@ let package = Package(
     package.products += [
         .library(name: "CaptureKit", targets: ["CaptureKit"]),
         .library(name: "CameraFeature", targets: ["CameraFeature"]),
+        .library(name: "MotionKit", targets: ["MotionKit"]),
+        .library(name: "PhotoLibrary", targets: ["PhotoLibrary"]),
+        .library(name: "SceneAnalysis", targets: ["SceneAnalysis"]),
     ]
     package.targets += [
         .target(name: "CaptureKit", dependencies: ["ReframeCore"]),
         .target(name: "CameraFeature", dependencies: ["ReframeCore"]),
+        .target(name: "MotionKit", dependencies: ["ReframeCore"]),
+        .target(name: "PhotoLibrary", dependencies: ["ReframeCore"]),
+        .target(name: "SceneAnalysis", dependencies: ["ReframeCore", "CaptureKit"]),
         .testTarget(name: "CameraFeatureTests", dependencies: ["CameraFeature"]),
     ]
 #endif
+
+// Swift says "warning" about things that turn into crashes or errors later.
+for target in package.targets {
+    target.swiftSettings = [.treatAllWarnings(as: .error)]
+}

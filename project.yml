@@ -32,6 +32,9 @@ targets:
           - ReframeCore
           - CaptureKit
           - CameraFeature
+          - MotionKit
+          - PhotoLibrary
+          - SceneAnalysis
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.jainam2806.reframe
@@ -42,10 +45,9 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_NSCameraUsageDescription: Reframe looks through the camera to help you frame your shot. The picture stays on this iPhone.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Reframe adds the photos you take to your library. It cannot see the photos you already have.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIRequiresFullScreen: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
 
   ReframeUITests:
     type: bundle.ui-testing

@@ -1,8 +1,10 @@
+import Foundation
 import ReframeCore
 import SwiftUI
+import UIKit
 
 /// Stands in for the camera where there is none: the simulator, previews and tests.
-public actor SimulatedCamera: CameraService {
+public actor SimulatedCamera: PhotoCamera {
     public nonisolated let events: AsyncStream<CameraEvent>
     public nonisolated let send: AsyncStream<CameraEvent>.Continuation
 
@@ -38,6 +40,60 @@ public actor SimulatedCamera: CameraService {
     }
 
     public func stop() { isRunning = false }
+
+    public private(set) var side = CameraSide.back
+    public private(set) var factor = 2.0
+    public private(set) var focus: FramePoint?
+    public private(set) var photosTaken = 0
+    private var failsToShoot = false
+
+    public func abilities() -> CameraAbilities {
+        guard side == .back else { return CameraAbilities(side: .front, stops: Self.stops(for: []), maximumFactor: 5) }
+        return CameraAbilities(
+            stops: Self.stops(for: [2, 8]),
+            hasFlash: true,
+            mainLensFactor: 2,
+            maximumFactor: 30
+        )
+    }
+
+    private static func stops(for switchOver: [Double]) -> [LensStop] {
+        LensZoom.stops(
+            startsAtUltraWide: !switchOver.isEmpty,
+            switchOverFactors: switchOver,
+            sharpCropFactors: switchOver.isEmpty ? [] : [4],
+            maximum: 30
+        )
+    }
+
+    public func switchSide() -> CameraAbilities {
+        side = side == .back ? .front : .back
+        return abilities()
+    }
+
+    public func zoom(toFactor factor: Double, smoothly: Bool) { self.factor = factor }
+
+    public func focus(at point: FramePoint?, locked: Bool) { focus = point }
+
+    public func takePhoto(flash: FlashSetting) throws(CaptureError) -> CapturedPhoto {
+        guard isRunning else { throw .notReady }
+        if failsToShoot { throw .failed }
+        photosTaken += 1
+        return CapturedPhoto(file: PhotoFile(data: Self.drawnPhoto(number: photosTaken)))
+    }
+
+    /// A small real picture, and a different one for each shot.
+    private static func drawnPhoto(number: Int) -> Data {
+        let size = CGSize(width: 300, height: 400)
+        return UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { context in
+            UIColor(hue: CGFloat(number % 10) / 10, saturation: 0.5, brightness: 0.7, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor.white.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 90, y: 90, width: 120, height: 120))
+        }
+    }
+
+    public func failShots() { failsToShoot = true }
 
     public func change(permission: CameraPermission) { current = permission }
 }
@@ -92,4 +148,85 @@ public struct SimulatedScene: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+/// Holds the pretend phone still at one angle.
+public struct SimulatedGravity: GravitySource {
+    private let gravity: Gravity
+
+    public init(_ gravity: Gravity = Gravity(x: 0, y: -1, z: 0)) {
+        self.gravity = gravity
+    }
+
+    public func readings() -> AsyncStream<Gravity> {
+        AsyncStream { continuation in
+            let work = Task {
+                while !Task.isCancelled {
+                    continuation.yield(gravity)
+                    try? await Task.sleep(for: .seconds(1.0 / 30))
+                }
+            }
+            continuation.onTermination = { _ in work.cancel() }
+        }
+    }
+}
+
+/// Always sees the same thing.
+public struct SimulatedSceneSource: SceneSource {
+    private let faces: [FrameRect]
+    private let bodies: [FrameRect]
+
+    /// The person in `SimulatedScene`, a little away from the best place.
+    public init() {
+        self.init(
+            faces: [FrameRect(x: 0.63, y: 0.47, width: 0.06, height: 0.045)],
+            bodies: [FrameRect(x: 0.595, y: 0.46, width: 0.13, height: 0.325)]
+        )
+    }
+
+    public init(faces: [FrameRect], bodies: [FrameRect]) {
+        self.faces = faces
+        self.bodies = bodies
+    }
+
+    /// A person who already stands in the right place.
+    public static let linedUp = SimulatedSceneSource(
+        faces: [FrameRect(x: 0.627, y: 0.306, width: 0.08, height: 0.08)],
+        bodies: [FrameRect(x: 0.56, y: 0.27, width: 0.22, height: 0.6)]
+    )
+
+    public static let empty = SimulatedSceneSource(faces: [], bodies: [])
+
+    public func setHold(_ hold: DeviceHold) {}
+
+    public func readings() -> AsyncStream<SceneReading> {
+        AsyncStream { continuation in
+            let work = Task {
+                var time = 0.0
+                while !Task.isCancelled {
+                    continuation.yield(SceneReading(time: time, faces: faces, bodies: bodies))
+                    time += 0.1
+                    try? await Task.sleep(for: .seconds(0.1))
+                }
+            }
+            continuation.onTermination = { _ in work.cancel() }
+        }
+    }
+}
+
+/// Remembers what it was asked to save.
+public actor SimulatedPhotoSaver: PhotoSaver {
+    public private(set) var saved: [PhotoFile] = []
+    private let error: PhotoSaveError?
+
+    public init(error: PhotoSaveError? = nil) {
+        self.error = error
+    }
+
+    public func save(_ photo: PhotoFile) throws(PhotoSaveError) {
+        if let error { throw error }
+        saved.append(photo)
+    }
+
+    public func saveWaiting() -> Int { 0 }
 }

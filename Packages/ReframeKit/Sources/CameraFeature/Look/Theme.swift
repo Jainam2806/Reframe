@@ -1,0 +1,82 @@
+import ReframeCore
+import SwiftUI
+
+extension Color {
+    init(_ tint: Tint) {
+        self.init(.sRGB, red: tint.red, green: tint.green, blue: tint.blue)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var palette = Palette.ring
+    /// Controls over the picture carry their own dark ground, so they can be read over a bright sky.
+    @Entry var isOverPicture = false
+}
+
+/// Sizes shared by the whole screen, so the look can change in one place.
+enum Metrics {
+    static let margin: CGFloat = 20
+    static let pictureRadius: CGFloat = 30
+    /// The smallest comfortable target for a thumb.
+    static let target: CGFloat = 48
+    /// Dark enough behind white to be read over snow.
+    static let shade = 0.6
+}
+
+extension Animation {
+    /// For things that move because the person did something.
+    static let respond = Animation.snappy(duration: 0.28)
+    /// For guidance, which has to feel calm.
+    static let settle = Animation.smooth(duration: 0.35)
+}
+
+extension View {
+    /// Moves for something the person did. With Reduce Motion the change is there at once.
+    func responds(to value: some Equatable & Sendable) -> some View { modifier(Responding(value: value)) }
+}
+
+private struct Responding<Value: Equatable & Sendable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View { content.animation(reduceMotion ? nil : .respond, value: value) }
+}
+
+/// The dark ground behind a control over the picture. Solid for people who ask for more contrast.
+struct Ground: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var isSolid
+
+    var body: some View { Color.black.opacity(isSolid || contrast == .increased ? 1 : Metrics.shade) }
+}
+
+/// A control that is only an icon. It turns with the phone and stays put on the screen.
+struct IconButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    var hold: DeviceHold = .portrait
+    let action: () -> Void
+
+    @Environment(\.palette) private var palette
+    @Environment(\.isOverPicture) private var isOverPicture
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.title3.weight(isOverPicture ? .semibold : .regular))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .contentTransition(.symbolEffect(.replace))
+                .rotationEffect(.degrees(hold.contentRotation))
+                .responds(to: hold)
+                .frame(width: Metrics.target, height: Metrics.target)
+                .background {
+                    if isOverPicture { Ground().clipShape(.circle).padding(3) }
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color(palette.ink))
+        .accessibilityShowsLargeContentViewer()
+    }
+}

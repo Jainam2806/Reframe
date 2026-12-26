@@ -9,7 +9,7 @@ public struct CameraPreferences: Equatable, Sendable {
     public var showsDebug: Bool
 
     public init(
-        grid: GridStyle = .thirds,
+        grid: GridStyle = .off,
         showsGuidance: Bool = true,
         showsLevel: Bool = true,
         showsDebug: Bool = false

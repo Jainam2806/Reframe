@@ -1,18 +1,31 @@
 @preconcurrency import AVFoundation
 import ReframeCore
 
-/// The iPhone's real back camera.
+/// The iPhone's real cameras.
 ///
 /// Starting and stopping a capture session blocks its thread, so this actor runs on its own queue
 /// instead of the shared pool that the rest of the app uses.
-public actor CameraSession: CameraService {
+public actor CameraSession: PhotoCamera {
     public nonisolated let events: AsyncStream<CameraEvent>
     /// Hand this to `CameraPreview` to show what the camera sees.
-    public nonisolated let preview = PreviewSource()
+    public nonisolated let preview: PreviewSource
 
     private let queue = DispatchSerialQueue(label: "reframe.camera")
     private let sendEvent: AsyncStream<CameraEvent>.Continuation
     private var isConfigured = false
+    var input: AVCaptureDeviceInput?
+    let photoOutput = AVCapturePhotoOutput()
+    let frameOutput = AVCaptureVideoDataOutput()
+    let frameQueue = DispatchQueue(label: "reframe.frames", qos: .userInitiated)
+    nonisolated let relay: FrameRelay
+    let telemetry: Telemetry
+    let canFinishPhotosLater: @Sendable () -> Bool
+    var rotation: AVCaptureDevice.RotationCoordinator?
+    /// Clockwise degrees that make the sensor's picture upright on the portrait screen.
+    var uprightAngle = 90.0
+    var receivers: [Int64: PhotoReceiver] = [:]
+    var waitingForShots: [CheckedContinuation<Void, Never>] = []
+    var focusReset: Task<Void, Never>?
     private var observers: NotificationTokens?
 
     /// Whether the app wants a picture now. The system can report errors after a stop.
@@ -22,9 +35,17 @@ public actor CameraSession: CameraService {
 
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    private var session: AVCaptureSession { preview.session }
+    var session: AVCaptureSession { preview.session }
 
-    public init() {
+    /// - Parameter canFinishPhotosLater: Whether the photo library may take a quick version now and finish it later.
+    public init(
+        telemetry: Telemetry = Telemetry(),
+        canFinishPhotosLater: @escaping @Sendable () -> Bool = { false }
+    ) {
+        self.telemetry = telemetry
+        self.canFinishPhotosLater = canFinishPhotosLater
+        preview = PreviewSource(telemetry: telemetry)
+        relay = FrameRelay(telemetry: telemetry)
         (events, sendEvent) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(8))
     }
 
@@ -56,7 +77,10 @@ public actor CameraSession: CameraService {
         wantsRunning = true
         hasRestarted = false
         if !session.isRunning {
+            // The person may have allowed Photos since last time.
+            updateDeferredDelivery()
             session.startRunning()
+            telemetry.log("camera started")
         }
         if session.isInterrupted {
             sendEvent.yield(.interrupted(interruption ?? .other))
@@ -65,48 +89,15 @@ public actor CameraSession: CameraService {
         }
     }
 
-    public func stop() {
+    public func stop() async {
         wantsRunning = false
         interruption = nil
+        await shotsAreDone()
+        // The app may have come back while the last photo finished.
+        guard !wantsRunning else { return }
         if session.isRunning {
             session.stopRunning()
         }
-    }
-
-    // MARK: - Setup
-
-    private func configure() throws(CameraError) {
-        guard let device = Self.bestBackCamera() else { throw .noCamera }
-
-        session.beginConfiguration()
-        defer { session.commitConfiguration() }
-
-        session.sessionPreset = .photo
-        guard let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
-            throw .cannotConfigure
-        }
-        session.addInput(input)
-        startAtMainLens(device)
-    }
-
-    /// Prefers a multi-lens camera, so later zooming moves between lenses smoothly.
-    private static func bestBackCamera() -> AVCaptureDevice? {
-        AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera],
-            mediaType: .video,
-            position: .back
-        ).devices.first
-    }
-
-    private func startAtMainLens(_ device: AVCaptureDevice) {
-        let factor = LensZoom.mainLensFactor(
-            startsAtUltraWide: device.constituentDevices.first?.deviceType == .builtInUltraWideCamera,
-            switchOverFactors: device.virtualDeviceSwitchOverVideoZoomFactors.map(\.doubleValue)
-        )
-        // A failed lock only means the view starts wider than usual, so the camera still opens.
-        guard (try? device.lockForConfiguration()) != nil else { return }
-        device.videoZoomFactor = min(CGFloat(factor), device.maxAvailableVideoZoomFactor)
-        device.unlockForConfiguration()
     }
 
     // MARK: - Changes while running
@@ -134,6 +125,7 @@ public actor CameraSession: CameraService {
 
     private func pause(for reason: CameraInterruption) {
         interruption = reason
+        telemetry.log("camera interrupted: \(reason)")
         if wantsRunning { sendEvent.yield(.interrupted(reason)) }
     }
 
@@ -145,6 +137,9 @@ public actor CameraSession: CameraService {
     /// The system's media service can restart underneath the app, and one fresh start fixes that.
     /// Anything else, or a second failure in a row, is for the person to decide.
     private func recover(byRestarting canRestart: Bool) {
+        telemetry.log("camera error, restart \(canRestart ? "possible" : "not possible")")
+        // Shots that were under way will not finish any more.
+        for receiver in receivers.values { receiver.giveUp() }
         guard wantsRunning, interruption == nil else { return }
         if canRestart, !hasRestarted {
             hasRestarted = true

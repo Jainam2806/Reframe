@@ -2,7 +2,7 @@
 
 A free iPhone camera that shows you how to frame the shot before you take it. Everything runs on the phone, and nothing is sent anywhere.
 
-**Status:** early foundations. The camera guidance arrives in v0.1.
+**Status:** v0.1 is being finished. It guides, shoots and saves in the simulator, and has not been tried on an iPhone yet. See [progress](docs/progress.md).
 
 ## How it is built
 

@@ -1,0 +1,54 @@
+#if targetEnvironment(simulator)
+    import CameraFeature
+    import Foundation
+    import ReframeCore
+
+    // UI tests open the app in a given state with these launch arguments.
+
+    extension SimulatedCamera {
+        /// `--camera=not-asked`, `--camera=denied` or `--camera=broken`.
+        init(launchArguments: [String]) {
+            if launchArguments.contains("--camera=not-asked") {
+                self.init(permission: .notAsked)
+            } else if launchArguments.contains("--camera=denied") {
+                self.init(permission: .denied)
+            } else if launchArguments.contains("--camera=broken") {
+                self.init(startError: .cannotConfigure)
+            } else {
+                self.init()
+            }
+        }
+    }
+
+    extension SimulatedGravity {
+        /// `--tilt=4` turns the phone four degrees clockwise. `--tilt=-90` holds it sideways.
+        init(launchArguments: [String]) {
+            let tilt = launchArguments.lazy
+                .filter { $0.hasPrefix("--tilt=") }
+                .compactMap { Double($0.dropFirst("--tilt=".count)) }
+                .first
+            let radians = (tilt ?? 0) * .pi / 180
+            self.init(Gravity(x: sin(radians), y: -cos(radians), z: 0))
+        }
+    }
+
+    extension SimulatedSceneSource {
+        /// `--scene=lined-up` or `--scene=empty`.
+        init(launchArguments: [String]) {
+            if launchArguments.contains("--scene=lined-up") {
+                self = .linedUp
+            } else if launchArguments.contains("--scene=empty") {
+                self = .empty
+            } else {
+                self.init()
+            }
+        }
+    }
+
+    extension SimulatedPhotoSaver {
+        /// `--photos=denied` acts as if adding to Photos was not allowed.
+        init(launchArguments: [String]) {
+            self.init(error: launchArguments.contains("--photos=denied") ? .notAllowed : nil)
+        }
+    }
+#endif

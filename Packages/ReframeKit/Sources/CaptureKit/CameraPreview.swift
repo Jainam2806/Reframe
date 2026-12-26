@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import ReframeCore
 import SwiftUI
 
 /// A handle to the camera's picture that can cross from the camera's queue to the screen.
@@ -7,6 +8,7 @@ import SwiftUI
 /// and Apple documents attaching a preview layer from the main thread while the session runs elsewhere.
 public struct PreviewSource: @unchecked Sendable {
     let session = AVCaptureSession()
+    let telemetry: Telemetry
 }
 
 /// The live camera picture.
@@ -21,6 +23,7 @@ public struct CameraPreview: UIViewRepresentable {
         let view = PreviewView()
         view.previewLayer?.session = source.session
         view.previewLayer?.videoGravity = .resizeAspectFill
+        view.watchForFirstPicture(telemetry: source.telemetry)
         return view
     }
 
@@ -30,5 +33,13 @@ public struct CameraPreview: UIViewRepresentable {
         override public class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
 
         var previewLayer: AVCaptureVideoPreviewLayer? { layer as? AVCaptureVideoPreviewLayer }
+
+        private var firstPicture: NSKeyValueObservation?
+
+        func watchForFirstPicture(telemetry: Telemetry) {
+            firstPicture = previewLayer?.observe(\.isPreviewing, options: .new) { @Sendable _, change in
+                if change.newValue == true { telemetry.pictureAppeared() }
+            }
+        }
     }
 }
