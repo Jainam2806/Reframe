@@ -2,18 +2,21 @@ import ReframeCore
 import SwiftUI
 import UIKit
 
-/// The live picture and what fingers do on it: tap to focus, hold to lock, pinch to zoom.
+/// The live picture and what fingers do on it: tap to focus and to pick somebody, tap twice to follow anything, hold to
+/// lock, pinch to zoom.
 struct PictureSurface<Picture: View>: View {
     let shooting: ShootingModel
     let isLive: Bool
     let hold: DeviceHold
-    let choose: (FramePoint) -> Void
+    /// The place, and whether something that Reframe does not know counts too.
+    let choose: (FramePoint, Bool) -> Void
     @ViewBuilder let picture: Picture
 
     @State private var isBlinking = false
     @GestureState private var isPinching = false
     @GestureState private var isDragging = false
     @State private var dragUse: DragUse?
+    @State private var lastTap: (time: ContinuousClock.Instant, place: CGPoint)?
 
     var body: some View {
         GeometryReader { space in
@@ -86,8 +89,16 @@ struct PictureSurface<Picture: View>: View {
     private func focus(at location: CGPoint, in size: CGSize, locked: Bool) {
         let place = FramePoint(x: location.x / size.width, y: location.y / size.height)
         // Holding is about light and focus alone.
-        if !locked { choose(place) }
+        if !locked { choose(place, isSecondTap(at: location)) }
         Task { await shooting.focus(at: place, locked: locked) }
+    }
+
+    /// Counted here, because a real double tap would make every single one wait.
+    private func isSecondTap(at location: CGPoint) -> Bool {
+        let previous = lastTap
+        lastTap = (.now, location)
+        guard let previous, previous.time.duration(to: .now) < .seconds(0.4) else { return false }
+        return hypot(location.x - previous.place.x, location.y - previous.place.y) < 44
     }
 
     /// Up is brighter, as on every camera, whichever way the phone is held.
@@ -188,7 +199,7 @@ private struct FocusMarkView: View {
     /// A small sun on a line. Where it sits on the line is how bright the photo gets.
     private var sun: some View {
         ZStack {
-            Capsule().fill(.white).frame(width: 2, height: 96).opacity(brightness == 0 ? 0 : 0.8)
+            Capsule().fill(.white).frame(width: 2, height: 96).opacity(brightness == 0 ? 0.35 : 0.8)
             Image(systemName: "sun.max.fill")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)

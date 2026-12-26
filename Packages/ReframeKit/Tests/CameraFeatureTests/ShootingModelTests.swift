@@ -85,6 +85,10 @@ struct ShootingModelTests {
         let model = ShootingModel(camera: camera, saver: SimulatedPhotoSaver(error: .notAllowed))
         await model.shoot()
         #expect(model.problem == .photosNotAllowed)
+        #expect(model.waitsForPhotos)
+        model.problem = nil
+        await model.shoot()
+        #expect(model.problem == nil, "said once, so a series can go on")
         #expect(model.lastShot != nil)
     }
 

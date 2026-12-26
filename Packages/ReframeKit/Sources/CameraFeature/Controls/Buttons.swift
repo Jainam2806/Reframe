@@ -2,25 +2,6 @@ import ReframeCore
 import SwiftUI
 import UIKit
 
-/// Turns all guidance off, so Reframe is a plain camera.
-struct GuidanceButton: View {
-    let isOn: Bool
-    let hold: DeviceHold
-    let action: () -> Void
-
-    var body: some View {
-        IconButton(
-            title: "Guidance",
-            symbol: isOn ? "dot.viewfinder" : "viewfinder",
-            hold: hold,
-            action: action
-        )
-        .accessibilityValue(isOn ? Text("On") : Text("Off"))
-        .accessibilityIdentifier("guidance")
-        .sensoryFeedback(.selection, trigger: isOn)
-    }
-}
-
 /// Shows that the guidance follows what the person tapped, and ends that.
 struct LetGoButton: View {
     let action: () -> Void
@@ -150,6 +131,7 @@ struct LensRow: View {
 struct LastShotButton: View {
     let shot: TakenPhoto?
     let finisher: (any PhotoFinishing)?
+    var waitsForPhotos = false
     let hold: DeviceHold
     let action: () -> Void
 
@@ -171,6 +153,13 @@ struct LastShotButton: View {
             }
             .frame(width: 52, height: 52)
             .clipShape(.circle)
+            .overlay(alignment: .topTrailing) {
+                if waitsForPhotos {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(.black, .white)
+                }
+            }
             .responds(to: shot)
             .responds(to: hold)
         }
@@ -183,6 +172,7 @@ struct LastShotButton: View {
         }
         .disabled(shot == nil)
         .accessibilityLabel("Last photo")
+        .accessibilityValue(waitsForPhotos ? Text("Waiting for access to Photos") : Text(verbatim: ""))
         .accessibilityHidden(shot == nil)
         .accessibilityIdentifier(shot == nil ? "" : "last-shot")
     }

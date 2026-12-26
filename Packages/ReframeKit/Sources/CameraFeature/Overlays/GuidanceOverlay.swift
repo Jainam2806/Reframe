@@ -18,9 +18,7 @@ struct GuidanceOverlay: View {
         GeometryReader { space in
             ZStack {
                 edgeLight(in: space.size)
-                if let frame = state.frame, !state.isAligned {
-                    suggestedFrame(hold.toScreen(kept.inside(frame)), in: space.size)
-                }
+                if let place = framePlace { betterFrame(at: place, in: space.size) }
                 if let subject = state.subject {
                     if state.isChosen {
                         ChosenMark().rect(hold.toScreen(subject), in: space.size)
@@ -28,7 +26,6 @@ struct GuidanceOverlay: View {
                         subjectMark(above: subject, in: space.size)
                     }
                 }
-                litBorder.opacity(state.isAligned ? 1 : 0)
             }
         }
         .animation(reduceMotion ? .none : .smooth(duration: 0.18), value: state)
@@ -36,27 +33,19 @@ struct GuidanceOverlay: View {
         .accessibilityHidden(true)
     }
 
-    /// Dark, colour and light side by side, so one of them stands out from any picture.
-    private var litBorder: some View {
-        let shape = RoundedRectangle(cornerRadius: Metrics.pictureRadius)
-        return ZStack {
-            shape.strokeBorder(.black.opacity(Metrics.shade), lineWidth: 10)
-            shape.strokeBorder(Color(palette.signal), lineWidth: 7)
-            shape.strokeBorder(Color(palette.ink), lineWidth: 2)
-        }
+    /// The better frame, and all that the photo keeps once it is there.
+    private var framePlace: FrameRect? {
+        state.isAligned ? hold.toScreen(kept) : state.frame.map { hold.toScreen(kept.inside($0)) }
     }
 
-    private func suggestedFrame(_ rect: FrameRect, in size: CGSize) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14).stroke(
-                .black.opacity(Metrics.shade),
-                lineWidth: contrast == .increased ? 9 : 6
-            )
-            RoundedRectangle(cornerRadius: 14).stroke(Color(palette.ink), lineWidth: contrast == .increased ? 4 : 2)
-        }
-        .frame(width: rect.width * size.width, height: rect.height * size.height)
-        .position(x: rect.centre.x * size.width, y: rect.centre.y * size.height)
-        .transition(.opacity)
+    /// One shape for both. It grows to the edge of the picture when everything is right, which says it without words:
+    /// this picture is that frame now.
+    private func betterFrame(at place: FrameRect, in size: CGSize) -> some View {
+        LockFrame(isLocked: state.isAligned, isStrong: contrast == .increased)
+            .frame(width: place.width * size.width, height: place.height * size.height)
+            .position(x: place.centre.x * size.width, y: place.centre.y * size.height)
+            .animation(reduceMotion ? .none : .smooth(duration: 0.25), value: state.isAligned)
+            .transition(.opacity)
     }
 
     /// A small dot above the subject says "I mean this one".
@@ -105,6 +94,24 @@ struct GuidanceOverlay: View {
         case 1: return .trailing
         case 2: return .bottom
         default: return .leading
+        }
+    }
+}
+
+/// Dark, colour and light side by side, so one of them stands out from any picture.
+private struct LockFrame: View {
+    let isLocked: Bool
+    let isStrong: Bool
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: isLocked ? Metrics.pictureRadius : 14)
+        ZStack {
+            shape.strokeBorder(.black.opacity(Metrics.shade), lineWidth: isLocked ? 10 : isStrong ? 9 : 6)
+            shape.strokeBorder(Color(palette.signal), lineWidth: 7).opacity(isLocked ? 1 : 0)
+            // Unlocked, the light line runs in the middle of the dark one.
+            shape.inset(by: isLocked ? 0 : 2).strokeBorder(Color(palette.ink), lineWidth: isStrong && !isLocked ? 4 : 2)
         }
     }
 }

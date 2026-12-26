@@ -113,10 +113,7 @@ public struct GuidanceEngine: Sendable {
         }
         lastSubject = scene.time
         var subject = result.subject
-        let wasOnAxis = axis.isHeld
-        subject.isOnAxis = axis.holds(subject, symmetry: scene.symmetry, tuning: tuning)
-        // The middle was only better because of the mirror line.
-        if wasOnAxis, !subject.isOnAxis { last = nil }
+        subject.isOnAxis = isOnAxis(subject, in: scene)
         let suggestion = suggestion(for: subject, in: scene)
         last = suggestion
         room.wait(for: subject, isCut: suggestion.choices.losesPeople, in: scene, tuning: tuning)
@@ -146,7 +143,7 @@ public struct GuidanceEngine: Sendable {
             isStraight: isStraight,
             at: scene.time
         )
-        return GuidanceState(
+        var state = GuidanceState(
             subject: subject.box,
             frame: suggestion.frame,
             advice: isAligned ? nil : advice(for: errors, needsRoom: suggestion.needsRoom),
@@ -155,6 +152,16 @@ public struct GuidanceEngine: Sendable {
             isChosen: tracker.isFollowingAChoice,
             isBackdropBusy: product != nil && isBackdropBusy
         )
+        state.isHolding = closeSince != nil && !isAligned && state.advice == nil
+        return state
+    }
+
+    private mutating func isOnAxis(_ subject: Subject, in scene: SceneReading) -> Bool {
+        let was = axis.isHeld
+        let isNow = axis.holds(subject, symmetry: scene.symmetry, tuning: tuning)
+        // The middle was only better because of the mirror line.
+        if was, !isNow { last = nil }
+        return isNow
     }
 
     private mutating func judgeBackdrop(_ clutter: Double) {
@@ -204,7 +211,10 @@ public struct GuidanceEngine: Sendable {
     }
 
     /// Makes what is at this place the subject, in the picture as the person sees it.
-    public mutating func choose(at place: FramePoint) { tracker.choose(at: place) }
+    /// - Parameter isAnything: Also follows something that is neither a person nor stands out.
+    public mutating func choose(at place: FramePoint, isAnything: Bool = true) {
+        tracker.choose(at: place, isAnything: isAnything)
+    }
 
     /// Goes back to finding the subject by itself.
     public mutating func letGo() { tracker.letGo() }

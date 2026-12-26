@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct LastShotView: View {
     let shot: TakenPhoto
     let finisher: (any PhotoFinishing)?
+    var waitsForPhotos = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -35,6 +36,7 @@ struct LastShotView: View {
                 .environment(\.isOverPicture, true)
                 .padding(8)
             }
+            if waitsForPhotos { photosAccess }
             if finisher != nil { tray }
         }
         .background { Color(palette.body).ignoresSafeArea() }
@@ -46,6 +48,18 @@ struct LastShotView: View {
             let next = await ScreenImage.decode(data ?? shot.photo.file.data, longestSide: 2_800)
             if !Task.isCancelled { image = next }
         }
+    }
+
+    private var photosAccess: some View {
+        Button {
+            if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+        } label: {
+            Label("Kept in Reframe. Allow Photos to add it.", systemImage: "exclamationmark.circle")
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, minHeight: Metrics.target)
+        }
+        .padding(.horizontal, 16)
+        .accessibilityHint("Opens Settings")
     }
 
     private var finish: PhotoFinish {

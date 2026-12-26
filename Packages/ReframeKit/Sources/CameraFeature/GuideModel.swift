@@ -46,13 +46,25 @@ public final class GuideModel {
 
     /// The one line of words to show now.
     var caption: String? {
-        notice ?? (preferences.showsGuidance ? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) : nil)
+        guard preferences.showsGuidance else { return notice }
+        return notice ?? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
 
     /// The same for VoiceOver, which reads button changes by itself.
     var spokenLine: String? {
-        preferences.showsGuidance ? GuidanceWords.spoken(for: guidance, isCrooked: asksToStraighten) : nil
+        guard preferences.showsGuidance else { return nil }
+        return GuidanceWords.spoken(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
+
+    /// What to do when nothing is found, for people who have not seen the guidance work yet.
+    var hint: String? {
+        guard isSearching, !preferences.hasLinedUp else { return nil }
+        return preferences.isShootingProducts ? "Point at a product" : "Point at a person or a view"
+    }
+
+    /// True after a while with nothing to guide.
+    private var isSearching = false
+    @ObservationIgnored private var nothingSince: ContinuousClock.Instant?
 
     /// True while straightening the phone is the thing to do.
     private var isStraightening: Bool { preferences.showsGuidance && guidance.advice == nil && asksToStraighten }
@@ -86,6 +98,8 @@ public final class GuideModel {
 
     /// Advice about a picture older than this could be wrong.
     private static let longestSilence = Duration.seconds(1)
+    /// Seconds with nothing found before saying what to point at.
+    private static let searchTime = Duration.seconds(2)
 
     public init(
         gravity: any GravitySource,
@@ -168,6 +182,7 @@ public final class GuideModel {
             if await changeWhatToLookFor() { continue }
             let next = engine.update(reading, isStraight: !asksToStraighten)
             if let order = engine.takeOrder() { await scene.follow(order) }
+            noteWhetherSomethingIsThere(next)
             guard next != guidance else { continue }
             record(next)
             if next.isAligned, !guidance.isAligned, preferences.showsGuidance { countLineUp() }
@@ -208,10 +223,22 @@ public final class GuideModel {
         }
     }
 
+    private func noteWhetherSomethingIsThere(_ state: GuidanceState) {
+        guard state.subject == nil else {
+            nothingSince = nil
+            if isSearching { isSearching = false }
+            return
+        }
+        let since = nothingSince ?? .now
+        nothingSince = since
+        if !isSearching, since.duration(to: .now) > Self.searchTime { isSearching = true }
+    }
+
     private func countLineUp() {
         guard lastLineUp.map({ $0.duration(to: .now) > .seconds(1.5) }) ?? true else { return }
         lastLineUp = .now
         lineUps += 1
+        if !preferences.hasLinedUp { preferences.hasLinedUp = true }
     }
 
     /// Whether to say when somebody blinked. Without guidance nobody wants words, and products have no eyes.
@@ -243,12 +270,16 @@ public final class GuideModel {
         if guidance.isChosen { tell("Following ended") }
         chosenPlace = nil
         guidance = .nothing
+        nothingSince = nil
+        if isSearching { isSearching = false }
     }
 
     /// Makes whoever or whatever is at this place on the portrait screen the subject.
-    public func choose(at place: FramePoint) {
+    /// - Parameter isAnything: Also follows something Reframe does not know. Without it, a tap on the sky is about the
+    ///   light and nothing else.
+    public func choose(at place: FramePoint, isAnything: Bool = false) {
         guard preferences.showsGuidance else { return }
-        engine.choose(at: hold.fromScreen(place))
+        engine.choose(at: hold.fromScreen(place), isAnything: isAnything)
     }
 
     /// Lets Reframe pick the subject again.
@@ -262,7 +293,7 @@ public final class GuideModel {
         await scene.follow(.stop)
         await scene.setHold(hold)
         // Except for what the person picked, which is still in the same place on the screen.
-        if let chosen { choose(at: chosen) }
+        if let chosen { choose(at: chosen, isAnything: true) }
     }
 
     private static func steadied(_ reading: LevelReading) -> LevelReading {

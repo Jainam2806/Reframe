@@ -6,6 +6,50 @@ import Testing
 struct RingGaugeTests {
     private func lit(_ gauge: RingGauge) -> [Int] { (0..<RingGauge.count).filter(gauge.isLit) }
 
+    @Test("a crooked phone or a friend who left is no reason to hold still")
+    func noReasonToHold() {
+        func play(isStraight: Bool, leavesAfter: Int = .max) -> [GuidanceState] {
+            var engine = GuidanceEngine()
+            let friend = Figure(x: 1.0 / 3, top: 0.303, height: 0.6)
+            return (0..<36).map { index in
+                engine.update(
+                    SceneReading(
+                        time: Double(index) / 12,
+                        faces: index < leavesAfter ? [friend.face] : [],
+                        bodies: index < leavesAfter ? [friend.body] : []
+                    ),
+                    isStraight: isStraight
+                )
+            }
+        }
+        let crooked = play(isStraight: false)
+        #expect(crooked.allSatisfy { RingGauge(state: $0).fill == 0 })
+        #expect(GuidanceWords.caption(for: crooked[20], isCrooked: true) == "Straighten")
+        let left = play(isStraight: true, leavesAfter: 12)
+        #expect(left[11].isAligned)
+        #expect(left[12...].allSatisfy { !$0.isHolding })
+    }
+
+    @Test("between the last advice and the light it says to hold still, and the ring never goes dark")
+    func holdStill() {
+        var engine = GuidanceEngine()
+        var fills: [Double] = []
+        var words: [String?] = []
+        for index in 0..<24 {
+            // Arrives after half a second and stays.
+            let friend = Figure(x: max(1.0 / 3, 0.5 - Double(index) * 0.03), top: 0.303, height: 0.6)
+            let state = engine.update(
+                SceneReading(time: Double(index) / 12, faces: [friend.face], bodies: [friend.body])
+            )
+            fills.append(RingGauge(state: state).fill)
+            words.append(GuidanceWords.caption(for: state, isCrooked: false))
+        }
+        #expect(fills.allSatisfy { $0 > 0.1 }, "\(fills)")
+        #expect(words.contains("Hold still"), "\(words)")
+        #expect(words.last == "Now")
+        #expect(!words.contains(nil))
+    }
+
     @Test("lights up around the side to move toward")
     func side() {
         let gauge = RingGauge(state: GuidanceState(advice: .init(move: .turnRight, amount: 1)))

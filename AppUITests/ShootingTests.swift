@@ -84,13 +84,24 @@ final class ShootingTests: AppTestCase {
         let app = launch()
         let picture = viewfinder(in: app)
         XCTAssertTrue(picture.waitForExistence(timeout: 30))
-        if app.buttons["guidance"].value as? String == "Off" { app.buttons["guidance"].tap() }
-        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6)).tap()
+        // Where the person stands.
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.6)).tap()
         let button = app.buttons["let-go"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         keepScreenshot(of: app, named: "following")
         button.tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 10))
+    }
+
+    func testTwoQuickTapsFollowAnything() {
+        let app = launch("--scene=empty")
+        let picture = viewfinder(in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 30))
+        let place = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
+        place.tap()
+        XCTAssertFalse(app.buttons["let-go"].waitForExistence(timeout: 2), "one tap is about the light")
+        place.doubleTap()
+        XCTAssertTrue(app.buttons["let-go"].waitForExistence(timeout: 10))
     }
 
     func testPicksALookAndSharesInAShape() {

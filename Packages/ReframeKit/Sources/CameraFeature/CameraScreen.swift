@@ -118,7 +118,6 @@ public struct CameraScreen<Preview: View>: View {
 
     // MARK: - VoiceOver
 
-    /// Tells VoiceOver about a change that sighted people see happen.
     /// The picture is there, and nothing hides it.
     private var isInView: Bool { isLive && !shooting.isCovered }
 
@@ -130,6 +129,7 @@ public struct CameraScreen<Preview: View>: View {
         AccessibilityNotification.Announcement(announcement).post()
     }
 
+    /// Tells VoiceOver about a change that sighted people see happen.
     private func announce(_ phase: CameraPhase) {
         if let message = PhaseMessage(phase) {
             AccessibilityNotification.ScreenChanged(message.title).post()

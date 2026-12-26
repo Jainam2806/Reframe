@@ -26,6 +26,8 @@ public final class ShootingModel {
     /// Goes up each time somebody had their eyes closed in the last photo.
     public private(set) var blinks = 0
     public var problem: Problem?
+    /// Photos are kept on this phone until Reframe may add them.
+    public private(set) var waitsForPhotos = false
     /// Where the person tapped to focus, on the portrait screen.
     public private(set) var focus: FocusMark?
     /// Stops above or below what the camera would choose. Every new focus starts at 0.
@@ -82,7 +84,7 @@ public final class ShootingModel {
             await camera.focus(at: focus.point, locked: focus.isLocked)
             if brightness != 0 { await camera.brighten(by: brightness) }
         }
-        await saver.saveWaiting()
+        if await saver.saveWaiting() > 0 { waitsForPhotos = false }
     }
 
     // MARK: - Shutter
@@ -122,8 +124,17 @@ public final class ShootingModel {
         do {
             try await saver.save(photo.file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
         } catch {
-            problem = error == .notAllowed ? .photosNotAllowed : .notSaved
+            guard error == .notAllowed else {
+                problem = .notSaved
+                return
+            }
+            // Explained once each time the app opens. After that a mark on the last photo is enough, or nobody could
+            // shoot a series.
+            if !waitsForPhotos { problem = .photosNotAllowed }
+            waitsForPhotos = true
+            return
         }
+        waitsForPhotos = false
     }
 
     /// Goes on beside the saving, because a photo is safe before anyone looks at it.
