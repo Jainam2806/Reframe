@@ -1,0 +1,73 @@
+# XcodeGen spec. Run `xcodegen generate` to create Reframe.xcodeproj, which is never committed.
+name: Reframe
+options:
+  minimumXcodeGenVersion: 2.49.1
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  ReframeKit:
+    path: Packages/ReframeKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    MARKETING_VERSION: 0.0.1
+    # CI replaces this with the workflow run number, so every build can be traced to a commit.
+    CURRENT_PROJECT_VERSION: 1
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  Reframe:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - package: ReframeKit
+        products:
+          - ReframeCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.jainam2806.reframe
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Reframe
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+
+  ReframeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - AppUITests
+    dependencies:
+      - target: Reframe
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.jainam2806.reframe.uitests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Reframe:
+    build:
+      targets:
+        Reframe: all
+        ReframeUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: ReframeKit/ReframeCoreTests
+        - ReframeUITests
+    archive:
+      config: Release

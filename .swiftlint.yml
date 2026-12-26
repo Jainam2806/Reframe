@@ -1,0 +1,18 @@
+# swift-format owns layout. SwiftLint looks for risky code.
+included:
+  - App
+  - AppUITests
+  - Packages
+excluded:
+  - Packages/ReframeKit/.build
+disabled_rules:
+  - trailing_comma
+  - opening_brace
+opt_in_rules:
+  - empty_count
+  - fatal_error_message
+  - first_where
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - unhandled_throwing_task
+strict: true

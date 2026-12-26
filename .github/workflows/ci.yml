@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The cheap Linux jobs run first, so a typo fails in a minute instead of ten.
+  lint:
+    name: Format and lint
+    runs-on: ubuntu-26.04
+    container: swift:6.4
+    env:
+      SWIFTLINT_VERSION: 0.65.1
+      SWIFTLINT_SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check formatting
+        run: swift format lint --strict --recursive App AppUITests Packages
+      - name: Check for networking code
+        run: scripts/check-no-network.sh
+      - name: Install SwiftLint
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl unzip >/dev/null
+          curl -fsSL --retry 3 -o /tmp/swiftlint.zip \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/swiftlint_linux_amd64.zip"
+          echo "$SWIFTLINT_SHA256  /tmp/swiftlint.zip" | sha256sum --check
+          unzip -q /tmp/swiftlint.zip swiftlint-static -d /usr/local/bin
+      - name: Lint
+        run: swiftlint-static lint --strict
+
+  core:
+    name: Core tests
+    runs-on: ubuntu-26.04
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test ReframeCore
+        run: swift test --package-path Packages/ReframeKit --enable-code-coverage
+      - name: Install Python
+        run: apt-get update -qq && apt-get install -y -qq python3 >/dev/null
+      - name: Check coverage
+        run: scripts/check-coverage.sh 80
+
+  simulator:
+    name: Simulator tests
+    needs: [lint, core]
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install XcodeGen
+        run: scripts/install-xcodegen.sh
+      - name: Generate the Xcode project
+        run: xcodegen generate
+      - name: Test on an iPhone simulator
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Reframe.xcodeproj -scheme Reframe \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -derivedDataPath build -resultBundlePath build/Tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p build/screenshots
+          xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: build/screenshots
+          retention-days: 14
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: build/Tests.xcresult
+          retention-days: 7
+
+  device:
+    name: Device build
+    needs: [lint, core]
+    uses: ./.github/workflows/ios-build.yml
