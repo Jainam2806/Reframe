@@ -1,0 +1,14 @@
+# Progress
+
+Updated with every pull request that changes it.
+
+| Version | State |
+| --- | --- |
+| Foundations | Built. The install on a real iPhone is waiting. |
+| v0.1 Guided camera | Next |
+| v0.2 Subject tracking | Later |
+| v0.3 Looks and sharing | Later |
+| v0.4 Product mode | Later |
+| v0.5 Smarter suggestions | Later |
+
+Open work and known problems are in [GitHub issues](https://github.com/Jainam2806/Reframe/issues), grouped by milestone. What needs a phone is in [device-checklist.md](device-checklist.md).

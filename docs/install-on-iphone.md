@@ -1,0 +1,41 @@
+# Install Reframe on an iPhone from Windows
+
+You need the iPhone, its cable and about 15 minutes the first time. After that it takes a minute, or happens by itself.
+
+## Once, on the Windows laptop
+
+1. Uninstall iTunes and iCloud if they came from the Microsoft Store. Sideloadly cannot use those.
+2. Install iTunes and iCloud from Apple's website. [Sideloadly's page](https://sideloadly.io) links to the right ones.
+3. Install [Sideloadly](https://sideloadly.io) and restart the laptop.
+4. Connect the iPhone, unlock it and tap **Trust**.
+
+## Get the app file
+
+1. Sign in to GitHub and open the newest green run on `main` under **Actions > CI**.
+2. Under **Artifacts**, download the file that ends in `.ipa`. GitHub keeps it for 30 days.
+
+## Install it
+
+1. Open Sideloadly and check that it shows your iPhone.
+2. Drag the `.ipa` file into the window.
+3. Type your Apple ID and press **Start**. Enter the password and the code from your iPhone when asked. Some people use a second Apple ID only for this.
+4. On the iPhone, open **Settings > General > VPN & Device Management**, tap your Apple ID and tap **Trust**.
+5. Open **Settings > Privacy & Security > Developer Mode**, switch it on and let the iPhone restart. After the restart, unlock it, tap **Turn On** and enter your passcode. The switch only appears once an app has been installed this way.
+6. Open Reframe.
+
+## Every 7 days
+
+A free Apple ID signs an app for 7 days. After that it does not open until it is signed again. Your settings stay as long as you use the same Apple ID and leave the bundle ID alone.
+
+- **By itself:** turn on auto refresh for Reframe in Sideloadly. Leave the laptop on and the iPhone on the same Wi-Fi, or plug it in. Wi-Fi needs **Sync with this iPhone over Wi-Fi** switched on in iTunes.
+- **By hand:** install the newest `.ipa` again the same way. Do not delete the app first.
+
+## When something goes wrong
+
+| What you see | What helps |
+| --- | --- |
+| No device in Sideloadly | Open iTunes with the iPhone connected and unlocked, tap **Trust**, then restart Sideloadly |
+| "Untrusted Developer" | Step 4 above |
+| "Developer Mode required" | Step 5 above |
+| Limit of apps reached | A free Apple ID allows 3 apps installed this way. Delete one. |
+| Error `0xe8008024` | Apple refused the signature, for reasons it does not explain. Another Apple ID works for some people. |
