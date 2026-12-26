@@ -14,6 +14,8 @@ You look at your subject, not at an interface. So guidance has to work from the 
 6. **A thin frame in the picture** shows what the better photo would hold. When it is right, that same frame grows to the edge and lights up.
 7. **The moment it lines up is an event.** The marks snap inward and send one ring out. It is the only thing in the guidance that bounces.
 
+The first screen plays exactly this with a drawn friend and the real guidance rules, before it asks for the camera. Showing it takes three seconds, and nobody reads instructions.
+
 ## Colour
 
 | Name | Value | Use |

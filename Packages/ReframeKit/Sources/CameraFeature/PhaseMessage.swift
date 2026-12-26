@@ -17,6 +17,10 @@ struct PhaseMessage: Equatable {
     let title: String
     let detail: String
     var button: Button?
+    /// For VoiceOver, where the title talks about something to look at.
+    var spoken: String?
+
+    var spokenTitle: String { spoken ?? title }
 }
 
 extension PhaseMessage {
@@ -28,9 +32,10 @@ extension PhaseMessage {
         case .explainingPermission:
             self.init(
                 symbol: "camera.viewfinder",
-                title: "See the better shot",
+                title: "Follow the ring. Shoot on “Now”.",
                 detail: "Reframe looks through your camera to help you frame. The picture stays on this iPhone.",
-                button: Button(label: "Continue", action: .askForCamera)
+                button: Button(label: "Continue", action: .askForCamera),
+                spoken: "Reframe says where to aim, and when to take the photo"
             )
         case .blocked(.denied):
             self.init(

@@ -46,6 +46,15 @@ final class LaunchTests: AppTestCase {
         XCTAssertTrue(viewfinder(in: app).waitForExistence(timeout: 10))
     }
 
+    func testTheFirstScreenWorksAtTheLargestTextSize() {
+        let app = launch("--camera=not-asked", largestText: true)
+
+        let button = app.buttons["Continue"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        XCTAssertTrue(button.isHittable)
+        keepScreenshot(of: app, named: "explain-largest-text")
+    }
+
     func testDeniedCameraPointsToSettings() {
         let app = launch("--camera=denied")
 

@@ -47,7 +47,7 @@ let package = Package(
             dependencies: ["ReframeCore"],
             exclude: [
                 "CameraScreen.swift", "Controls", "Look", "MessageView.swift", "Overlays", "Settings",
-                "SimulatedScene.swift",
+                "SimulatedScene.swift", "Welcome",
             ]
         ),
         .testTarget(name: "CameraFeatureTests", dependencies: ["CameraFeature"]),
