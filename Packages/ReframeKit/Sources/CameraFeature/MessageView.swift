@@ -1,3 +1,4 @@
+import ReframeCore
 import SwiftUI
 
 /// One message in the middle of the screen, with at most one thing to do.

@@ -79,7 +79,7 @@ struct GuidanceOverlay: View {
     /// The solid bar keeps it visible in a sunset, where a glow alone drowns.
     @ViewBuilder private func edgeLight(in size: CGSize) -> some View {
         if let advice = state.advice {
-            let sides = advice.move.heading.map { [$0 + hold.contentRotation] } ?? [0, 90, 180, 270]
+            let sides: [Double] = advice.move.heading.map { [$0 + hold.contentRotation] } ?? [0, 90, 180, 270]
             ForEach(sides, id: \.self) { side in
                 let edge = Self.edge(at: side)
                 let isUpright = edge.y == 0.5
