@@ -1,0 +1,23 @@
+# 3. CI on the Xcode 27 runner, releases from tags
+
+Date: 2026-12-26. Status: accepted.
+
+## Context
+
+The build plan named the `macos-26` runner and release-please. Two facts got in the way:
+
+- `macos-26` ships Xcode 26 only. The app targets iOS 27, which needs Xcode 27. GitHub provides that on the `xcode-27` runner, also free for public repositories.
+- release-please opens its release pull request with the built-in workflow token. GitHub does not start other workflows for pull requests made that way, so the required checks would never run and the pull request could never merge. The way around it is a stored personal access token.
+
+## Decision
+
+- Build and test on `xcode-27` with Xcode 27.2 selected by path.
+- Four checks gate every pull request: format and lint, core tests with 80% coverage, simulator tests, and a device build that produces the `.ipa`.
+- Release by hand: a normal pull request raises `MARKETING_VERSION`, then a tag such as `v0.1.0` builds the `.ipa` and publishes it with generated notes.
+- Pin actions to commits and downloaded tools to checksums. Dependabot proposes updates to the actions.
+
+## Consequences
+
+- No long-lived token is stored in a public repository.
+- Someone has to raise the version, and the release workflow refuses a tag that does not match it.
+- When GitHub removes Xcode 27.2 from the image, the path must be raised in a pull request.
