@@ -28,9 +28,9 @@ public struct VideoFrame: @unchecked Sendable {
     }
 }
 
-/// Who wants frames: the guidance now and then, the screen every one of them.
+/// Who wants frames: the guidance now and then, the screen every one of them, a tip just one.
 public enum FramePurpose: Hashable, Sendable, CaseIterable {
-    case analysis, display
+    case analysis, display, tip
 }
 
 /// Passes camera frames to one listener for each purpose, and only as many as it can use.
@@ -99,7 +99,9 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let (listeners, camera) = state.withLock { state in
             var ready: [Listener] = []
-            if let screen = state.listeners[.display] { ready.append(screen) }
+            for purpose in [FramePurpose.display, .tip] {
+                if let listener = state.listeners[purpose] { ready.append(listener) }
+            }
             // A little slack, or a 30 fps camera would skip every other wanted frame.
             if let guide = state.listeners[.analysis], let interval = state.interval,
                 time - state.lastAnalysis >= interval * 0.9 || time < state.lastAnalysis

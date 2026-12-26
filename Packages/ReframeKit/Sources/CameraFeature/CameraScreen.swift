@@ -8,6 +8,7 @@ public struct CameraScreen<Preview: View>: View {
     private let model: CameraModel
     private let guide: GuideModel
     private let shooting: ShootingModel
+    private let tips: TipModel
     private let version: AppVersion
     private let preview: Preview
 
@@ -22,12 +23,14 @@ public struct CameraScreen<Preview: View>: View {
         model: CameraModel,
         guide: GuideModel,
         shooting: ShootingModel,
+        tips: TipModel,
         version: AppVersion,
         @ViewBuilder preview: () -> Preview
     ) {
         self.model = model
         self.guide = guide
         self.shooting = shooting
+        self.tips = tips
         self.version = version
         self.preview = preview()
     }
@@ -36,7 +39,7 @@ public struct CameraScreen<Preview: View>: View {
         ZStack {
             Color(palette.body).ignoresSafeArea()
             // Always there, even while hidden: the picture has to be connected before the camera starts.
-            RingLook(guide: guide, shooting: shooting, isLive: isLive, version: version) {
+            RingLook(guide: guide, shooting: shooting, tips: tips, isLive: isLive, version: version) {
                 preview.environment(\.filmLook, guide.preferences.currentLook)
             } notice: {
                 pauseNotice
@@ -74,6 +77,7 @@ public struct CameraScreen<Preview: View>: View {
             // Also after coming back from another app, when the camera counts as live all along.
             guard isLive, scenePhase == .active else { return }
             await shooting.cameraStarted()
+            await tips.prepare()
         }
         .task(id: followsScene) {
             guard followsScene else { return }

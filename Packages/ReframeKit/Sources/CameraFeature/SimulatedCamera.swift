@@ -232,3 +232,18 @@ public actor SimulatedPhotoSaver: PhotoSaver {
 
     public func allowAlbum() -> Bool { error == nil }
 }
+
+/// Always has the same tip.
+public struct SimulatedTipGiver: TipGiver {
+    public let isAvailable: Bool
+    private let tip: PhotoTip?
+
+    public init(tip: PhotoTip? = .lightBehind, isAvailable: Bool = true) {
+        self.tip = tip
+        self.isAvailable = isAvailable
+    }
+
+    public func prepare() {}
+
+    public func tip(for hold: DeviceHold) async -> PhotoTip? { tip }
+}

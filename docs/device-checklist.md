@@ -88,3 +88,12 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] Ten photos with the same look are taken and shared in under ten minutes
 - [ ] With the album on, the photos are in the album "Reframe", and there is only one of it
 - [ ] Saying no to full access switches the album off again and the photos still arrive
+
+## v0.5 Smarter suggestions
+
+- [ ] A tip shows within 2 seconds of a tap, also the first one after opening the app
+- [ ] A friend in front of a bright window: the tip is about the light behind them
+- [ ] Ten different scenes: at least seven tips make sense, and none is plainly wrong
+- [ ] Friends with dark and with light skin in good light, in front of snow or a white wall: no tip about light behind them
+- [ ] In flight mode the tips still work
+- [ ] The picture stays smooth while a tip is being made

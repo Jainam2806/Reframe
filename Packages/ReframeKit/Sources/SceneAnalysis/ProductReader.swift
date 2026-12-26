@@ -28,6 +28,24 @@ extension SceneAnalyzer {
     }
 }
 
+extension SceneAnalyzer {
+    /// Measures how bright the picture and the faces in it are.
+    public func light(in pixels: CVPixelBuffer, orientation: CGImagePropertyOrientation) async -> LightFacts? {
+        let faces = try? await DetectFaceRectanglesRequest().perform(on: pixels, orientation: orientation)
+        let size = SmallPicture.size(isLandscape: SmallPicture.isLandscape(pixels, orientation: orientation))
+        guard let brightness = SmallPicture.brightness(of: pixels, orientation: orientation, size: size) else {
+            return nil
+        }
+        return LightFacts(
+            brightness: brightness,
+            width: size.width,
+            height: size.height,
+            // The largest face is who the photo is about. Strangers further back stand in other light.
+            faces: (faces ?? []).map { FrameRect($0.boundingBox) }.max { $0.area < $1.area }.map { [$0] } ?? []
+        )
+    }
+}
+
 /// Pictures small enough to go through dot by dot.
 enum SmallPicture {
     struct Size: Equatable {

@@ -57,6 +57,13 @@
         }
     }
 
+    extension SimulatedTipGiver {
+        /// `--tips=none` is a phone without the language model.
+        init(launchArguments: [String]) {
+            self.init(isAvailable: !launchArguments.contains("--tips=none"))
+        }
+    }
+
     extension SimulatedPhotoSaver {
         /// `--photos=denied` acts as if adding to Photos was not allowed.
         init(launchArguments: [String]) {

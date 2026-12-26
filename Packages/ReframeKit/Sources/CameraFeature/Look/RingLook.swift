@@ -7,6 +7,7 @@ import SwiftUI
 struct RingLook<Picture: View, Notice: View>: View {
     @Bindable var guide: GuideModel
     let shooting: ShootingModel
+    let tips: TipModel
     let isLive: Bool
     let version: AppVersion
     @ViewBuilder let picture: Picture
@@ -46,6 +47,8 @@ struct RingLook<Picture: View, Notice: View>: View {
         .task(id: guide.finish().changesNothing) {
             await shooting.prepare(for: guide.finish())
         }
+        // A tip is about this moment and this place.
+        .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
         .onChange(of: isShowingSettings || isShowingLastShot) { _, isCovered in shooting.isCovered = isCovered }
     }
 
@@ -53,6 +56,7 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     private var framedPicture: some View {
         PictureSurface(shooting: shooting, isLive: isLive, choose: guide.choose) { picture }
+            .overlay { looksCloser }
             .overlay { GridOverlay(style: guide.preferences.grid) }
             .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
             .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
@@ -60,6 +64,8 @@ struct RingLook<Picture: View, Notice: View>: View {
             .overlay(alignment: .top) { topControls }
             .overlay(alignment: .bottomLeading) { measurements }
             .overlay(alignment: .bottom) { shopControls }
+            .overlay(alignment: .bottomTrailing) { tipButton }
+            .overlay { TipCard(model: tips, hold: guide.hold) }
             .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
             .overlay { turnedWords }
             .overlay { notice }
@@ -104,6 +110,25 @@ struct RingLook<Picture: View, Notice: View>: View {
             }
             .responds(to: guide.showsBackdropHint)
             .padding(.bottom, 8)
+        }
+    }
+
+    @ViewBuilder private var tipButton: some View {
+        // The tips are about people and places. Products have a hint of their own.
+        if tips.isAvailable, isLive, !isShowingLooks, !guide.preferences.isShootingProducts {
+            TipButton(model: tips, hold: guide.hold, side: shooting.abilities.side)
+                .padding(12)
+                .environment(\.isOverPicture, true)
+        }
+    }
+
+    /// While the looks are open, a tap on the picture closes them and does nothing else.
+    @ViewBuilder private var looksCloser: some View {
+        if isShowingLooks {
+            Color.clear
+                .contentShape(.rect)
+                .onTapGesture { isShowingLooks = false }
+                .accessibilityHidden(true)
         }
     }
 
@@ -180,7 +205,7 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     /// Held sideways, the words move to the edge of the picture that is now at the bottom.
     @ViewBuilder private var turnedWords: some View {
-        if guide.hold.isLandscape, caption != nil {
+        if guide.hold.isLandscape, caption != nil, !tips.isShowing {
             GeometryReader { space in
                 spokenWords
                     .font(.title3.bold())
@@ -221,4 +246,20 @@ struct RingLook<Picture: View, Notice: View>: View {
     }
 
     private func shoot() { Task { await shooting.shoot(as: guide.finish()) } }
+}
+
+/// What a tip was about. When any of this changes, the tip is old.
+private struct TipMoment: Equatable {
+    let hold: DeviceHold
+    let shots: Int
+    let side: CameraSide
+    let isShootingProducts: Bool
+
+    @MainActor
+    init(guide: GuideModel, shooting: ShootingModel) {
+        hold = guide.hold
+        shots = shooting.shotCount
+        side = shooting.abilities.side
+        isShootingProducts = guide.preferences.isShootingProducts
+    }
 }
