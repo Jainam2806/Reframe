@@ -29,6 +29,6 @@ struct GridTests {
         #expect(PreferencesStore(defaults: defaults).load() == chosen)
 
         defaults.set("spiral", forKey: "camera.grid")
-        #expect(PreferencesStore(defaults: defaults).load().grid == .thirds)
+        #expect(PreferencesStore(defaults: defaults).load().grid == .off)
     }
 }

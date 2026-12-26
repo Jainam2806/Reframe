@@ -8,6 +8,7 @@ public struct RingGauge: Equatable, Sendable {
     public static let count = 60
 
     /// Where the light starts, in clockwise degrees from the top. Nil when there is no side, as for coming closer.
+    /// The light then starts from four sides at once, so size never looks like direction.
     public var heading: Double?
     /// The lit share of the ring.
     public var fill: Double
@@ -26,13 +27,26 @@ public struct RingGauge: Equatable, Sendable {
         self.init(heading: advice.move.heading, fill: 0.12 + 0.73 * (1 - advice.amount))
     }
 
-    public func isLit(_ mark: Int) -> Bool {
-        guard fill > 0 else { return false }
+    /// How brightly a mark shines, 0 to 1. The end of the light is soft, so it glides instead of jumping.
+    public func strength(of mark: Int) -> Double {
+        guard fill > 0 else { return 0 }
+        guard fill < 1 else { return 1 }
         let angle = Double(mark) / Double(Self.count) * 360
-        var distance = abs(angle - (heading ?? 0)).truncatingRemainder(dividingBy: 360)
-        distance = min(distance, 360 - distance)
-        return distance <= fill * 180 + 0.001
+        let distance: Double
+        let reach: Double
+        if let heading {
+            let turn = abs(angle - heading).truncatingRemainder(dividingBy: 360)
+            distance = min(turn, 360 - turn)
+            reach = fill * 180
+        } else {
+            let turn = angle.truncatingRemainder(dividingBy: 90)
+            distance = min(turn, 90 - turn)
+            reach = fill * 45
+        }
+        return min(1, max(0, (reach - distance) / 8 + 0.5))
     }
+
+    public func isLit(_ mark: Int) -> Bool { strength(of: mark) >= 0.5 }
 }
 
 extension Move {

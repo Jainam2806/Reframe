@@ -1,0 +1,69 @@
+import CaptureKit
+import Foundation
+import ImageIO
+import ReframeCore
+import Synchronization
+
+/// Reads the live camera picture, a few times a second and slower when the phone gets hot.
+public final class LiveSceneSource: SceneSource {
+    private let camera: CameraSession
+    private let analyzer = SceneAnalyzer()
+    private let telemetry: Telemetry
+    private let hold = Mutex(DeviceHold.portrait)
+
+    public init(camera: CameraSession, telemetry: Telemetry = Telemetry()) {
+        self.telemetry = telemetry
+        self.camera = camera
+    }
+
+    public func setHold(_ hold: DeviceHold) {
+        self.hold.withLock { $0 = hold }
+    }
+
+    public func readings() -> AsyncStream<SceneReading> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let work = Task(priority: .userInitiated) { [self] in
+                let heat = Task { await followHeat() }
+                defer { heat.cancel() }
+                var pace = ObjectPace()
+                for await frame in camera.frames() {
+                    let hold = self.hold.withLock { $0 }
+                    let orientation = CGImagePropertyOrientation(hold: hold, side: frame.side, angle: frame.angle)
+                    let start = ContinuousClock.now
+                    let reading = await analyzer.read(
+                        frame.pixels,
+                        orientation: orientation,
+                        side: frame.side,
+                        time: frame.time,
+                        pace: &pace
+                    )
+                    telemetry.analysisFinished(after: (ContinuousClock.now - start) / .seconds(1))
+                    continuation.yield(reading)
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in work.cancel() }
+        }
+    }
+
+    private func followHeat() async {
+        let changes = NotificationCenter.default.notifications(named: ProcessInfo.thermalStateDidChangeNotification)
+        camera.setAnalysisInterval(AnalysisPace.interval(at: .now))
+        for await _ in changes.map({ _ in () }) {
+            telemetry.log("heat: \(AnalysisPace.Heat.now)")
+            camera.setAnalysisInterval(AnalysisPace.interval(at: .now))
+        }
+    }
+}
+
+extension AnalysisPace.Heat {
+    static var now: Self {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: .normal
+        case .fair: .warm
+        case .serious: .hot
+        case .critical: .critical
+        @unknown default: .hot
+        }
+    }
+}

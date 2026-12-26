@@ -1,0 +1,164 @@
+import Foundation
+import Observation
+import ReframeCore
+
+/// The controls around the picture, and what happens when the shutter is pressed.
+@MainActor
+@Observable
+public final class ShootingModel {
+    public enum Problem: Equatable, Sendable {
+        /// The shot is safe on the phone, but Photos has to be allowed before it shows up there.
+        case photosNotAllowed
+        case notSaved
+        case notTaken
+    }
+
+    public private(set) var abilities = CameraAbilities()
+    /// The device zoom factor in use.
+    public private(set) var factor = 1.0
+    public private(set) var isSwitching = false
+    /// True while a sheet hides the picture, so the volume buttons take no blind photos.
+    public var isCovered = false
+    public var flash: FlashSetting = .auto
+    /// Goes up with every press of the shutter, so the picture can blink.
+    public private(set) var shotCount = 0
+    public private(set) var lastShot: CapturedPhoto?
+    public var problem: Problem?
+    /// Where the person tapped to focus, on the portrait screen.
+    public private(set) var focus: FocusMark?
+
+    public struct FocusMark: Equatable, Sendable {
+        public let point: FramePoint
+        public let isLocked: Bool
+        /// Tells two taps on the same place apart.
+        let number: Int
+    }
+
+    private let camera: any PhotoCamera
+    private let saver: any PhotoSaver
+    private let beginWork: @MainActor () -> @MainActor () -> Void
+    private var inFlight = 0
+    private var focusCount = 0
+    private var pinchStart: Double?
+    private var zoomWork: Task<Void, Never>?
+
+    /// More shots than this at once would fill the memory faster than they can be saved.
+    private static let mostInFlight = 4
+
+    /// - Parameter beginWork: Asks for time to finish a photo after the app is left, and returns how to give it back.
+    public init(
+        camera: any PhotoCamera,
+        saver: any PhotoSaver,
+        beginWork: @escaping @MainActor () -> @MainActor () -> Void = { {} }
+    ) {
+        self.beginWork = beginWork
+        self.camera = camera
+        self.saver = saver
+    }
+
+    /// Call whenever the camera has started.
+    public func cameraStarted() async {
+        let abilities = await camera.abilities()
+        if abilities != self.abilities {
+            self.abilities = abilities
+            factor = abilities.mainLensFactor
+        }
+        // A camera that was interrupted may have forgotten its zoom.
+        await camera.zoom(toFactor: factor, smoothly: false)
+        await saver.saveWaiting()
+    }
+
+    // MARK: - Shutter
+
+    public var canShoot: Bool { inFlight < Self.mostInFlight && !isSwitching }
+
+    public func shoot() async {
+        guard canShoot else { return }
+        // Leaving the app right after the press must not cost the photo.
+        let endWork = beginWork()
+        defer { endWork() }
+        inFlight += 1
+        shotCount += 1
+        let photo: CapturedPhoto
+        do {
+            photo = try await camera.takePhoto(flash: abilities.hasFlash ? flash : .off)
+        } catch {
+            inFlight -= 1
+            problem = .notTaken
+            return
+        }
+        inFlight -= 1
+        lastShot = photo
+        do {
+            try await saver.save(photo.file)
+        } catch {
+            problem = error == .notAllowed ? .photosNotAllowed : .notSaved
+        }
+    }
+
+    // MARK: - Zoom
+
+    /// The zoom as people say it: 1 for the main lens.
+    public var zoom: Double { factor / abilities.mainLensFactor }
+
+    /// The lens button that is on: the last stop at or below the current zoom.
+    public var activeStop: LensStop? {
+        abilities.stops.last { $0.deviceFactor <= factor * 1.01 } ?? abilities.stops.first
+    }
+
+    public func choose(_ stop: LensStop) async {
+        factor = stop.deviceFactor
+        await camera.zoom(toFactor: stop.deviceFactor, smoothly: true)
+    }
+
+    /// - Parameter scale: Measured from the start of the pinch.
+    @discardableResult
+    public func pinch(by scale: Double) -> Task<Void, Never> {
+        let start = pinchStart ?? factor
+        pinchStart = start
+        factor = min(max(start * scale, 1), abilities.maximumFactor)
+        return sendZoom()
+    }
+
+    /// Fingers move faster than the camera answers, so only the newest zoom is sent.
+    private func sendZoom() -> Task<Void, Never> {
+        if let zoomWork { return zoomWork }
+        let work = Task {
+            var sent: Double
+            repeat {
+                sent = factor
+                await camera.zoom(toFactor: sent, smoothly: false)
+            } while sent != factor
+            zoomWork = nil
+        }
+        zoomWork = work
+        return work
+    }
+
+    public func endPinch() { pinchStart = nil }
+
+    // MARK: - Focus and side
+
+    public func focus(at point: FramePoint, locked: Bool = false) async {
+        focusCount += 1
+        focus = FocusMark(point: point, isLocked: locked, number: focusCount)
+        await camera.focus(at: point, locked: locked)
+    }
+
+    /// Takes the mark off the screen. A lock stays in force, and its mark with it.
+    public func fadeFocus(_ mark: FocusMark) {
+        if focus == mark, !mark.isLocked { focus = nil }
+    }
+
+    public func switchSide() async {
+        guard !isSwitching else { return }
+        isSwitching = true
+        defer { isSwitching = false }
+        focus = nil
+        guard let abilities = try? await camera.switchSide() else { return }
+        self.abilities = abilities
+        factor = abilities.mainLensFactor
+        // Connecting a camera can reset the zoom that was set just before.
+        await camera.zoom(toFactor: factor, smoothly: false)
+    }
+}

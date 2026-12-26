@@ -28,11 +28,16 @@ struct GuidanceWordsTests {
     @Test("framing first, then the horizon, then the good news")
     func order() {
         let moving = GuidanceState(advice: .init(move: .tiltUp, amount: 1))
-        #expect(GuidanceWords.caption(for: moving, isCrooked: true) == "Up")
+        #expect(GuidanceWords.caption(for: moving, isCrooked: true) == "Aim up")
 
         let aligned = GuidanceState(isAligned: true)
         #expect(GuidanceWords.caption(for: aligned, isCrooked: true) == GuidanceWords.straighten)
         #expect(GuidanceWords.caption(for: aligned, isCrooked: false) == GuidanceWords.aligned)
         #expect(GuidanceWords.caption(for: .nothing, isCrooked: false) == nil)
+
+        #expect(GuidanceWords.spoken(for: moving, isCrooked: true) == "Tilt the phone up")
+        #expect(GuidanceWords.spoken(for: aligned, isCrooked: true) == "Straighten the phone")
+        #expect(GuidanceWords.spoken(for: aligned, isCrooked: false)?.hasPrefix("Lined up") == true)
+        #expect(GuidanceWords.spoken(for: .nothing, isCrooked: false) == nil)
     }
 }

@@ -1,0 +1,109 @@
+import ReframeCore
+import Testing
+
+@testable import CameraFeature
+
+@MainActor
+@Suite("Shooting")
+struct ShootingModelTests {
+    private let camera = SimulatedCamera()
+    private let saver = SimulatedPhotoSaver()
+
+    private func startedModel() async throws -> ShootingModel {
+        try await camera.start()
+        let model = ShootingModel(camera: camera, saver: saver)
+        await model.cameraStarted()
+        return model
+    }
+
+    @Test("starts at 1x with a button for every lens")
+    func start() async throws {
+        let model = try await startedModel()
+        #expect(model.zoom == 1)
+        #expect(model.activeStop?.label == "1")
+        #expect(model.abilities.stops.map(\.label) == [".5", "1", "2", "4"])
+    }
+
+    @Test("a press takes one photo and saves it")
+    func shoot() async throws {
+        let model = try await startedModel()
+        await model.shoot()
+        #expect(model.shotCount == 1)
+        #expect(await saver.saved.count == 1)
+        #expect(model.lastShot != nil)
+        #expect(model.problem == nil)
+        #expect(model.canShoot)
+    }
+
+    @Test("a photo that cannot be saved is still shown, with the reason")
+    func notAllowed() async throws {
+        try await camera.start()
+        let model = ShootingModel(camera: camera, saver: SimulatedPhotoSaver(error: .notAllowed))
+        await model.shoot()
+        #expect(model.problem == .photosNotAllowed)
+        #expect(model.lastShot != nil)
+    }
+
+    @Test("a failed shot says so and the shutter works again")
+    func failure() async throws {
+        let model = try await startedModel()
+        await camera.failShots()
+        await model.shoot()
+        #expect(model.problem == .notTaken)
+        #expect(model.lastShot == nil)
+        #expect(model.canShoot)
+    }
+
+    @Test("pinching zooms from where it started and stays within limits")
+    func pinch() async throws {
+        let model = try await startedModel()
+        model.pinch(by: 1.5)
+        await model.pinch(by: 2).value
+        #expect(model.zoom == 2, "measured from the start of the pinch, not added up")
+        #expect(model.activeStop?.label == "2")
+        await model.pinch(by: 100).value
+        #expect(await camera.factor == 30)
+        model.endPinch()
+        await model.pinch(by: 0.001).value
+        #expect(model.zoom == 0.5)
+    }
+
+    @Test("zoom survives a pause, and the camera hears it again")
+    func zoomAfterPause() async throws {
+        let model = try await startedModel()
+        await model.pinch(by: 1.3).value
+        await camera.zoom(toFactor: 1, smoothly: false)
+        await model.cameraStarted()
+        #expect(model.zoom == 1.3)
+        #expect(await camera.factor == 2.6)
+    }
+
+    @Test("the other camera brings its own lenses and starts at 1x")
+    func switching() async throws {
+        let model = try await startedModel()
+        await model.focus(at: FramePoint(x: 0.2, y: 0.2), locked: true)
+        await model.switchSide()
+        #expect(model.abilities.side == .front)
+        #expect(!model.abilities.hasFlash)
+        #expect(model.zoom == 1)
+        #expect(model.focus == nil)
+        #expect(!model.isSwitching)
+    }
+
+    @Test("a focus mark fades, a lock stays")
+    func focusMarks() async throws {
+        let model = try await startedModel()
+        await model.focus(at: FramePoint(x: 0.3, y: 0.4))
+        let first = try #require(model.focus)
+        await model.focus(at: FramePoint(x: 0.3, y: 0.4))
+        model.fadeFocus(first)
+        #expect(model.focus != nil, "an old mark must not take the new one away")
+        model.fadeFocus(try #require(model.focus))
+        #expect(model.focus == nil)
+
+        await model.focus(at: .centre, locked: true)
+        model.fadeFocus(try #require(model.focus))
+        #expect(model.focus?.isLocked == true)
+        #expect(await camera.focus == .centre)
+    }
+}

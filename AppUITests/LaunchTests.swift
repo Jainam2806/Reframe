@@ -6,12 +6,92 @@ final class LaunchTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testOpensOnTheLiveCamera() {
+    func testOpensOnTheLiveCameraWithAdvice() {
         let app = launch()
 
-        XCTAssertTrue(app.descendants(matching: .any)["viewfinder"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["version"].exists)
-        keepScreenshot(of: app, named: "live")
+        XCTAssertTrue(viewfinder(in: app).waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
+        XCTAssertEqual(viewfinder(in: app).frame.width, app.frame.width, accuracy: 1, "The picture fills the width")
+        keepScreenshot(of: app, named: "guiding")
+    }
+
+    func testShutterSaysWhenTheShotIsLinedUp() {
+        let app = launch("--scene=lined-up")
+
+        let shutter = app.buttons["shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 30))
+        wait(
+            for: [expectation(for: NSPredicate(format: "value BEGINSWITH 'Lined up'"), evaluatedWith: shutter)],
+            timeout: 10
+        )
+        waitForCaption("Now", in: app)
+        keepScreenshot(of: app, named: "lined-up")
+    }
+
+    func testTakesAPhotoAndShowsIt() {
+        let app = launch("--scene=empty")
+
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["last-shot"].exists)
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "after-a-shot")
+        app.buttons["last-shot"].tap()
+        XCTAssertTrue(app.images["photo"].waitForExistence(timeout: 10))
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.images["photo"].waitForNonExistence(timeout: 10))
+    }
+
+    func testAPhotoThatCannotBeSavedSaysItIsSafe() {
+        let app = launch("--photos=denied")
+
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.alerts["Your photo is waiting"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.alerts.buttons["Open Settings"].exists)
+    }
+
+    func testGuidanceCanBeSwitchedOff() {
+        let app = launch()
+
+        let guidance = app.buttons["guidance"]
+        XCTAssertTrue(guidance.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
+        guidance.tap()
+        XCTAssertTrue(app.staticTexts["caption"].waitForNonExistence(timeout: 10))
+        guidance.tap()
+        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
+    }
+
+    func testHoldLocksTheFocusAndATapFreesIt() {
+        let app = launch("--scene=empty")
+
+        let picture = viewfinder(in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 30))
+        picture.press(forDuration: 1)
+        wait(
+            for: [expectation(for: NSPredicate(format: "value == 'Focus locked'"), evaluatedWith: picture)],
+            timeout: 5
+        )
+        picture.tap()
+        wait(
+            for: [expectation(for: NSPredicate(format: "value != 'Focus locked'"), evaluatedWith: picture)],
+            timeout: 5
+        )
+    }
+
+    func testZoomAndCameraSwitch() {
+        let app = launch("--scene=empty")
+
+        let wide = app.buttons["zoom-.5"]
+        XCTAssertTrue(wide.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["zoom-1"].isSelected)
+        wide.tap()
+        XCTAssertTrue(wide.isSelected)
+
+        app.buttons["switch"].tap()
+        XCTAssertTrue(wide.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["flash"].exists)
     }
 
     func testExplainsBeforeAskingForTheCamera() {
@@ -22,7 +102,7 @@ final class LaunchTests: XCTestCase {
         keepScreenshot(of: app, named: "explain")
 
         button.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["viewfinder"].waitForExistence(timeout: 10))
+        XCTAssertTrue(viewfinder(in: app).waitForExistence(timeout: 10))
     }
 
     func testDeniedCameraPointsToSettings() {
@@ -33,20 +113,92 @@ final class LaunchTests: XCTestCase {
     }
 
     func testMessagesFitAtTheLargestTextSize() {
-        let app = launch(
-            "--camera=broken",
-            "-UIPreferredContentSizeCategoryName",
-            "UICTContentSizeCategoryAccessibilityXXXL"
-        )
+        let app = launch("--camera=broken", largestText: true)
 
         XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["The camera didn't start"].isHittable, "The title has to be in view first")
-        keepScreenshot(of: app, named: "largest-text")
+        keepScreenshot(of: app, named: "message-largest-text")
     }
 
-    private func launch(_ arguments: String...) -> XCUIApplication {
+    func testCameraWorksAtTheLargestTextSize() {
+        let app = launch(largestText: true)
+
+        let shutter = app.buttons["shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 30))
+        XCTAssertTrue(shutter.isHittable)
+        XCTAssertTrue(app.buttons["zoom-1"].isHittable)
+        keepScreenshot(of: app, named: "camera-largest-text")
+    }
+
+    func testAChoiceSurvivesARestart() {
+        var app = launch()
+        let guidance = app.buttons["guidance"]
+        XCTAssertTrue(guidance.waitForExistence(timeout: 30))
+        let before = guidance.value as? String
+        guidance.tap()
+        let after = guidance.value as? String
+        XCTAssertNotEqual(before, after)
+
+        app.terminate()
+        app = launch(keepsChoices: true)
+        XCTAssertTrue(app.buttons["guidance"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.buttons["guidance"].value as? String, after)
+    }
+
+    func testTiltAsksToStraighten() {
+        let app = launch("--tilt=5", "--scene=empty")
+        XCTAssertTrue(viewfinder(in: app).waitForExistence(timeout: 30))
+        waitForCaption("Straighten", in: app)
+        keepScreenshot(of: app, named: "tilted")
+    }
+
+    func testSidewaysHold() {
+        let app = launch("--tilt=-90")
+        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))
+        keepScreenshot(of: app, named: "sideways")
+    }
+
+    func testMeasurementsHideBehindTheVersion() {
+        let app = launch("--scene=empty")
+
+        XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 30))
+        app.buttons["settings"].tap()
+        let version = app.descendants(matching: .any)["version"]
+        XCTAssertTrue(version.waitForExistence(timeout: 10))
+        app.collectionViews.firstMatch.swipeUp()
+        if !app.buttons["share-log"].exists { version.press(forDuration: 1.2) }
+        app.collectionViews.firstMatch.swipeUp()
+        XCTAssertTrue(app.buttons["share-log"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "settings")
+        version.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["share-log"].waitForNonExistence(timeout: 10))
+    }
+
+    // MARK: - Helpers
+
+    private func viewfinder(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["viewfinder"]
+    }
+
+    private func waitForCaption(_ words: String, in app: XCUIApplication) {
+        let caption = app.staticTexts["caption"]
+        wait(for: [expectation(for: NSPredicate(format: "label == %@", words), evaluatedWith: caption)], timeout: 15)
+    }
+
+    /// Every test starts with fresh settings, so one that fails halfway cannot break the next.
+    private func launch(
+        _ arguments: String...,
+        largestText: Bool = false,
+        keepsChoices: Bool = false
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = arguments
+        if !keepsChoices { app.launchArguments.append("--fresh") }
+        if largestText {
+            app.launchArguments += [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            ]
+        }
         app.launch()
         return app
     }

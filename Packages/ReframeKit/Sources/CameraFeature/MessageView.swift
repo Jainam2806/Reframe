@@ -1,9 +1,12 @@
+import ReframeCore
 import SwiftUI
 
 /// One message in the middle of the screen, with at most one thing to do.
 struct MessageView: View {
     let message: PhaseMessage
     let action: (PhaseMessage.Action) -> Void
+
+    @Environment(\.palette) private var palette
 
     var body: some View {
         ScrollView {
@@ -14,15 +17,16 @@ struct MessageView: View {
                     .padding(.bottom, 8)
                     .accessibilityHidden(true)
                 Text(message.title)
-                    .font(.title2.weight(.semibold))
+                    .font(.title2.bold())
+                    .foregroundStyle(Color(palette.ink))
                     .accessibilityAddTraits(.isHeader)
                 Text(message.detail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(palette.quietInk))
                 if let button = message.button {
                     Button(button.label) { action(button.action) }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Color(palette.onSignal))
                         .padding(.top, 16)
                 }
             }

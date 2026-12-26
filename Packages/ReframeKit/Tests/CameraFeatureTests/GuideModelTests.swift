@@ -1,0 +1,117 @@
+import Foundation
+import ReframeCore
+import Testing
+
+@testable import CameraFeature
+
+@MainActor
+@Suite("Guide")
+struct GuideModelTests {
+    private func store() throws -> PreferencesStore {
+        PreferencesStore(defaults: try #require(UserDefaults(suiteName: "guide-\(UUID().uuidString)")))
+    }
+
+    /// Plays a fixed list and ends.
+    private struct Playlist: SceneSource, GravitySource {
+        var scenes: [SceneReading] = []
+        var gravity: [Gravity] = []
+
+        func setHold(_ hold: DeviceHold) {}
+
+        func readings() -> AsyncStream<SceneReading> {
+            AsyncStream { continuation in
+                for scene in scenes { continuation.yield(scene) }
+                continuation.finish()
+            }
+        }
+
+        func readings() -> AsyncStream<Gravity> {
+            AsyncStream { continuation in
+                for reading in gravity { continuation.yield(reading) }
+                continuation.finish()
+            }
+        }
+    }
+
+    @Test("follows the way the phone is held")
+    func gravity() async throws {
+        let source = Playlist(gravity: [Gravity(x: 0, y: -1, z: 0), Gravity(x: -1, y: 0, z: 0)])
+        let model = GuideModel(gravity: source, scene: source, store: try store())
+        await model.followGravity()
+        #expect(model.hold == .landscapeLeft)
+        #expect(model.level == .horizon(tilt: 0))
+        #expect(model.isLevel)
+    }
+
+    @Test("gives advice while it watches and clears it afterwards", .timeLimit(.minutes(1)))
+    func scene() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource(), store: try store())
+        let watching = Task { await model.followScene() }
+        while model.guidance.advice == nil { await Task.yield() }
+        #expect(model.guidance.subject != nil)
+
+        watching.cancel()
+        await watching.value
+        #expect(model.guidance == .nothing)
+    }
+
+    @Test("lights up when the subject is in the right place", .timeLimit(.minutes(1)))
+    func linedUp() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource.linedUp, store: try store())
+        let watching = Task { await model.followScene() }
+        while !model.guidance.isAligned { await Task.yield() }
+        watching.cancel()
+        await watching.value
+    }
+
+    @Test("clears advice when the pictures stop coming", .timeLimit(.minutes(1)))
+    func silence() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: OneLook(), store: try store())
+        let watching = Task { await model.followScene() }
+        while model.guidance.advice == nil { await Task.yield() }
+        while model.guidance != .nothing { try await Task.sleep(for: .seconds(0.05)) }
+        watching.cancel()
+        await watching.value
+    }
+
+    @Test("a crooked phone is not the moment, and guidance off means no words", .timeLimit(.minutes(1)))
+    func crooked() async throws {
+        let tilted = Playlist(gravity: Array(repeating: Gravity(x: sin(0.08), y: -cos(0.08), z: 0), count: 20))
+        let model = GuideModel(gravity: tilted, scene: SimulatedSceneSource.linedUp, store: try store())
+        await model.followGravity()
+        let watching = Task { await model.followScene() }
+        while model.guidance.subject == nil { await Task.yield() }
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(!model.guidance.isAligned)
+        #expect(model.caption == GuidanceWords.straighten)
+        model.preferences.showsGuidance = false
+        #expect(model.caption == nil)
+        watching.cancel()
+        await watching.value
+    }
+
+    /// Sees one thing and then nothing more, like a phone that got too hot.
+    private struct OneLook: SceneSource {
+        func setHold(_ hold: DeviceHold) {}
+
+        func readings() -> AsyncStream<SceneReading> {
+            AsyncStream { continuation in
+                let person = FrameRect(x: 0.1, y: 0.2, width: 0.25, height: 0.7)
+                continuation.yield(SceneReading(time: 0, bodies: [person]))
+            }
+        }
+    }
+
+    @Test("remembers choices")
+    func preferences() throws {
+        let store = try store()
+        let model = GuideModel(gravity: Playlist(), scene: Playlist(), store: store)
+        model.preferences.grid = .centre
+        model.preferences.showsGuidance = false
+        model.preferences.showsLevel = false
+        let next = GuideModel(gravity: Playlist(), scene: Playlist(), store: store)
+        #expect(next.preferences.grid == .centre)
+        #expect(!next.preferences.showsGuidance)
+        #expect(!next.preferences.showsLevel)
+    }
+}

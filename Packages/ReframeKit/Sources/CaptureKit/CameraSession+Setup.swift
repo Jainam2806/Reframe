@@ -1,0 +1,123 @@
+@preconcurrency import AVFoundation
+import ReframeCore
+
+/// Choosing a camera and connecting it.
+extension CameraSession {
+    func configure() throws(CameraError) {
+        guard let device = Self.bestCamera(on: .back) else { throw .noCamera }
+
+        // One commit for everything, because each one delays the first picture.
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+
+        session.sessionPreset = .photo
+        try use(device)
+        guard session.canAddOutput(photoOutput) else { throw .cannotConfigure }
+        session.addOutput(photoOutput)
+        preparePhotoOutput(for: device)
+        addFrameOutput()
+    }
+
+    /// Small frames for the guidance. Without them the camera still takes photos, so a refusal is no error.
+    private func addFrameOutput() {
+        guard session.canAddOutput(frameOutput) else { return }
+        frameOutput.alwaysDiscardsLateVideoFrames = true
+        frameOutput.setSampleBufferDelegate(relay, queue: frameQueue)
+        session.addOutput(frameOutput)
+        // The picture comes first. Guidance can start a moment later.
+        if frameOutput.isDeferredStartSupported { frameOutput.isDeferredStartEnabled = true }
+    }
+
+    /// Frames for one listener. Nothing is copied or kept while nobody listens.
+    public nonisolated func frames() -> AsyncStream<VideoFrame> { relay.frames() }
+
+    /// Seconds between two frames, or nil to pause them.
+    public nonisolated func setAnalysisInterval(_ interval: Double?) { relay.setInterval(interval) }
+
+    func use(_ device: AVCaptureDevice) throws(CameraError) {
+        guard let input = try? AVCaptureDeviceInput(device: device) else { throw .cannotConfigure }
+        let previous = self.input
+        if let previous { session.removeInput(previous) }
+        guard session.canAddInput(input) else {
+            if let previous, session.canAddInput(previous) { session.addInput(previous) }
+            throw .cannotConfigure
+        }
+        session.addInput(input)
+        self.input = input
+        followRotation(of: device)
+        startAtMainLens(device)
+    }
+
+    /// Prefers a multi-lens camera, so zooming moves between lenses smoothly.
+    static func bestCamera(on side: CameraSide) -> AVCaptureDevice? {
+        AVCaptureDevice.DiscoverySession(
+            deviceTypes: [
+                .builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera,
+                .builtInUltraWideCamera,
+            ],
+            mediaType: .video,
+            position: side == .back ? .back : .front
+        ).devices.first
+    }
+
+    func preparePhotoOutput(for device: AVCaptureDevice) {
+        photoOutput.maxPhotoQualityPrioritization = .quality
+        if let size = Self.photoSize(for: device) { photoOutput.maxPhotoDimensions = size }
+        // Shots are taken from just before the press, may overlap, and finish processing in Photos.
+        if photoOutput.isResponsiveCaptureSupported { photoOutput.isResponsiveCaptureEnabled = true }
+        if photoOutput.isFastCapturePrioritizationSupported { photoOutput.isFastCapturePrioritizationEnabled = true }
+        updateDeferredDelivery()
+    }
+
+    /// Photos finishes quick versions later, but only when Reframe may add them.
+    func updateDeferredDelivery() {
+        let isPossible = photoOutput.isAutoDeferredPhotoDeliverySupported && canFinishPhotosLater()
+        if photoOutput.isAutoDeferredPhotoDeliveryEnabled != isPossible {
+            photoOutput.isAutoDeferredPhotoDeliveryEnabled = isPossible
+        }
+    }
+
+    /// 24 megapixels where the camera offers it, like Apple's own app. 48 would double the file for little gain.
+    private static func photoSize(for device: AVCaptureDevice) -> CMVideoDimensions? {
+        let sizes = device.activeFormat.supportedMaxPhotoDimensions
+        func pixels(_ size: CMVideoDimensions) -> Int { Int(size.width) * Int(size.height) }
+        let sensible = sizes.filter { pixels($0) <= 26_000_000 }
+        return (sensible.isEmpty ? sizes : sensible).max { pixels($0) < pixels($1) }
+    }
+
+    /// The screen never turns, so each camera has one fixed angle on it.
+    ///
+    /// The back sensors lie on their side. Some front sensors stand upright, so for those the system has to say.
+    private func followRotation(of device: AVCaptureDevice) {
+        let shown = session.connections.first { $0.videoPreviewLayer != nil }
+        let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: shown?.videoPreviewLayer)
+        self.rotation = rotation
+        uprightAngle =
+            device.position == .front && shown != nil ? Double(rotation.videoRotationAngleForHorizonLevelPreview) : 90
+        if let shown, shown.isVideoRotationAngleSupported(uprightAngle) { shown.videoRotationAngle = uprightAngle }
+        relay.setCamera(side: device.position == .front ? .front : .back, angle: uprightAngle)
+    }
+
+    private func startAtMainLens(_ device: AVCaptureDevice) {
+        let factor = CGFloat(Self.mainLensFactor(of: device))
+        // A failed lock only means the view starts wider than usual, so the camera still opens.
+        withLock(on: device) { $0.videoZoomFactor = min(factor, $0.maxAvailableVideoZoomFactor) }
+    }
+
+    static func mainLensFactor(of device: AVCaptureDevice) -> Double {
+        LensZoom.mainLensFactor(
+            startsAtUltraWide: startsAtUltraWide(device),
+            switchOverFactors: device.virtualDeviceSwitchOverVideoZoomFactors.map(\.doubleValue)
+        )
+    }
+
+    static func startsAtUltraWide(_ device: AVCaptureDevice) -> Bool {
+        device.constituentDevices.first?.deviceType == .builtInUltraWideCamera
+    }
+
+    func withLock(on device: AVCaptureDevice, _ change: (AVCaptureDevice) -> Void) {
+        guard (try? device.lockForConfiguration()) != nil else { return }
+        change(device)
+        device.unlockForConfiguration()
+    }
+}
