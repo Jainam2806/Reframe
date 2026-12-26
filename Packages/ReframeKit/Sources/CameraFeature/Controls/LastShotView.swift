@@ -1,28 +1,121 @@
+import CoreTransferable
 import ImageIO
 import ReframeCore
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
-/// The last photo over the whole screen: the small version at once, the sharp one a moment later.
+/// The last photo over the whole screen, and the way to share it in the shape a post needs.
 struct LastShotView: View {
-    let shot: CapturedPhoto
+    let shot: TakenPhoto
+    let finisher: (any PhotoFinishing)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
-    @State private var sharp: UIImage?
+    @State private var image: UIImage?
+    @State private var shape = PhotoShape.original
+    @State private var border = PhotoBorder.none
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Color(palette.body).ignoresSafeArea()
-            if let image = sharp ?? shot.thumbnail.flatMap({ UIImage(data: $0.data) }) {
-                ZoomablePhoto(image: image).ignoresSafeArea()
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                if let image = image ?? UIImage(data: shot.quickData) {
+                    ZoomablePhoto(image: image)
+                }
+                IconButton(title: "Close", symbol: "xmark") { dismiss() }
+                    .environment(\.isOverPicture, true)
+                    .padding(8)
             }
-            IconButton(title: "Close", symbol: "xmark") { dismiss() }
-                .environment(\.isOverPicture, true)
-                .padding(8)
+            if finisher != nil { tray }
         }
+        .background { Color(palette.body).ignoresSafeArea() }
         .accessibilityAction(.escape) { dismiss() }
-        .task { sharp = await ScreenImage.decode(shot.file.data, longestSide: 2_800) }
+        .onAppear { border = shot.finish.border }
+        .task(id: finish) {
+            // The version for the screen: large enough to zoom in, small enough to be quick.
+            let data = await finisher?.version(of: shot.photo.file.data, as: finish, longestSide: 2_800)
+            let next = await ScreenImage.decode(data ?? shot.photo.file.data, longestSide: 2_800)
+            if !Task.isCancelled { image = next }
+        }
+    }
+
+    private var finish: PhotoFinish {
+        var finish = shot.finish
+        finish.shape = shape
+        finish.border = border
+        return finish
+    }
+
+    private var tray: some View {
+        VStack(spacing: 14) {
+            Picker("Shape", selection: $shape) {
+                Text("Full").tag(PhotoShape.original)
+                Text("4:5").tag(PhotoShape.portrait)
+                Text("1:1").tag(PhotoShape.square)
+                Text("9:16").tag(PhotoShape.story)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("shape")
+            HStack {
+                Menu {
+                    Picker("Border", selection: $border) {
+                        ForEach(PhotoBorder.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                } label: {
+                    Label(border.name, systemImage: "square.inset.filled")
+                        .frame(minHeight: Metrics.target)
+                }
+                .accessibilityLabel("Border")
+                .accessibilityValue(border.name)
+                .accessibilityIdentifier("border")
+                Spacer()
+                if let finisher {
+                    ShareLink(
+                        item: SharedPhoto(original: shot.photo.file.data, finish: finish, finisher: finisher),
+                        preview: SharePreview("Photo", image: Image(uiImage: image ?? UIImage()))
+                    ) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 8)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .foregroundStyle(Color(palette.onSignal))
+                    .accessibilityIdentifier("share")
+                }
+            }
+        }
+        .padding(16)
+        .sensoryFeedback(.selection, trigger: finish)
+    }
+}
+
+extension PhotoBorder {
+    var name: String {
+        switch self {
+        case .none: String(localized: "No border")
+        case .white: String(localized: "White border")
+        case .black: String(localized: "Black border")
+        case .film: String(localized: "Film strip")
+        }
+    }
+}
+
+/// Made in full size only when an app takes it, so the share sheet opens at once.
+private struct SharedPhoto: Transferable {
+    let original: Data
+    let finish: PhotoFinish
+    let finisher: any PhotoFinishing
+
+    private struct NotFinished: Error {}
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .heic) { photo in
+            let data = await photo.finisher.version(of: photo.original, as: photo.finish, longestSide: nil)
+            guard let data else { throw NotFinished() }
+            return data
+        }
+        .suggestedFileName("Reframe.heic")
     }
 }
 

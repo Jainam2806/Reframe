@@ -64,6 +64,8 @@ public protocol PhotoCamera: CameraService {
     func zoom(toFactor factor: Double, smoothly: Bool) async
     /// Focuses and sets the brightness for a place on the portrait screen, or goes back to automatic for nil.
     func focus(at point: FramePoint?, locked: Bool) async
+    /// Photos with a look are finished right away, so the camera has to deliver the whole photo at once.
+    func prepareToFinishPhotos(_ isOn: Bool) async
     func takePhoto(flash: FlashSetting) async throws(CaptureError) -> CapturedPhoto
 }
 

@@ -1,3 +1,4 @@
+import Foundation
 import ReframeCore
 import Testing
 
@@ -33,6 +34,28 @@ struct ShootingModelTests {
         #expect(model.lastShot != nil)
         #expect(model.problem == nil)
         #expect(model.canShoot)
+    }
+
+    /// Puts a mark on a photo instead of a look.
+    private struct Marker: PhotoFinishing {
+        func version(of original: Data, as finish: PhotoFinish, longestSide: Double?) async -> Data? {
+            Data(finish.look.id.utf8)
+        }
+    }
+
+    @Test("a photo with a look is saved together with its original")
+    func look() async throws {
+        try await camera.start()
+        let model = ShootingModel(camera: camera, saver: saver, finisher: Marker())
+        let finish = PhotoFinish(look: FilmLook.all[1])
+        await model.prepare(for: finish)
+        #expect(await camera.finishesPhotos)
+        await model.shoot(as: finish)
+        #expect(await saver.saved.count == 1)
+        #expect(await saver.finishes.map(\.look.id) == ["highland"])
+
+        await model.shoot()
+        #expect(await saver.finishes.count == 1, "without a look nothing is made")
     }
 
     @Test("a photo that cannot be saved is still shown, with the reason")

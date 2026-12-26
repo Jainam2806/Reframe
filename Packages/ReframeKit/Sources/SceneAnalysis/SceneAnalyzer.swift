@@ -91,17 +91,3 @@ extension FrameRect {
         self.init(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
     }
 }
-
-extension CGImagePropertyOrientation {
-    /// How a raw frame has to be turned for the way the phone is held. The front camera shows a mirror picture.
-    init(hold: DeviceHold, side: CameraSide, angle: Double) {
-        let isMirrored = side == .front
-        self =
-            switch SensorMap.quarterTurns(angle: angle, hold: hold, isMirrored: isMirrored) {
-            case 1: isMirrored ? .leftMirrored : .right
-            case 2: isMirrored ? .downMirrored : .down
-            case 3: isMirrored ? .rightMirrored : .left
-            default: isMirrored ? .upMirrored : .up
-            }
-    }
-}

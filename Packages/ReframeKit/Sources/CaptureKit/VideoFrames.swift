@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import ImageIO
 import ReframeCore
 import Synchronization
 
@@ -14,9 +15,25 @@ public struct VideoFrame: @unchecked Sendable {
     public let angle: Double
     /// The zoom it was taken with, 1 for the main lens.
     public let zoom: Double
+
+    /// How the raw frame has to be turned for the way the phone is held. The front camera shows a mirror picture.
+    public func orientation(for hold: DeviceHold) -> CGImagePropertyOrientation {
+        let isMirrored = side == .front
+        return switch SensorMap.quarterTurns(angle: angle, hold: hold, isMirrored: isMirrored) {
+        case 1: isMirrored ? .leftMirrored : .right
+        case 2: isMirrored ? .downMirrored : .down
+        case 3: isMirrored ? .rightMirrored : .left
+        default: isMirrored ? .upMirrored : .up
+        }
+    }
 }
 
-/// Passes camera frames to one listener at a time, and only as many as it can use.
+/// Who wants frames: the guidance now and then, the screen every one of them.
+public enum FramePurpose: Hashable, Sendable, CaseIterable {
+    case analysis, display
+}
+
+/// Passes camera frames to one listener for each purpose, and only as many as it can use.
 final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, Sendable {
     private struct Listener {
         let number: Int
@@ -30,9 +47,9 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     }
 
     private struct State {
-        var listener: Listener?
+        var listeners: [FramePurpose: Listener] = [:]
         var count = 0
-        var lastTime = -Double.infinity
+        var lastAnalysis = -Double.infinity
         var interval: Double? = AnalysisPace.interval(at: .normal)
         var camera = Camera()
     }
@@ -44,26 +61,26 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         self.telemetry = telemetry
     }
 
-    func frames() -> AsyncStream<VideoFrame> {
+    func frames(for purpose: FramePurpose) -> AsyncStream<VideoFrame> {
         // Only the newest frame waits. Advice about an old one would be wrong.
         let (stream, continuation) = AsyncStream<VideoFrame>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let (number, previous) = state.withLock { state in
-            let previous = state.listener
+            let previous = state.listeners[purpose]
             state.count += 1
-            state.listener = Listener(number: state.count, continuation: continuation)
+            state.listeners[purpose] = Listener(number: state.count, continuation: continuation)
             return (state.count, previous)
         }
         // Outside the lock, because finishing a stream calls its handler below, which takes the lock itself.
         previous?.continuation.finish()
         continuation.onTermination = { [weak self] _ in
             self?.state.withLock { state in
-                if state.listener?.number == number { state.listener = nil }
+                if state.listeners[purpose]?.number == number { state.listeners[purpose] = nil }
             }
         }
         return stream
     }
 
-    /// Seconds between frames, or nil to send none.
+    /// Seconds between two frames for the guidance, or nil to send it none.
     func setInterval(_ interval: Double?) {
         state.withLock { $0.interval = interval }
     }
@@ -80,24 +97,28 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         telemetry.frameArrived()
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        let target = state.withLock { state -> (AsyncStream<VideoFrame>.Continuation, Camera)? in
+        let (listeners, camera) = state.withLock { state in
+            var ready: [Listener] = []
+            if let screen = state.listeners[.display] { ready.append(screen) }
             // A little slack, or a 30 fps camera would skip every other wanted frame.
-            guard let listener = state.listener, let interval = state.interval,
-                time - state.lastTime >= interval * 0.9 || time < state.lastTime
-            else { return nil }
-            state.lastTime = time
-            return (listener.continuation, state.camera)
+            if let guide = state.listeners[.analysis], let interval = state.interval,
+                time - state.lastAnalysis >= interval * 0.9 || time < state.lastAnalysis
+            {
+                state.lastAnalysis = time
+                ready.append(guide)
+            }
+            return (ready, state.camera)
         }
-        guard let (continuation, camera) = target else { return }
+        guard !listeners.isEmpty else { return }
         let device = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device
-        continuation.yield(
-            VideoFrame(
-                pixels: pixels,
-                time: time,
-                side: camera.side,
-                angle: camera.angle,
-                zoom: (device.map { Double($0.videoZoomFactor) } ?? camera.mainLensFactor) / camera.mainLensFactor
-            )
+        let factor = device.map { Double($0.videoZoomFactor) } ?? camera.mainLensFactor
+        let frame = VideoFrame(
+            pixels: pixels,
+            time: time,
+            side: camera.side,
+            angle: camera.angle,
+            zoom: factor / camera.mainLensFactor
         )
+        for listener in listeners { listener.continuation.yield(frame) }
     }
 }

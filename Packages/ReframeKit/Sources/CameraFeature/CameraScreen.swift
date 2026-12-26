@@ -37,7 +37,7 @@ public struct CameraScreen<Preview: View>: View {
             Color(palette.body).ignoresSafeArea()
             // Always there, even while hidden: the picture has to be connected before the camera starts.
             RingLook(guide: guide, shooting: shooting, isLive: isLive, version: version) {
-                preview
+                preview.environment(\.filmLook, guide.preferences.look)
             } notice: {
                 pauseNotice
             }
@@ -56,7 +56,7 @@ public struct CameraScreen<Preview: View>: View {
         .task(id: guide.spokenLine) { await announceAdvice() }
         .onCameraCaptureEvent(isEnabled: isLive && !shooting.isCovered) { event in
             // The volume buttons and Camera Control take photos too.
-            if event.phase == .ended { Task { await shooting.shoot() } }
+            if event.phase == .ended { Task { await shooting.shoot(as: guide.finish()) } }
         }
         .problemAlert(shooting: shooting) { perform(.openSettings) }
         .task(id: scenePhase) {

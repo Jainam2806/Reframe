@@ -33,6 +33,40 @@ struct PhotoOutboxTests {
         #expect(Set(outbox.waiting().map(\.kind)) == [.photo, .proxy])
     }
 
+    @Test("a photo remembers its look until it is developed")
+    func remembersTheLook() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outbox = PhotoOutbox(folder: folder)
+        let finish = PhotoFinish(
+            look: FilmLook.all[2],
+            border: .film,
+            stamp: "24 12 26",
+            subject: FrameRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4)
+        )
+        _ = try outbox.add(PhotoFile(data: Data([1])), finish: finish)
+        let waiting = outbox.waiting()
+        #expect(waiting.count == 1)
+        #expect(waiting.first?.finish == finish)
+        outbox.remove(try #require(waiting.first))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @Test("the finished version travels with its original")
+    func finished() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outbox = PhotoOutbox(folder: folder)
+        let plain = try outbox.add(PhotoFile(data: Data([1])))
+        let item = try outbox.attach(Data([2]), to: try outbox.add(PhotoFile(data: Data([3]))))
+        let waiting = PhotoOutbox(folder: folder).waiting()
+        #expect(waiting.count == 2, "a finished version is not a photo of its own")
+        #expect(waiting.compactMap(\.finished).count == 1)
+        #expect(try Data(contentsOf: try #require(item.finished)) == Data([2]))
+        outbox.remove(item)
+        #expect(outbox.waiting() == [plain])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
+    }
+
     @Test("ignores files that are not shots")
     func ignoresOthers() throws {
         defer { try? FileManager.default.removeItem(at: folder) }

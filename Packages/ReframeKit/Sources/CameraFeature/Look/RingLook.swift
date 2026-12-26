@@ -16,6 +16,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     @Environment(\.palette) private var palette
     @State private var isShowingLastShot = false
     @State private var isShowingSettings = false
+    @State private var isShowingLooks = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,10 +31,15 @@ struct RingLook<Picture: View, Notice: View>: View {
         // Two fingers, two taps: a photo from anywhere on the screen with VoiceOver.
         .accessibilityAction(.magicTap) { shoot() }
         .fullScreenCover(isPresented: $isShowingLastShot) {
-            if let shot = shooting.lastShot { LastShotView(shot: shot) }
+            if let shot = shooting.lastShot {
+                LastShotView(shot: shot, finisher: shooting.finisher)
+            }
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(guide: guide, version: version, telemetry: guide.telemetry)
+        }
+        .task(id: guide.finish().look.id + guide.preferences.border.rawValue + guide.preferences.stamp.rawValue) {
+            await shooting.prepare(for: guide.finish())
         }
         .onChange(of: isShowingSettings || isShowingLastShot) { _, isCovered in shooting.isCovered = isCovered }
     }
@@ -47,6 +53,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             .overlay { GuidanceOverlay(state: guide.guidance, hold: guide.hold) }
             .overlay(alignment: .top) { topControls }
             .overlay(alignment: .bottomLeading) { measurements }
+            .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
             .overlay { turnedWords }
             .overlay { notice }
             .aspectRatio(3 / 4, contentMode: .fit)
@@ -69,6 +76,9 @@ struct RingLook<Picture: View, Notice: View>: View {
                     .transition(.opacity)
                 Spacer()
             }
+            IconButton(title: "Looks", symbol: "camera.filters", hold: guide.hold) { isShowingLooks.toggle() }
+                .accessibilityValue(guide.preferences.look.name)
+                .accessibilityIdentifier("looks")
             GuidanceButton(isOn: guide.preferences.showsGuidance, hold: guide.hold) {
                 guide.preferences.showsGuidance.toggle()
                 guide.tell(guide.preferences.showsGuidance ? "Guidance on" : "Guidance off")
@@ -76,6 +86,16 @@ struct RingLook<Picture: View, Notice: View>: View {
         }
         .padding(12)
         .environment(\.isOverPicture, true)
+    }
+
+    @ViewBuilder private var looks: some View {
+        if isShowingLooks {
+            LookStrip(selection: guide.preferences.look, hold: guide.hold) { look in
+                guide.preferences.look = look
+                guide.tell(look.name)
+            }
+            .transition(.opacity)
+        }
     }
 
     @ViewBuilder private var measurements: some View {
@@ -161,8 +181,10 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     private var controls: some View {
         HStack {
-            LastShotButton(shot: shooting.lastShot, hold: guide.hold) { isShowingLastShot = true }
-                .frame(maxWidth: .infinity)
+            LastShotButton(shot: shooting.lastShot, finisher: shooting.finisher, hold: guide.hold) {
+                isShowingLastShot = true
+            }
+            .frame(maxWidth: .infinity)
             ShutterRing(guide: guide, isEnabled: isLive && shooting.canShoot, action: shoot)
             IconButton(title: "Switch camera", symbol: "arrow.triangle.2.circlepath", hold: guide.hold) {
                 Task { await shooting.switchSide() }
@@ -176,5 +198,5 @@ struct RingLook<Picture: View, Notice: View>: View {
         .accessibilitySortPriority(1)
     }
 
-    private func shoot() { Task { await shooting.shoot() } }
+    private func shoot() { Task { await shooting.shoot(as: guide.finish()) } }
 }

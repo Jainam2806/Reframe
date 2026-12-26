@@ -24,7 +24,14 @@ struct GridTests {
         defer { defaults.removePersistentDomain(forName: name) }
 
         #expect(PreferencesStore(defaults: defaults).load() == CameraPreferences())
-        let chosen = CameraPreferences(grid: .golden, showsGuidance: false, showsDebug: true)
+        let chosen = CameraPreferences(
+            grid: .golden,
+            showsGuidance: false,
+            look: FilmLook.all[2],
+            border: .film,
+            stamp: .yearFirst,
+            showsDebug: true
+        )
         PreferencesStore(defaults: defaults).save(chosen)
         #expect(PreferencesStore(defaults: defaults).load() == chosen)
 

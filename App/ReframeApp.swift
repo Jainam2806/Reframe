@@ -3,8 +3,10 @@ import CaptureKit
 import MotionKit
 import PhotoLibrary
 import ReframeCore
+import RenderKit
 import SceneAnalysis
 import SwiftUI
+import UIKit
 
 /// Creates the real services and hands them to the camera screen. Nothing else in the app knows which ones run.
 @main
@@ -28,16 +30,23 @@ struct ReframeApp: App {
                 )
             )
             _shooting = State(
-                initialValue: ShootingModel(camera: camera, saver: SimulatedPhotoSaver(launchArguments: arguments))
+                initialValue: ShootingModel(
+                    camera: camera,
+                    saver: SimulatedPhotoSaver(launchArguments: arguments),
+                    finisher: PhotoFinisher()
+                )
             )
         }
 
-        private var picture: some View { SimulatedScene() }
+        private var picture: some View { StillLookPreview { SimulatedScene() } }
     #else
         private let camera: CameraSession
 
         init() {
             let telemetry = Telemetry()
+            let finisher = PhotoFinisher {
+                await MainActor.run { UIApplication.shared.applicationState == .background }
+            }
             let camera = CameraSession(telemetry: telemetry) { PhotoKeeper.isAllowedNow }
             self.camera = camera
             _model = State(initialValue: CameraModel(camera: camera))
@@ -49,13 +58,14 @@ struct ReframeApp: App {
                 )
             )
             _shooting = State(
-                initialValue: ShootingModel(camera: camera, saver: PhotoKeeper()) {
+                initialValue: ShootingModel(camera: camera, saver: PhotoKeeper(finisher: finisher), finisher: finisher)
+                {
                     BackgroundTime.begin("Saving a photo")
                 }
             )
         }
 
-        private var picture: some View { CameraPreview(source: camera.preview) }
+        private var picture: some View { LivePicture(camera: camera) }
     #endif
 
     var body: some Scene {

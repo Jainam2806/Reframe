@@ -12,7 +12,7 @@ public struct FramePoint: Equatable, Sendable {
 }
 
 /// An area of a picture in the same 0 to 1 units. It may reach outside the picture.
-public struct FrameRect: Equatable, Sendable {
+public struct FrameRect: Codable, Equatable, Sendable {
     public var x: Double
     public var y: Double
     public var width: Double

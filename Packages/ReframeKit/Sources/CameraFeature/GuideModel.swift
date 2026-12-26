@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import ReframeCore
 
@@ -90,6 +91,22 @@ public final class GuideModel {
         self.store = store
         self.telemetry = telemetry
         preferences = store.load()
+    }
+
+    /// What to do with a photo that is taken now.
+    func finish(at date: Date = .now) -> PhotoFinish {
+        PhotoFinish(
+            look: preferences.look,
+            border: preferences.border,
+            stamp: DateStamp.text(for: date, style: preferences.stamp),
+            subject: subjectInThePhoto
+        )
+    }
+
+    /// The front camera shows a mirror picture and saves the real one.
+    private var subjectInThePhoto: FrameRect? {
+        guard let subject = guidance.subject, guidance.side == .front else { return guidance.subject }
+        return FrameRect(x: 1 - subject.maxX, y: subject.y, width: subject.width, height: subject.height)
     }
 
     /// Follows the way the phone is held until the calling task is cancelled.

@@ -7,7 +7,7 @@ Updated with every pull request that changes it.
 | Foundations | Built. The install on a real iPhone is waiting. |
 | v0.1 Guided camera | Built: guidance, Ring screen, grids, level, lenses, focus, flash, both cameras and saving to Photos. Waiting for a score on test photos and for a real iPhone. |
 | v0.2 Subject tracking | Built: tap someone or something to follow them, pets, zoom from the words. Waiting for a real iPhone. |
-| v0.3 Looks and sharing | Later |
+| v0.3 Looks and sharing | Built: five looks, borders, date stamp, shapes for posting. Waiting for a real iPhone. |
 | v0.4 Product mode | Later |
 | v0.5 Smarter suggestions | Later |
 

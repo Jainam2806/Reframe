@@ -85,6 +85,10 @@ public actor SimulatedCamera: PhotoCamera {
         return CapturedPhoto(file: PhotoFile(data: SimulatedPhoto.data(number: photosTaken)))
     }
 
+    public private(set) var finishesPhotos = false
+
+    public func prepareToFinishPhotos(_ isOn: Bool) { finishesPhotos = isOn }
+
     public func failShots() { failsToShoot = true }
 
     public func change(permission: CameraPermission) { current = permission }
@@ -198,15 +202,17 @@ public struct SimulatedSceneSource: SceneSource {
 /// Remembers what it was asked to save.
 public actor SimulatedPhotoSaver: PhotoSaver {
     public private(set) var saved: [PhotoFile] = []
+    public private(set) var finishes: [PhotoFinish] = []
     private let error: PhotoSaveError?
 
     public init(error: PhotoSaveError? = nil) {
         self.error = error
     }
 
-    public func save(_ photo: PhotoFile) throws(PhotoSaveError) {
+    public func save(_ photo: PhotoFile, as finish: PhotoFinish?) async throws(PhotoSaveError) {
         if let error { throw error }
         saved.append(photo)
+        if let finish { finishes.append(finish) }
     }
 
     public func saveWaiting() -> Int { 0 }
