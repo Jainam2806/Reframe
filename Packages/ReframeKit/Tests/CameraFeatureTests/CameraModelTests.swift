@@ -1,0 +1,99 @@
+import ReframeCore
+import Testing
+
+@testable import CameraFeature
+
+@MainActor
+@Suite("Camera model")
+struct CameraModelTests {
+    @Test("opens straight into the live camera when allowed")
+    func opensLive() async {
+        let camera = SimulatedCamera(permission: .granted)
+        let model = CameraModel(camera: camera)
+        #expect(model.phase == .checking)
+
+        await model.activate()
+
+        #expect(model.phase == .live)
+        #expect(await camera.isRunning)
+    }
+
+    @Test("explains itself before the system prompt appears")
+    func explainsFirst() async {
+        let camera = SimulatedCamera(permission: .notAsked, answer: .granted)
+        let model = CameraModel(camera: camera)
+
+        await model.activate()
+        #expect(model.phase == .explainingPermission)
+        #expect(await camera.isRunning == false)
+
+        await model.continueToPermission()
+        #expect(model.phase == .live)
+    }
+
+    @Test("a no to the prompt leads to Settings, and allowing it there brings the camera back")
+    func recoversFromDenial() async {
+        let camera = SimulatedCamera(permission: .notAsked, answer: .denied)
+        let model = CameraModel(camera: camera)
+        await model.activate()
+        await model.continueToPermission()
+        #expect(model.phase == .blocked(.denied))
+
+        await model.deactivate()
+        await camera.change(permission: .granted)
+        await model.activate()
+        #expect(model.phase == .live)
+    }
+
+    @Test("the camera is off while the app is in the background")
+    func stopsInBackground() async {
+        let camera = SimulatedCamera()
+        let model = CameraModel(camera: camera)
+        await model.activate()
+        await model.deactivate()
+        #expect(await camera.isRunning == false)
+    }
+
+    @Test("a failed start offers another try")
+    func reportsFailure() async {
+        let model = CameraModel(camera: SimulatedCamera(startError: .cannotConfigure))
+        await model.activate()
+        #expect(model.phase == .failed(.cannotConfigure))
+        #expect(PhaseMessage(model.phase)?.button?.action == .tryAgain)
+    }
+
+    @Test("follows interruptions until the camera is done")
+    func followsInterruptions() async {
+        let camera = SimulatedCamera()
+        let model = CameraModel(camera: camera)
+        await model.activate()
+
+        camera.send.yield(.interrupted(.usedByAnotherApp))
+        camera.send.finish()
+        await model.followCamera()
+
+        #expect(model.phase == .interrupted(.usedByAnotherApp))
+    }
+}
+
+@Suite("Phase messages")
+struct PhaseMessageTests {
+    @Test("only a working camera goes without words", arguments: [CameraPhase.checking, .starting, .live])
+    func silentPhases(phase: CameraPhase) {
+        #expect(PhaseMessage(phase) == nil)
+    }
+
+    @Test(
+        "every problem says what happened and what to do",
+        arguments: [
+            CameraPhase.explainingPermission, .blocked(.denied), .blocked(.restricted),
+            .interrupted(.usedByAnotherApp), .interrupted(.sharingTheScreen), .interrupted(.tooHot),
+            .interrupted(.other), .failed(.noCamera), .failed(.cannotConfigure), .failed(.stoppedUnexpectedly),
+        ]
+    )
+    func explainedPhases(phase: CameraPhase) throws {
+        let message = try #require(PhaseMessage(phase))
+        #expect(!message.title.isEmpty)
+        #expect(!message.detail.isEmpty)
+    }
+}

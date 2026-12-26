@@ -8,6 +8,7 @@ excluded:
 disabled_rules:
   - trailing_comma
   - opening_brace
+  - static_over_final_class # layerClass has to stay a class property to be overridden
 opt_in_rules:
   - empty_count
   - fatal_error_message
@@ -15,4 +16,7 @@ opt_in_rules:
   - force_unwrapping
   - implicitly_unwrapped_optional
   - unhandled_throwing_task
+identifier_name:
+  # Coordinates read best as x and y.
+  excluded: [x, y]
 strict: true

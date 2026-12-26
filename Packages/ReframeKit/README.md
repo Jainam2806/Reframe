@@ -5,6 +5,8 @@ All of Reframe's real code, split into small modules. The app target only wires 
 | Module | What it holds | May import |
 | --- | --- | --- |
 | `ReframeCore` | Rules, state and value types | Swift only, no Apple UI or media frameworks |
+| `CaptureKit` | The real camera and its live picture | `ReframeCore`, AVFoundation |
+| `CameraFeature` | The camera screen, its model, and a stand-in camera for the simulator | `ReframeCore`, SwiftUI |
 
 Test the core on any computer with Swift installed:
 
