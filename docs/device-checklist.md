@@ -138,6 +138,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] Pick a portrait, a whole person at a third, two friends and a plate: Reframe leads to the same framing each time
 - [ ] A photo taken with another camera, and one that is only in iCloud, can be picked
 - [ ] A photo of a wall says "Can't copy this one" and changes nothing
+- [ ] Photograph a friend, tap "Same photo with me", hand over the phone and take their place: the other person needs no explanation, and both photos have the same framing
 - [ ] The small photo is out of the way, also held sideways, and large enough after a tap to copy the pose
 
 ## v0.3 Looks and sharing

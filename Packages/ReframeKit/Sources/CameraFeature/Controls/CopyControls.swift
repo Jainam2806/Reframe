@@ -40,6 +40,28 @@ struct CopyButton: View {
     }
 }
 
+/// For whoever took the photo and is not in it.
+struct TakeAgainButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Same photo with me", systemImage: "person.fill.badge.plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background { Ground().clipShape(.capsule) }
+                .frame(minHeight: Metrics.target)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityHint("Guides whoever holds the phone to the same framing, with you in it")
+        .accessibilityIdentifier("with-me")
+    }
+}
+
 /// The photo that is copied, small. A tap makes it larger, to look up the pose.
 struct CopiedPhotoView: View {
     let photo: CopiedPhoto

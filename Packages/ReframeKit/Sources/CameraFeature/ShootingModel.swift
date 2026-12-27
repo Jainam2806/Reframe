@@ -160,7 +160,7 @@ public final class ShootingModel {
         let photo: CapturedPhoto
         settling?.cancel()
         needsWholePhotos = !finish.changesNothing
-        let takenAt = places.here
+        let (takenAt, side) = (places.here, abilities.side)
         do {
             photo = try await camera.takePhoto(flash: abilities.hasFlash ? flash : .off, whole: needsWholePhotos)
         } catch {
@@ -170,7 +170,7 @@ public final class ShootingModel {
             return
         }
         inFlight -= 1
-        let shot = TakenPhoto(photo: photo, finish: finish, number: number)
+        let shot = TakenPhoto(photo: photo, finish: finish, number: number, side: side)
         // A press that came later can be finished first.
         roll.insert(shot, at: roll.firstIndex { $0.id > shot.id } ?? roll.endIndex)
         if roll.count > Self.longestRoll { roll.removeFirst() }

@@ -52,7 +52,10 @@ struct RingLook<Picture: View, Notice: View>: View {
                 start: roll.id,
                 finisher: shooting.finisher,
                 waitsForPhotos: shooting.waitsForPhotos
-            )
+            ) { shot in
+                openedRoll = nil
+                Task { await guide.handOver(shot) }
+            }
             .navigationTransition(.zoom(sourceID: ShotShelf.corner, in: shots))
         }
         .sheet(isPresented: $isShowingSettings) {
@@ -286,6 +289,7 @@ extension RingLook {
     fileprivate func openLastShot() {
         if let shot = shelf.resting?.shot ?? shooting.lastShot {
             openedRoll = OpenedRoll(id: shot.id, shots: shooting.roll)
+            guide.endHandOver()
         } else if let photos = URL(string: "photos-redirect://") {
             openURL(photos)
         }

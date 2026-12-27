@@ -20,9 +20,18 @@ struct LastShotView: View {
     @State private var isZoomed = false
     /// The picture for the share sheet, once it is ready.
     @State private var finished: (id: Int, image: UIImage)?
+    /// Takes the same photo again, for somebody who was behind the camera.
+    let takeAgain: (TakenPhoto) -> Void
 
     /// - Parameter start: The photo to begin with. The others are a swipe away.
-    init(shots: [TakenPhoto], start: Int, finisher: (any PhotoFinishing)?, waitsForPhotos: Bool = false) {
+    init(
+        shots: [TakenPhoto],
+        start: Int,
+        finisher: (any PhotoFinishing)?,
+        waitsForPhotos: Bool = false,
+        takeAgain: @escaping (TakenPhoto) -> Void
+    ) {
+        self.takeAgain = takeAgain
         self.shots = shots
         self.finisher = finisher
         self.waitsForPhotos = waitsForPhotos
@@ -91,6 +100,10 @@ struct LastShotView: View {
             }
             .accessibilityIdentifier("open-photos")
             Spacer()
+            if let shot, shot.finish.product == nil {
+                TakeAgainButton { takeAgain(shot) }
+                Spacer()
+            }
             IconButton(title: "Close", symbol: "xmark") { dismiss() }
         }
         .environment(\.isOverPicture, true)

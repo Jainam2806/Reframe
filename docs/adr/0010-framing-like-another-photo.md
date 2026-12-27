@@ -14,6 +14,7 @@ People often have a photo in mind. Rules for good framing cannot guess it, and a
 - **Whole people are compared by their height, others by their faces, and without a face by their shoulders.** A child then gets as large a place as the grown-up in the photo. When somebody turns away, their face is remembered from their body.
 - **Another shape sits inside the picture.** A square photo is matched in the middle of the taller picture, so that a square cut from it is the same.
 - **When there is no clear subject, Reframe says so** and changes nothing.
+- **"Same photo with me" uses the photo that was just taken.** Whoever gets the phone is guided to its framing, until the owner opens the photos again. A saved frame without anybody in it would not say how large a person should be, so a photo of an empty place is turned down.
 
 ## Consequences
 
