@@ -120,6 +120,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 
 ## v0.2 Subject tracking
 
+- [ ] Tap the words a few times on a walk: the reason is true each time, and can be read before it goes away
+- [ ] The same with VoiceOver: a double tap reads the reason once
 - [ ] Tap one of two friends: the corners stay on that one while both walk around
 - [ ] A friend from the waist up in front of a tall building or a mountain: no "Aim down" that cuts off its top
 - [ ] A friend on the left third looks out of the picture for two seconds: "Aim left" gives them room. The same with the phone held sideways, both ways round

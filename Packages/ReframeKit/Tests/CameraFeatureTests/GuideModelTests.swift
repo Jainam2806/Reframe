@@ -46,6 +46,29 @@ struct GuideModelTests {
         #expect(model.isLevel)
     }
 
+    @Test("a tap shows the reason in the place of the advice, and a second one takes it away", .timeLimit(.minutes(1)))
+    func explains() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource(), store: try store())
+        #expect(model.explain() == nil, "there is no advice yet")
+        let watching = Task { await model.followScene() }
+        while model.guidance.advice == nil { await Task.yield() }
+        let advice = model.caption
+        let reason = try #require(model.explain(for: .seconds(60)))
+        #expect(model.caption == reason)
+        #expect(reason != advice)
+        model.explain()
+        #expect(model.caption == advice)
+
+        // It goes away by itself, and never stays behind when the advice is gone.
+        model.explain(for: .milliseconds(20))
+        while model.caption != advice { try await Task.sleep(for: .milliseconds(5)) }
+        model.explain(for: .seconds(60))
+        watching.cancel()
+        await watching.value
+        #expect(model.caption != reason)
+        #expect(model.reason == nil)
+    }
+
     @Test("gives advice while it watches and clears it afterwards", .timeLimit(.minutes(1)))
     func scene() async throws {
         let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource(), store: try store())

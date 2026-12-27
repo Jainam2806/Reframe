@@ -10,7 +10,7 @@ You look at your subject, not at an interface. So guidance has to work from the 
 2. **Light at the edge of the picture** glows on the side to move toward, with a solid bar that a sunset cannot swallow. You catch it while looking at the subject, so nobody has to look down at the shutter.
 3. **Your hand knows.** Light ticks come while the framing gets better, and one clear tap with a lit border says "now".
 4. **One short word** next to the ring: "Aim left", "Step closer", "Hold still", "Now". One move at a time.
-5. **The words are a button when the zoom can help.** "Step closer" and "Zoom out" can be tapped, for people at a railing.
+5. **The words are a button.** When the zoom can help, a tap on "Step closer" or "Zoom out" zooms, for people at a railing. Otherwise a tap shows the reason in the same place for three seconds, such as "Feet are cut off".
 6. **A thin frame in the picture** shows what the better photo would hold. When it is right, that same frame grows to the edge and lights up.
 7. **The moment it lines up is an event.** The marks snap inward and send one ring out. It is the only thing in the guidance that bounces.
 

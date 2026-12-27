@@ -47,7 +47,7 @@ public final class GuideModel {
     /// The one line of words to show now.
     var caption: String? {
         guard preferences.showsGuidance else { return notice }
-        return notice ?? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) ?? hint
+        return notice ?? shownReason ?? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
 
     /// The same for VoiceOver, which reads button changes by itself.
@@ -55,6 +55,9 @@ public final class GuideModel {
         guard preferences.showsGuidance else { return nil }
         return GuidanceWords.spoken(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
+
+    var explanation: Explanation?
+    @ObservationIgnored var explanationEnd: Task<Void, Never>?
 
     /// What to do when nothing is found, for people who have not seen the guidance work yet.
     var hint: String? {
@@ -67,7 +70,7 @@ public final class GuideModel {
     @ObservationIgnored private var nothingSince: ContinuousClock.Instant?
 
     /// True while straightening the phone is the thing to do.
-    private var isStraightening: Bool { preferences.showsGuidance && guidance.advice == nil && asksToStraighten }
+    var isStraightening: Bool { preferences.showsGuidance && guidance.advice == nil && asksToStraighten }
 
     /// Which way to turn the phone to straighten it, or nil when there is nothing to straighten.
     var straightening: Straightening? {
