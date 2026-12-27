@@ -56,6 +56,8 @@ public struct GuidanceState: Equatable, Sendable {
     public var hint: Hint?
     /// Why the advice is what it is.
     public var reason: Reason?
+    /// What people could do who are partly out of the picture.
+    public var callOut: CallOut?
 
     public init(
         subject: FrameRect? = nil,

@@ -9,6 +9,7 @@ public struct CameraScreen<Preview: View>: View {
     private let guide: GuideModel
     private let shooting: ShootingModel
     private let tips: TipModel
+    private let timer: SelfTimer
     private let quickOpen: QuickOpen
     private let version: AppVersion
     private let preview: Preview
@@ -27,6 +28,7 @@ public struct CameraScreen<Preview: View>: View {
         guide: GuideModel,
         shooting: ShootingModel,
         tips: TipModel,
+        timer: SelfTimer,
         quickOpen: QuickOpen,
         version: AppVersion,
         @ViewBuilder preview: () -> Preview
@@ -35,6 +37,7 @@ public struct CameraScreen<Preview: View>: View {
         self.guide = guide
         self.shooting = shooting
         self.tips = tips
+        self.timer = timer
         self.quickOpen = quickOpen
         self.version = version
         self.preview = preview()
@@ -44,7 +47,7 @@ public struct CameraScreen<Preview: View>: View {
         ZStack {
             Color(palette.body).ignoresSafeArea()
             // Always there, even while hidden: the picture has to be connected before the camera starts.
-            RingLook(guide: guide, shooting: shooting, tips: tips, isLive: isLive, version: version) {
+            RingLook(guide: guide, shooting: shooting, tips: tips, timer: timer, isLive: isLive, version: version) {
                 preview.environment(\.filmLook, guide.preferences.currentLook)
             } notice: {
                 pauseNotice
@@ -77,6 +80,9 @@ public struct CameraScreen<Preview: View>: View {
             mention("Wipe the lens", spoken: "The picture is hazy. Wipe the lens.")
             model.lensWarningIsShown()
         }
+        .onChange(of: isInView && scenePhase != .background && !shooting.isSwitching) { _, canGoOn in
+            if !canGoOn { timer.cancel() }
+        }
         .task(id: guide.spokenLine) { await announceAdvice() }
         .onChange(of: guide.spokenNotice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice.words).post() }
@@ -84,7 +90,7 @@ public struct CameraScreen<Preview: View>: View {
         .onCameraCaptureEvent(isEnabled: isLive && !shooting.isCovered) { event in
             // The volume buttons and Camera Control take photos too.
             if event.phase == .ended {
-                Task { await shooting.shoot(as: guide.finish(), watchesEyes: guide.watchesEyes) }
+                shooting.press(timer, guide: guide)
             }
         }
         .problemAlert(shooting: shooting) { perform(.openSettings) }

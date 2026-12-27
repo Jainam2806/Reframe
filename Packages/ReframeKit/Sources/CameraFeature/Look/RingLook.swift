@@ -9,6 +9,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     @Bindable var guide: GuideModel
     let shooting: ShootingModel
     let tips: TipModel
+    let timer: SelfTimer
     let isLive: Bool
     let version: AppVersion
     @ViewBuilder let picture: Picture
@@ -105,6 +106,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlay { TipCard(model: tips, hold: guide.hold) }
         .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
         .overlay { turnedWords }
+        .overlay { CountdownView(timer: timer, hold: guide.hold) }
         .overlay { notice }
         .aspectRatio(3 / 4, contentMode: .fit)
         .clipShape(.rect(cornerRadius: Metrics.pictureRadius))
@@ -119,6 +121,11 @@ struct RingLook<Picture: View, Notice: View>: View {
                     shooting.flash = shooting.flash.next
                     guide.tell(shooting.flash.words)
                 }
+            }
+            TimerButton(setting: timer.setting, hold: guide.hold) {
+                timer.cancel()
+                timer.setting = timer.setting.next
+                guide.tell(timer.setting.words)
             }
             Spacer()
             if guide.guidance.isChosen {
@@ -243,6 +250,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             ShutterRing(
                 guide: guide,
                 shotCount: shooting.shotCount,
+                isCounting: timer.isRunning,
                 isEnabled: isLive && shooting.canShoot,
                 action: shoot
             )
@@ -259,7 +267,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .accessibilitySortPriority(1)
     }
 
-    private func shoot() { Task { await shooting.shoot(as: guide.finish(), watchesEyes: guide.watchesEyes) } }
+    private func shoot() { shooting.press(timer, guide: guide) }
 }
 
 extension RingLook {

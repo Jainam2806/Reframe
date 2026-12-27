@@ -16,6 +16,7 @@ struct ReframeApp: App {
     @State private var guide: GuideModel
     @State private var shooting: ShootingModel
     @State private var tips: TipModel
+    @State private var timer = SelfTimer(voice: Voice())
     private let quickOpen = QuickOpen.shared
     private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
 
@@ -91,6 +92,7 @@ struct ReframeApp: App {
                 guide: guide,
                 shooting: shooting,
                 tips: tips,
+                timer: timer,
                 quickOpen: quickOpen,
                 version: version
             ) {

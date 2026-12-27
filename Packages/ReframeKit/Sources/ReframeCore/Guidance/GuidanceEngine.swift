@@ -99,6 +99,7 @@ public struct GuidanceEngine: Sendable {
         )
         state.reason = state.advice.map { reason(for: $0.move, suggestion, of: subject) }
         if state.advice == nil, subject.kind == .people { state.hint = hint(at: scene.time) }
+        state.callOut = subject.callOut
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
     }
@@ -292,6 +293,7 @@ extension GuidanceEngine {
             isChosen: tracker.isFollowingAChoice
         )
         state.reason = target == nil ? .wideGroup : .likeThePhoto
+        state.callOut = subject.callOut
         return state
     }
 

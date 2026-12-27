@@ -1,0 +1,119 @@
+import Foundation
+import ReframeCore
+import Testing
+
+@testable import CameraFeature
+
+@MainActor
+@Suite("Timer", .timeLimit(.minutes(1)))
+struct SelfTimerTests {
+    @MainActor
+    private final class Log: CountdownVoice {
+        var words: [String] = []
+        var photos = 0
+        var signals = 0
+        nonisolated init() {}
+        func say(_ words: String) { self.words.append(words) }
+        func hush() {}
+    }
+
+    private let log = Log()
+
+    private func timer(_ setting: TimerSetting) -> SelfTimer {
+        let timer = SelfTimer(voice: log, second: .milliseconds(20))
+        timer.setting = setting
+        return timer
+    }
+
+    private func job(_ callOut: @escaping @MainActor () -> CallOut? = { nil }) -> SelfTimer.Job {
+        SelfTimer.Job(callOut: callOut, signal: { log.signals += 1 }, fire: { log.photos += 1 })
+    }
+
+    @Test("counts the last three seconds aloud and takes one photo")
+    func counts() async {
+        for (setting, signals) in [(TimerSetting.short, 2), (.long, 9)] {
+            log.words = []
+            log.photos = 0
+            log.signals = 0
+            let timer = timer(setting)
+            timer.press(job())
+            #expect(timer.secondsLeft == setting.rawValue)
+            await timer.work?.value
+            #expect(log.words == ["3", "2", "1"])
+            #expect(log.photos == 1)
+            #expect(log.signals == signals)
+            #expect(!timer.isRunning)
+        }
+    }
+
+    @Test("without a timer the photo is taken at once")
+    func off() async {
+        let timer = timer(.off)
+        timer.press(job())
+        #expect(!timer.isRunning)
+        await timer.work?.value
+        #expect(log.photos == 1)
+        #expect(log.words.isEmpty)
+    }
+
+    @Test("a second press stops it, and the next one starts from the top")
+    func stops() async {
+        let timer = timer(.long)
+        timer.press(job())
+        let work = timer.work
+        timer.press(job())
+        #expect(!timer.isRunning)
+        await work?.value
+        #expect(log.photos == 0)
+        timer.press(job())
+        #expect(timer.secondsLeft == 10)
+        timer.cancel()
+    }
+
+    @Test("says one thing once, and takes the photo although nobody listens")
+    func words() async {
+        let timer = timer(.long)
+        timer.press(job { .closerTogether })
+        await timer.work?.value
+        #expect(log.words == ["Closer together", "3", "2", "1"])
+        #expect(log.photos == 1)
+    }
+
+    @Test("people who are only passing the edge hear nothing, and three seconds are too short for advice")
+    func quiet() async {
+        var looks = 0
+        let timer = timer(.long)
+        timer.press(
+            job {
+                looks += 1
+                return looks.isMultiple(of: 2) ? .closerTogether : nil
+            }
+        )
+        await timer.work?.value
+        #expect(log.words == ["3", "2", "1"])
+        let short = self.timer(.short)
+        log.words = []
+        short.press(job { .closerTogether })
+        await short.work?.value
+        #expect(log.words == ["3", "2", "1"])
+    }
+
+    @Test(
+        "the camera takes the photo in the end, and blinks its light unless the flash is off",
+        arguments: [true, false]
+    )
+    func camera(isFlashOff: Bool) async throws {
+        let camera = SimulatedCamera()
+        try await camera.start()
+        let shooting = ShootingModel(camera: camera, saver: SimulatedPhotoSaver())
+        await shooting.cameraStarted()
+        if isFlashOff { shooting.flash = .off }
+        let guide = GuideModel(gravity: SimulatedGravity(), scene: SimulatedSceneSource())
+        let timer = timer(.short)
+        shooting.press(timer, guide: guide)
+        #expect(shooting.shotCount == 0)
+        await timer.work?.value
+        #expect(shooting.shotCount == 1)
+        #expect(await camera.signals == (isFlashOff ? 0 : 2))
+    }
+}

@@ -194,6 +194,24 @@ final class ShootingTests: AppTestCase {
         XCTAssertFalse(app.buttons["flash"].exists)
     }
 
+    func testTheTimerCountsDownAndCanBeStopped() {
+        let app = launch("--scene=lined-up")
+        let timer = app.buttons["timer"]
+        XCTAssertTrue(timer.waitForExistence(timeout: 30))
+        timer.tap()
+        timer.tap()
+        waitForValue("Timer 10 seconds", of: timer)
+        let shutter = app.buttons["shutter"]
+        shutter.tap()
+        XCTAssertTrue(shutter.wait(for: \.label, toEqual: "Stop the timer", timeout: 5))
+        shutter.tap()
+        XCTAssertTrue(shutter.wait(for: \.label, toEqual: "Take photo", timeout: 5))
+        XCTAssertFalse(app.buttons["last-shot"].exists)
+        shutter.tap()
+        keepScreenshot(of: app, named: "timer")
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 30), "it takes the photo in any case")
+    }
+
     func testFramesLikeAPhoto() {
         let app = launch("--copy=photo")
 

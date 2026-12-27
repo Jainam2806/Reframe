@@ -8,15 +8,18 @@ struct LetGoButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label("Following", systemImage: "xmark")
-                .labelStyle(TrailingIcon())
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background { Ground().clipShape(.capsule) }
-                .frame(minHeight: Metrics.target)
-                .contentShape(.rect)
+            // Next to four other buttons there may only be room for the cross.
+            ViewThatFits(in: .horizontal) {
+                Label("Following", systemImage: "xmark").labelStyle(TrailingIcon()).fixedSize()
+                Image(systemName: "xmark")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background { Ground().clipShape(.capsule) }
+            .frame(minHeight: Metrics.target)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)

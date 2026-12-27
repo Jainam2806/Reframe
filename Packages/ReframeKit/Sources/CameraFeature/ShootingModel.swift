@@ -57,7 +57,7 @@ public final class ShootingModel {
         let number: Int
     }
 
-    private let camera: any PhotoCamera
+    let camera: any PhotoCamera
     private let saver: any PhotoSaver
     let finisher: (any PhotoFinishing)?
     private let eyes: (any EyeReader)?
