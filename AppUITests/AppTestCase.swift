@@ -72,6 +72,11 @@ class AppTestCase: XCTestCase {
         return isOn
     }
 
+    /// Whether a finger can get at it. A screen that is still fading in says no for a moment.
+    func isInReach(_ element: XCUIElement) -> Bool {
+        element.wait(for: \.isHittable, toEqual: true, timeout: 10)
+    }
+
     func waitForValue(_ value: String, of element: XCUIElement) {
         wait(for: [expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)], timeout: 10)
     }

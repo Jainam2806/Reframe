@@ -51,7 +51,7 @@ final class LaunchTests: AppTestCase {
 
         let button = app.buttons["Continue"]
         XCTAssertTrue(button.waitForExistence(timeout: 30))
-        XCTAssertTrue(button.isHittable)
+        XCTAssertTrue(isInReach(button))
         keepScreenshot(of: app, named: "explain-largest-text")
     }
 
@@ -66,7 +66,7 @@ final class LaunchTests: AppTestCase {
         let app = launch("--camera=broken", largestText: true)
 
         XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["The camera didn't start"].isHittable, "The title has to be in view first")
+        XCTAssertTrue(isInReach(app.staticTexts["The camera didn't start"]), "The title has to be in view first")
         keepScreenshot(of: app, named: "message-largest-text")
     }
 
@@ -75,8 +75,8 @@ final class LaunchTests: AppTestCase {
 
         let shutter = app.buttons["shutter"]
         XCTAssertTrue(shutter.waitForExistence(timeout: 30))
-        XCTAssertTrue(shutter.isHittable)
-        XCTAssertTrue(app.buttons["zoom-1"].isHittable)
+        XCTAssertTrue(isInReach(shutter))
+        XCTAssertTrue(isInReach(app.buttons["zoom-1"]))
         keepScreenshot(of: app, named: "camera-largest-text")
     }
 
