@@ -20,8 +20,8 @@ public struct HorizonLine: Equatable, Sendable {
         self.isMirrored = isMirrored
     }
 
-    /// Only around the middle, because elsewhere there is nothing to say about it.
-    private static let search = 0.3...0.7
+    /// Not close to the top or the bottom, where it says little about the photo.
+    private static let search = 0.22...0.78
     /// A smaller difference than this does not catch the eye.
     private static let contrast = 18
     /// Blinds, stairs and shelves have more of them.
@@ -121,7 +121,20 @@ private struct Rows {
         let ground = strength(of: min(height, row + 3)..<height)
         // Less than this is noise, and a small lead is a matter of taste.
         guard max(sky, ground) >= 4, max(sky, ground) >= min(sky, ground) * 1.6 else { return nil }
-        return sky > ground ? .sky : .ground
+        // At sunset the sea has more in it, and the photo is about the sky all the same.
+        return sky > ground ? .sky : isBacklit(at: row) ? nil : .ground
+    }
+
+    private func isBacklit(at row: Int) -> Bool {
+        func mean(_ rows: Range<Int>) -> Double {
+            let sum = rows.reduce(0.0) { sum, row in (0..<width).reduce(sum) { $0 + value($1, row) } }
+            return sum / Double(max(1, rows.count * width))
+        }
+        return Skyline.isBacklit(
+            land: mean(min(height, row + 2)..<height),
+            low: mean(max(0, row - 10)..<max(0, row - 1)),
+            high: mean(0..<height / 10)
+        )
     }
 
     func isMirrored(at row: Int) -> Bool {
@@ -154,18 +167,21 @@ struct HorizonWatch: Sendable {
     /// - Parameter elevation: How far up the camera points, in degrees. Nil when nobody knows.
     mutating func note(_ scene: SceneReading, elevation: Double?) {
         guard let lines = scene.horizons, scene.side == .back else { return }
-        guard let elevation else { return hint.note(nil, at: scene.time) }
+        guard let elevation, let line = Self.match(lines, in: scene, elevation: elevation),
+            Self.middle.contains(line.row), !line.isMirrored
+        else { return hint.note(nil, at: scene.time) }
+        hint.note(line.richer, at: scene.time)
+    }
+
+    /// The line that is as high as a horizon has to be.
+    static func match(_ lines: [HorizonLine], in scene: SceneReading, elevation: Double) -> HorizonLine? {
         func row(_ elevation: Double) -> Double {
             HorizonLine.row(elevation: elevation, zoom: scene.zoom, pictureRatio: scene.pictureRatio)
         }
         let expected = row(elevation)
-        let slack = row(elevation + Self.slack.degrees) - expected + Self.slack.rows
-        let line = lines.filter { abs($0.row - expected) <= slack }
+        let reach = row(elevation + slack.degrees) - expected + slack.rows
+        return lines.filter { abs($0.row - expected) <= reach }
             .min { abs($0.row - expected) < abs($1.row - expected) }
-        guard let line, Self.middle.contains(line.row), !line.isMirrored else {
-            return hint.note(nil, at: scene.time)
-        }
-        hint.note(line.richer, at: scene.time)
     }
 
     mutating func current(at time: Double) -> Hint? { hint.current(at: time).map { .halved(richer: $0) } }

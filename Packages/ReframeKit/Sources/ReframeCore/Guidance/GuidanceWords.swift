@@ -55,12 +55,21 @@ public enum GuidanceWords {
 
     /// The one line to show now. Framing comes before the horizon, because moving changes the horizon anyway.
     public static func caption(for state: GuidanceState, isCrooked: Bool) -> String? {
-        if let advice = state.advice { return caption(for: advice, side: state.side) }
+        if let advice = state.advice { return aboutTheSky(state) ?? caption(for: advice, side: state.side) }
         if isCrooked { return straighten }
         // The light and the words say the same, always. What could be better still is said beside them.
         if state.isAligned { return aligned }
         if let hint = state.hint { return caption(for: hint) }
         return state.isHolding ? hold : nil
+    }
+
+    /// With nobody in the picture, what to aim at is worth a word.
+    private static func aboutTheSky(_ state: GuidanceState) -> String? {
+        switch state.reason {
+        case .moreInTheSky: "More sky: aim up"
+        case .moreOnTheGround, .muchSky: "Less sky: aim down"
+        default: nil
+        }
     }
 
     /// What could be better still while the light is on, in small letters beside "Now".

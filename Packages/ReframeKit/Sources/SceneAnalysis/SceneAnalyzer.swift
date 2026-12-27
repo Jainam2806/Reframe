@@ -23,7 +23,9 @@ public struct SceneAnalyzer: Sendable {
         if side == .back, pace.shouldLookAtThePlace(at: time) {
             scene.symmetry = SmallPicture.symmetry(of: pixels, orientation: orientation, people: scene.people)
             if scene.people.isEmpty {
-                scene.horizons = SmallPicture.horizons(in: pixels, orientation: orientation)
+                let far = SmallPicture.farAway(in: pixels, orientation: orientation)
+                (scene.horizons, scene.skyline) = (far?.horizons, far?.skyline)
+                if pace.shouldAskWhetherOutdoors(at: time) { scene.isOutdoors = await isOutdoors(with: handler) }
             } else {
                 let above = SmallPicture.aboveHeads(in: pixels, orientation: orientation, people: scene.people)
                 scene.mergers = above.mergers
@@ -87,6 +89,15 @@ public struct SceneAnalyzer: Sendable {
             return FaceTurn.amount(eyes: [points[0], points[1]], nose: points[2])
                 .map { FaceTurn(face: FrameRect(face.boundingBox), amount: $0) }
         }
+    }
+
+    /// Apple's names for what is only found under an open sky.
+    static let outdoorNames: Set<String> = ["outdoor", "sky", "blue_sky", "mountain", "hill", "ocean", "beach"]
+
+    /// - Returns: Nil when nobody can tell, as in the simulator.
+    private func isOutdoors(with handler: ImageRequestHandler) async -> Bool? {
+        guard let names = try? await handler.perform(ClassifyImageRequest()) else { return nil }
+        return names.contains { Self.outdoorNames.contains($0.identifier) && $0.confidence >= 0.6 }
     }
 
     /// Whatever stands out, and pets, which are a subject for certain.

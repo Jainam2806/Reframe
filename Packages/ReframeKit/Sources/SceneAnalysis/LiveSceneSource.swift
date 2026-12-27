@@ -41,6 +41,7 @@ public final class LiveSceneSource: SceneSource {
                 defer { heat.cancel() }
                 var pace = ObjectPace()
                 var follower = LookFollower()
+                var wasOutdoors: Bool?
                 for await frame in camera.frames(for: .analysis) {
                     let hold = currentHold
                     let orientation = frame.orientation(for: hold)
@@ -51,28 +52,13 @@ public final class LiveSceneSource: SceneSource {
                     }) {
                         follower.obey(order)
                     }
-                    var reading: SceneReading
-                    if let shape = productShape.withLock({ $0 }) {
-                        reading = SceneReading(time: frame.time, side: frame.side)
-                        if pace.shouldLookForProducts(at: frame.time) {
-                            await analyzer.findProduct(
-                                in: frame.pixels,
-                                orientation: orientation,
-                                shape: shape,
-                                for: &reading
-                            )
-                        }
-                    } else {
-                        reading = await analyzer.read(
-                            frame.pixels,
-                            orientation: orientation,
-                            side: frame.side,
-                            time: frame.time,
-                            pace: &pace
-                        )
-                    }
+                    var reading = await read(frame, orientation: orientation, pace: &pace)
                     reading.zoom = frame.zoom
                     reading.hold = hold
+                    if let isOutdoors = reading.isOutdoors, isOutdoors != wasOutdoors {
+                        wasOutdoors = isOutdoors
+                        telemetry.log("outdoors: \(isOutdoors)")
+                    }
                     reading.tracked = await follower.place(in: frame.pixels, orientation: orientation)
                     telemetry.analysisFinished(after: (ContinuousClock.now - start) / .seconds(1))
                     continuation.yield(reading)
@@ -81,6 +67,27 @@ public final class LiveSceneSource: SceneSource {
             }
             continuation.onTermination = { _ in work.cancel() }
         }
+    }
+
+    private func read(
+        _ frame: VideoFrame,
+        orientation: CGImagePropertyOrientation,
+        pace: inout ObjectPace
+    ) async -> SceneReading {
+        guard let shape = productShape.withLock({ $0 }) else {
+            return await analyzer.read(
+                frame.pixels,
+                orientation: orientation,
+                side: frame.side,
+                time: frame.time,
+                pace: &pace
+            )
+        }
+        var reading = SceneReading(time: frame.time, side: frame.side)
+        if pace.shouldLookForProducts(at: frame.time) {
+            await analyzer.findProduct(in: frame.pixels, orientation: orientation, shape: shape, for: &reading)
+        }
+        return reading
     }
 
     private func followHeat() async {

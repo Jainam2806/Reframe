@@ -32,6 +32,16 @@ extension GuidanceEngine {
         return merger.current(at: time).map { .behind($0) }
     }
 
+    /// The horizon behind a boat or below the sun.
+    mutating func lookFar(_ subject: inout Subject, in scene: SceneReading, elevation: Double?) {
+        horizon.note(scene, elevation: elevation)
+        viewGuide.note(scene, elevation: elevation)
+        // Nobody can zoom in on the sun, and a boat is as large as it is.
+        if subject.kind == .object, !tracker.isFollowingAChoice, viewGuide.hasHorizon(at: scene.time) {
+            subject.isSizeKnown = false
+        }
+    }
+
     /// What is around the subject counts too: a mirror line, a view next to them, and what is behind their heads.
     mutating func lookAround(_ subject: inout Subject, in scene: SceneReading) {
         subject.isOnAxis = isOnAxis(subject, in: scene)

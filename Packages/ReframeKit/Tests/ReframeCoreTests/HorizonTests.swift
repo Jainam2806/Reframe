@@ -83,22 +83,22 @@ struct HorizonTests {
         elevation: Double? = 0,
         seconds: Double = 3,
         change: (inout SceneReading) -> Void = { _ in }
-    ) -> [Hint?] {
+    ) -> [Reason?] {
         var engine = GuidanceEngine()
         return (0..<Int(seconds * 12)).map { frame in
             var scene = SceneReading(time: Double(frame) / 12)
             if frame.isMultiple(of: 6) { scene.horizons = line.map { [$0] } ?? [] }
             change(&scene)
-            return engine.update(scene, elevation: elevation).hint
+            return engine.update(scene, elevation: elevation).reason
         }
     }
 
     @Test("says once where there is more to see, and then lets it be")
     func says() {
         let sky = hints(HorizonLine(row: 0.5, richer: .sky), seconds: 12)
-        #expect(sky.contains(.halved(richer: .sky)))
+        #expect(sky.contains(.moreInTheSky))
         #expect(sky.last == .some(nil))
-        #expect(hints(HorizonLine(row: 0.52, richer: .ground)).last == .halved(richer: .ground))
+        #expect(hints(HorizonLine(row: 0.52, richer: .ground)).last == .moreOnTheGround)
     }
 
     @Test("stays silent when it is no horizon, not in the middle, a mirror, or a matter of taste")
@@ -122,12 +122,12 @@ struct HorizonTests {
         let cup = hints(HorizonLine(row: 0.5, richer: .ground)) { scene in
             scene.objects = [Subject(object: FrameRect(x: 0.35, y: 0.3, width: 0.3, height: 0.4))]
         }
-        #expect(cup.allSatisfy { $0 == nil })
+        #expect(cup.allSatisfy { $0 != .moreOnTheGround })
         // With somebody in the picture the frame is about them.
         let people = hints(HorizonLine(row: 0.5, richer: .sky)) { scene in
             scene.bodies = [FrameRect(x: 0.27, y: 0.3, width: 0.14, height: 0.5)]
         }
-        #expect(people.allSatisfy { $0 == nil })
+        #expect(people.allSatisfy { $0 != .moreInTheSky })
     }
 
     @Test("never holds the light back")

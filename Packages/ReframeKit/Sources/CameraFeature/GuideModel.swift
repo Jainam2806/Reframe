@@ -227,7 +227,7 @@ public final class GuideModel {
     }
 
     private func noteWhetherSomethingIsThere(_ state: GuidanceState) {
-        guard state.subject == nil else {
+        guard state.subject == nil, state.advice == nil, !state.isAligned, !state.isHolding else {
             nothingSince = nil
             if isSearching { isSearching = false }
             return
