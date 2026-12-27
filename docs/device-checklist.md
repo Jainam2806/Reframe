@@ -49,6 +49,8 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] The shutter stays lit while friends jump
 - [ ] A friend who is tiny in front of a mountain is found and goes to one side. Note how far away they still are found.
 - [ ] A friend in the middle of a doorway, an arch or a temple front may stay in the middle. In front of open views they still go to a third.
+- [ ] A parent with a toddler, also from behind, are framed together, and a stranger ten steps behind them is not
+- [ ] A face that fills the picture from half a metre: "Very close" comes, and at arm's length with 2x it does not. Measure the distance where it starts
 - [ ] A stranger walking past does not take the advice away from your friend
 - [ ] An empty wall or a plain sky gives no advice
 - [ ] The level agrees with a real horizon within half a degree
@@ -92,6 +94,7 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 ### Endurance
 
 - [ ] 30 frames a second while guiding (hold the version number in Settings to see it)
+- [ ] With Low Power Mode on, the guidance still keeps up
 - [ ] 10 minutes of guided shooting use less than 8% battery, and the phone stays comfortable to hold
 - [ ] 100 photos in a row without a crash
 - [ ] App Privacy Report shows no network activity for Reframe

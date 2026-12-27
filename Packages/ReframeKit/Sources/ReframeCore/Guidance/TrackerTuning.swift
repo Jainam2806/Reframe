@@ -15,10 +15,18 @@ public struct TrackerTuning: Sendable {
     public var joinDelay = 1.5
     /// Faster sideways than this, in picture widths a second, is walking by.
     public var strollingSpeed = 0.12
-    /// How tall someone has to be next to the tallest to belong, and to stop belonging.
+    /// How tall someone has to be next to the tallest to belong, and to stop belonging. Whoever is smaller stands
+    /// further back, like a stranger, unless they stand beside the others: children and people who sit.
     /// On the front camera one person is at arm's length, so friends behind look much smaller.
-    public var joinShare = 0.5
-    public var leaveShare = 0.38
+    public var joinShare = 0.6
+    public var leaveShare = 0.4
+    public var besideJoinShare = 0.35
+    public var besideLeaveShare = 0.28
+    /// Somebody small beside the others has their head this much lower, as a share of what they are shorter. Further
+    /// back on the same ground, all heads are about as high as the phone.
+    public var beside = 0.55...0.85
+    /// Someone smaller who is cut off at the side of the picture is a passer-by, and nobody turns the phone for them.
+    public var cutOffShare = 0.85
     public var frontJoinShare = 0.3
     public var frontLeaveShare = 0.22
     /// How far a face can move between two frames, in face widths.
@@ -31,6 +39,8 @@ public struct TrackerTuning: Sendable {
     public var objectConfidence = 0.5
     /// One or two tiny people have to be alone for this long. More of them are a crowd and not a friend in a view.
     public var crowdMemory = 3.0
+    /// Seconds after which something in the place of a person can be a thing.
+    public var personMemory = 2.0
     /// Something that fills the picture is a background. Something tiny is a detail.
     public var objectArea = 0.008...0.8
     /// Something this wide fills the picture from side to side, like a range of mountains or a plate. It has no better

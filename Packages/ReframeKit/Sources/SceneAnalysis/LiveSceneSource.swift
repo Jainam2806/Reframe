@@ -82,12 +82,20 @@ public final class LiveSceneSource: SceneSource {
     }
 
     private func followHeat() async {
-        let changes = NotificationCenter.default.notifications(named: ProcessInfo.thermalStateDidChangeNotification)
-        camera.setAnalysisInterval(AnalysisPace.interval(at: .now))
-        for await _ in changes.map({ _ in () }) {
-            telemetry.log("heat: \(AnalysisPace.Heat.now)")
-            camera.setAnalysisInterval(AnalysisPace.interval(at: .now))
+        setPace()
+        await withTaskGroup(of: Void.self) { group in
+            for name in [ProcessInfo.thermalStateDidChangeNotification, .NSProcessInfoPowerStateDidChange] {
+                group.addTask { [self] in
+                    for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) { setPace() }
+                }
+            }
         }
+    }
+
+    private func setPace() {
+        let isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        telemetry.log("heat: \(AnalysisPace.Heat.now), saving power: \(isSavingPower)")
+        camera.setAnalysisInterval(AnalysisPace.interval(at: .now, isSavingPower: isSavingPower))
     }
 }
 

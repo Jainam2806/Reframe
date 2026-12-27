@@ -65,7 +65,7 @@ struct TrackingRuleTests {
     func leavingTakesMore() {
         func walkingBack(to share: Double) -> [SceneReading] {
             frames(40) { time in
-                var reading = friends(share: max(share, 0.6 - time * 0.2), side: .back)
+                var reading = friends(share: max(share, 0.7 - time * 0.2), side: .back)
                 reading.time = time
                 return reading
             }
@@ -86,14 +86,14 @@ struct TrackingRuleTests {
         #expect(!isFollowed(FrameRect(x: 0, y: 0, width: 1, height: 0.95)))
     }
 
-    @Test("things are looked for in every frame until someone is clearly the subject, and then now and then")
+    @Test("things are looked for in every frame until somebody is there")
     func whenToLookForThings() {
         func looks(_ bodies: [FrameRect]) -> Int {
             var pace = ObjectPace()
             return (0..<24).filter { pace.shouldLook(in: SceneReading(time: Double($0) / 12, bodies: bodies)) }.count
         }
         #expect(looks([]) == 24)
-        #expect(looks([FrameRect(x: 0, y: 0.5, width: 0.1, height: 0.3)]) == 24)
+        #expect((10...14).contains(looks([FrameRect(x: 0, y: 0.5, width: 0.1, height: 0.3)])))
         #expect((6...8).contains(looks([Self.body])))
     }
 

@@ -13,5 +13,7 @@ struct AnalysisPaceTests {
         #expect((10...15).contains(1 / normal))
         #expect(1 / hot <= 5.01)
         #expect(AnalysisPace.interval(at: .critical) == nil)
+        #expect(try #require(AnalysisPace.interval(at: .normal, isSavingPower: true)) > normal)
+        #expect(AnalysisPace.interval(at: .hot, isSavingPower: true) == hot)
     }
 }

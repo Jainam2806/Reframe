@@ -15,6 +15,14 @@ extension Move {
     var isUpOrDown: Bool { self == .tiltUp || self == .tiltDown }
 }
 
+/// Worth saying once everything else is right. It never holds the light back.
+public enum Hint: Equatable, Sendable {
+    /// Something behind a head that a step to the side or a lower phone would clear.
+    case behind(Merger)
+    /// From here a nose looks larger and ears smaller than they are.
+    case tooClose
+}
+
 /// What the guidance overlay shows.
 public struct GuidanceState: Equatable, Sendable {
     public struct Advice: Equatable, Sendable {
@@ -44,8 +52,7 @@ public struct GuidanceState: Equatable, Sendable {
     public var isBackdropBusy: Bool
     /// The framing is right and has to stay that way for a moment before the shutter lights up.
     public var isHolding = false
-    /// Something behind a head that a step to the side or a lower phone would clear.
-    public var merger: Merger?
+    public var hint: Hint?
 
     public init(
         subject: FrameRect? = nil,

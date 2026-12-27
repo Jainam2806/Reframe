@@ -84,7 +84,9 @@ public struct GuidanceEngine: Sendable {
     private var axis = AxisWatch()
     private var room = RoomWatch()
     private var view = ViewWatch()
-    private var merger = MergerWatch()
+    private var merger = HintWatch<Merger>()
+    private var closeness = ClosenessWatch()
+    private var closeUp = HintWatch<Bool>()
 
     public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil) {
         self.tuning = tuning
@@ -153,8 +155,7 @@ public struct GuidanceEngine: Sendable {
             isChosen: tracker.isFollowingAChoice,
             isBackdropBusy: product != nil && isBackdropBusy
         )
-        // Once everything else is right. It never holds the light back, because it can be wrong about a background.
-        if state.advice == nil, subject.kind == .people { state.merger = merger.current(at: scene.time) }
+        if state.advice == nil, subject.kind == .people { state.hint = hint(at: scene.time) }
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
     }
@@ -186,6 +187,7 @@ public struct GuidanceEngine: Sendable {
         if let symmetry = scene.symmetry { axis.note(symmetry, tuning: tuning) }
         room = before.room
         merger = before.merger
+        closeUp = before.closeUp
     }
 
     private func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
@@ -329,6 +331,12 @@ public struct GuidanceEngine: Sendable {
 }
 
 extension GuidanceEngine {
+    /// One at a time, because each asks for a step of its own.
+    fileprivate mutating func hint(at time: Double) -> Hint? {
+        if closeUp.current(at: time) != nil { return .tooClose }
+        return merger.current(at: time).map { .behind($0) }
+    }
+
     /// What is around the subject counts too: a mirror line, a view next to them, and what is behind their heads.
     fileprivate mutating func lookAround(_ subject: inout Subject, in scene: SceneReading) {
         subject.isOnAxis = isOnAxis(subject, in: scene)
@@ -338,6 +346,8 @@ extension GuidanceEngine {
             let own = looks.first { look in subject.people.contains { $0.box.contains(look.head.centre) } }
             merger.note(own?.merger, at: scene.time)
         }
+        closeness.note(subject, in: scene)
+        closeUp.note(closeness.isTooClose ? true : nil, at: scene.time)
         if let clutter = scene.clutter { judgeBackdrop(clutter) }
     }
 }

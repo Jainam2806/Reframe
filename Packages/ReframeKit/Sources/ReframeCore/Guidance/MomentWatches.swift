@@ -103,39 +103,63 @@ struct ViewWatch: Sendable {
     }
 }
 
-/// Believes in something behind a head after two looks in a row, says so for a while, and then lets it be.
-struct MergerWatch: Sendable {
-    private var last: Merger?
-    private var believed: Merger?
+/// Believes in something after two looks in a row, says so for a while, and then lets it be.
+struct HintWatch<Value: Equatable & Sendable>: Sendable {
+    private var last: Value?
+    private var believed: Value?
     /// When it was first said. Before that, other advice may have been more urgent.
     private var since: Double?
     private var goneSince: Double?
     private var misses = 0
 
     /// Long enough to read it and take a step.
-    private static let patience = 5.0
-    /// Without a merger for this long, the next one is news again.
-    private static let rest = 6.0
+    private let patience = 5.0
+    /// When it is gone for this long, the next one is news again.
+    private let rest = 6.0
 
-    mutating func note(_ merger: Merger?, at time: Double) {
-        defer { last = merger ?? (misses < 2 ? last : nil) }
-        guard let merger else {
+    mutating func note(_ seen: Value?, at time: Double) {
+        defer { last = seen ?? (misses < 2 ? last : nil) }
+        guard let seen else {
             misses += 1
             goneSince = goneSince ?? time
-            if let goneSince, time - goneSince >= Self.rest { (believed, since) = (nil, nil) }
+            if let goneSince, time - goneSince >= rest { (believed, since) = (nil, nil) }
             return
         }
         misses = 0
         goneSince = nil
         // A second look that agrees. It may also have changed its mind, for example after a step.
-        if merger == last { believed = merger }
+        if seen == last { believed = seen }
     }
 
     /// Call when nothing else has to be said.
-    mutating func current(at time: Double) -> Merger? {
+    mutating func current(at time: Double) -> Value? {
         guard let believed, misses < 2 else { return nil }
         let start = since ?? time
         since = start
-        return time - start < Self.patience ? believed : nil
+        return time - start < patience ? believed : nil
+    }
+}
+
+/// How far away somebody is, from the size of their face and the zoom.
+struct ClosenessWatch: Sendable {
+    private(set) var isTooClose = false
+
+    /// Metres. A photo of a face from 45 centimetres makes people trust it less and like it less than one from
+    /// 135 (Bryan, Perona and Adolphs, PLOS ONE 2012). A photo from the waist up with the main lens is about 0.6 away.
+    private static let limits = 0.55...0.65
+    /// From the brows to the chin and a little more, as Vision draws it, in metres.
+    private static let faceHeight = 0.17
+    /// How many metres of the scene fit into the height of the picture from one metre away, with the main lens held
+    /// upright: 24 millimetres on a frame of 26 by 34.6.
+    private static let view = 34.6 / 24
+
+    mutating func note(_ subject: Subject, in scene: SceneReading) {
+        guard scene.side == .back, let face = subject.faceHeight, face > 0 else {
+            isTooClose = false
+            return
+        }
+        let view = scene.pictureRatio < 1 ? Self.view : Self.view * 3 / 4
+        let distance = Self.faceHeight * scene.zoom / (face * view)
+        isTooClose = distance < (isTooClose ? Self.limits.upperBound : Self.limits.lowerBound)
     }
 }

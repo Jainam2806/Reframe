@@ -288,7 +288,7 @@ struct MergerTests {
             var scene = SceneReading(time: Double(index) / 12, faces: [friend.face], bodies: [friend.body])
             let elsewhere = FrameRect(x: 0.8, y: 0.3, width: 0.05, height: 0.05)
             scene.mergers = [Merger.Finding(.standing(isRight: true), at: elsewhere)]
-            #expect(engine.update(scene).merger == nil)
+            #expect(engine.update(scene).hint == nil)
         }
     }
 
@@ -302,13 +302,13 @@ struct MergerTests {
             if index % 6 == 0 { scene.mergers = [Merger.Finding(.standing(isRight: true), at: friend.face)] }
             return engine.update(scene)
         }
-        #expect(states[3].merger == nil)
+        #expect(states[3].hint == nil)
         #expect(states[24].isAligned)
         #expect(
             GuidanceWords.caption(for: states[24], isCrooked: false) == "Something behind the head: step right"
         )
         #expect(states.last?.isAligned == true)
-        #expect(states.last?.merger == nil, "said once is enough")
+        #expect(states.last?.hint == nil, "said once is enough")
         #expect(states.dropFirst(5).allSatisfy { $0.isAligned })
     }
 }
