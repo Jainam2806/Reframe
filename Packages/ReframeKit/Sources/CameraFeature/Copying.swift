@@ -62,7 +62,7 @@ extension GuideModel {
     var isHandedOver: Bool { copied?.isHandOver == true }
 
     /// After the last photo the phone goes back, and the next view has nothing to do with this one.
-    func countHandOver(patience: Duration = .seconds(20)) {
+    func countHandOver(patience: Duration = .seconds(60)) {
         handOverEnd?.cancel()
         guard isHandedOver, let number = copied?.number else { return }
         handOverEnd = Task {

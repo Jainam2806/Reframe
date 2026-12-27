@@ -97,12 +97,12 @@ final class ShootingTests: AppTestCase {
         )
     }
 
-    func testTheWordsCanBeTappedToZoom() {
+    func testTheZoomDoesWhatTheWordsSay() {
         let app = launch("--scene=close")
-        let words = app.buttons["caption"]
-        XCTAssertTrue(words.waitForExistence(timeout: 30))
+        let zoom = app.buttons["zoom-for-me"]
+        XCTAssertTrue(zoom.waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["zoom-1"].isSelected)
-        words.tap()
+        zoom.tap()
         XCTAssertTrue(app.buttons["zoom-.5"].wait(for: \.isSelected, toEqual: true, timeout: 10))
     }
 
@@ -121,7 +121,7 @@ final class ShootingTests: AppTestCase {
     }
 
     func testTwoTapsPickWhomToFollow() {
-        let app = launch()
+        let app = launch("--marks=stay")
         let picture = viewfinder(in: app)
         XCTAssertTrue(picture.waitForExistence(timeout: 30))
         // Where the person stands.

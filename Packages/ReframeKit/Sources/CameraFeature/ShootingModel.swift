@@ -45,6 +45,8 @@ public final class ShootingModel {
     public var problem: Problem?
     /// How long the mark of a tap stays. Longer in screen tests, where a slow Mac needs a moment between two touches.
     @ObservationIgnored public var markTime = Duration.seconds(2)
+    /// How soon a second tap has to come. Longer in screen tests, for the same reason.
+    @ObservationIgnored public var tapTime = Duration.seconds(0.4)
     /// Photos are kept on this phone until Reframe may add them.
     public internal(set) var waitsForPhotos = false
     /// Where the person tapped to focus, on the portrait screen.
@@ -240,11 +242,6 @@ public final class ShootingModel {
     public func takeIn(_ share: Double, from zoom: Double) async {
         factor = min(max(zoom * abilities.mainLensFactor / max(share, 0.01), 1), abilities.maximumFactor)
         await camera.zoom(toFactor: factor, smoothly: true)
-    }
-
-    /// False when the zoom is at its end already.
-    func canTakeIn(_ share: Double) -> Bool {
-        share > 1 ? factor > 1.01 : factor < abilities.maximumFactor * 0.99
     }
 
     /// - Parameter scale: Measured from the start of the pinch.

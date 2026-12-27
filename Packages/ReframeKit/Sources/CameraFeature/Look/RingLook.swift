@@ -107,6 +107,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlay(alignment: .bottomLeading) { copiedPhoto.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottom) { shopControls.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottomTrailing) { tipButton.calm(while: shooting.isDialOpen) }
+        .overlay(alignment: .bottom) { smallHint }
         .overlay { TipCard(model: tips, hold: guide.hold) }
         .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
         .overlay { turnedWords }
@@ -218,19 +219,26 @@ struct RingLook<Picture: View, Notice: View>: View {
     @ViewBuilder private var turnedWords: some View {
         if guide.hold.isLandscape, caption != nil, !tips.isShowing {
             GeometryReader { space in
-                AdviceWords(guide: guide, shooting: shooting, caption: caption)
-                    .font(.title3.bold())
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .foregroundStyle(Color(palette.ink))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color(palette.body).opacity(0.78), in: .capsule)
-                    .fixedSize()
-                    .rotationEffect(.degrees(guide.hold.contentRotation))
-                    .position(
-                        x: guide.hold == .landscapeLeft ? 36 : space.size.width - 36,
-                        y: space.size.height / 2
-                    )
+                VStack(spacing: 2) {
+                    AdviceWords(guide: guide, shooting: shooting, caption: caption).font(.title3.bold())
+                    if let hint = guide.smallHint { Text(hint).font(.footnote.weight(.medium)) }
+                }
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .foregroundStyle(Color(palette.ink))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color(palette.body).opacity(0.78), in: .rect(cornerRadius: 20))
+                // Settings and the small photo keep their corners.
+                .frame(width: max(space.size.height - 150, 0))
+                .fixedSize()
+                .rotationEffect(.degrees(guide.hold.contentRotation))
+                .position(
+                    x: guide.hold == .landscapeLeft ? 40 : space.size.width - 40,
+                    y: space.size.height / 2
+                )
             }
         }
     }
@@ -275,6 +283,17 @@ struct RingLook<Picture: View, Notice: View>: View {
 }
 
 extension RingLook {
+    /// Held sideways, it stands with the words.
+    @ViewBuilder fileprivate var smallHint: some View {
+        if isLive, let hint = guide.smallHint, !guide.hold.isLandscape, !tips.isShowing, !isShowingLooks {
+            SmallHint(words: hint)
+                .rotationEffect(.degrees(guide.hold.contentRotation))
+                .frame(maxWidth: 230)
+                .padding(.bottom, 12)
+                .transition(.opacity)
+        }
+    }
+
     @ViewBuilder fileprivate var measurements: some View {
         if guide.preferences.showsDebug {
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in

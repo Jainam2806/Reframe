@@ -122,6 +122,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 
 ## v0.2 Subject tracking
 
+- [ ] At a railing, tap the magnifier next to "Step closer": the photo gets the size that the words asked for
+- [ ] With a pole behind a head, "Now" and the small words below in the picture can be told apart at a glance
 - [ ] Tap the words a few times on a walk: the reason is true each time, and can be read before it goes away
 - [ ] The same with VoiceOver: a double tap reads the reason once
 - [ ] Tap one of two friends twice: the corners stay on that one while both walk around
@@ -167,7 +169,7 @@ Switched off until this list says that it is quick enough.
 - [ ] A photo taken with another camera, and one that is only in iCloud, can be picked
 - [ ] A photo of a wall says "Can't copy this one" and changes nothing
 - [ ] Photograph a friend, tap "Same photo with me", hand over the phone and take their place: the other person needs no explanation, and both photos have the same framing
-- [ ] The other person taps a face for the light: the advice stays the same. About 20 seconds after their last photo the small photo goes away by itself
+- [ ] The other person taps a face for the light: the advice stays the same. About a minute after their last photo the small photo goes away by itself
 - [ ] The small photo is out of the way, also held sideways, and large enough after a tap to copy the pose
 
 ## v0.3 Looks and sharing

@@ -53,6 +53,11 @@ public final class GuideModel {
         return notice ?? shownReason ?? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
 
+    /// What could be better still while the light is on.
+    var smallHint: String? {
+        caption == GuidanceWords.aligned ? GuidanceWords.beside(guidance) : nil
+    }
+
     /// The same for VoiceOver, which reads button changes by itself.
     var spokenLine: String? {
         guard preferences.showsGuidance else { return nil }
@@ -362,6 +367,7 @@ extension GuideModel {
     func startFresh() {
         if preferences.isShootingProducts { preferences.isShootingProducts = false }
         letGo()
+        endHandOver()
     }
 
     /// People frame without touching the screen, so it has to stay on while the phone is in a hand. On a table it may

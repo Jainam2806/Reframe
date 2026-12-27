@@ -43,7 +43,9 @@ struct ReframeApp: App {
                 eyes: SimulatedEyeReader(launchArguments: arguments)
             )
             // `--marks=stay` keeps the mark of a tap on the screen.
-            if arguments.contains("--marks=stay") { shooting.markTime = .seconds(60) }
+            if arguments.contains("--marks=stay") {
+                (shooting.markTime, shooting.tapTime) = (.seconds(60), .seconds(3))
+            }
             _shooting = State(initialValue: shooting)
         }
 
