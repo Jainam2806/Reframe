@@ -24,32 +24,58 @@ public actor PhotoKeeper: PhotoSaver {
         do {
             item = try outbox.add(photo, finish: finish)
         } catch {
-            throw .failed
+            // Most likely there is no space left for a second copy, so the photo goes straight to Photos.
+            try await saveAtOnce(photo, isForTheAlbum: finish?.isForTheAlbum == true)
+            if finish?.changesNothing == false { throw .withoutLook }
+            return
         }
         moving.insert(item.url)
         defer { moving.remove(item.url) }
         let ready = await developed(item)
         guard await isAllowed(asking: true) else { throw .notAllowed }
         try await moveToLibrary(ready)
+        if ready.lacksItsLook { throw .withoutLook }
     }
 
-    public func saveWaiting() async -> Int {
-        guard await isAllowed(asking: false) else { return 0 }
-        var saved = 0
+    private func saveAtOnce(_ photo: PhotoFile, isForTheAlbum: Bool) async throws(PhotoSaveError) {
+        guard await isAllowed(asking: true) else { throw .lost }
+        let album = isForTheAlbum ? await Self.album() : nil
+        do {
+            try await PHPhotoLibrary.shared().performChanges { @Sendable in
+                let request = PHAssetCreationRequest.forAsset()
+                request.addResource(with: photo.kind == .proxy ? .photoProxy : .photo, data: photo.data, options: nil)
+                request.put(into: album)
+            }
+        } catch {
+            throw .lost
+        }
+    }
+
+    public func saveWaiting() async -> WaitingShots {
+        outbox.tidy()
+        guard await isAllowed(asking: false) else { return WaitingShots() }
+        var result = WaitingShots()
         for item in outbox.waiting() where !moving.contains(item.url) {
             moving.insert(item.url)
             defer { moving.remove(item.url) }
-            if (try? await moveToLibrary(await developed(item))) != nil { saved += 1 }
+            let ready = await developed(item)
+            guard (try? await moveToLibrary(ready)) != nil else { continue }
+            result.saved += 1
+            if ready.lacksItsLook { result.withoutLook += 1 }
         }
-        return saved
+        return result
     }
 
     private func developed(_ item: PhotoOutbox.Item) async -> PhotoOutbox.Item {
-        guard item.finished == nil, let finish = item.finish, !finish.changesNothing,
-            let original = try? Data(contentsOf: item.url),
-            let finished = await finisher.version(of: original, as: finish, longestSide: nil)
-        else { return item }
-        return (try? outbox.attach(finished, to: item)) ?? item
+        guard item.lacksItsLook, let finish = item.finish, let original = try? Data(contentsOf: item.url) else {
+            return item
+        }
+        // The second try is for a moment without memory, or when the app was left halfway.
+        for _ in 0..<2 {
+            guard let finished = await finisher.version(of: original, as: finish, longestSide: nil) else { continue }
+            return (try? outbox.attach(finished, to: item)) ?? item
+        }
+        return item
     }
 
     /// Finding or making an album is only possible with access to the whole library.

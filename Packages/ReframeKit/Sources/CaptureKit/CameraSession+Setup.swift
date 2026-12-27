@@ -73,14 +73,19 @@ extension CameraSession {
     }
 
     /// Photos finishes quick versions later, but only when Reframe may add them.
+    var canDeferDelivery: Bool {
+        photoOutput.isAutoDeferredPhotoDeliverySupported && canFinishPhotosLater() && !finishesPhotos
+    }
+
     func updateDeferredDelivery() {
-        let isPossible = photoOutput.isAutoDeferredPhotoDeliverySupported && canFinishPhotosLater() && !finishesPhotos
-        if photoOutput.isAutoDeferredPhotoDeliveryEnabled != isPossible {
-            photoOutput.isAutoDeferredPhotoDeliveryEnabled = isPossible
-        }
+        guard photoOutput.isAutoDeferredPhotoDeliveryEnabled != canDeferDelivery else { return }
+        photoOutput.isAutoDeferredPhotoDeliveryEnabled = canDeferDelivery
     }
 
     /// 24 megapixels where the camera offers it, like Apple's own app. 48 would double the file for little gain.
+    ///
+    /// The system only makes 24 when Photos finishes the photo later. A photo with a look is needed at once, so it
+    /// comes out at 12, still from several frames. See ADR 6.
     private static func photoSize(for device: AVCaptureDevice) -> CMVideoDimensions? {
         let sizes = device.activeFormat.supportedMaxPhotoDimensions
         func pixels(_ size: CMVideoDimensions) -> Int { Int(size.width) * Int(size.height) }

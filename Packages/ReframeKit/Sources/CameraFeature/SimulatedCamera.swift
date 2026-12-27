@@ -88,7 +88,8 @@ public actor SimulatedCamera: PhotoCamera {
 
     public func brighten(by stops: Double) { brightness = stops }
 
-    public func takePhoto(flash: FlashSetting) throws(CaptureError) -> CapturedPhoto {
+    public func takePhoto(flash: FlashSetting, whole: Bool) throws(CaptureError) -> CapturedPhoto {
+        finishesPhotos = whole
         guard isRunning else { throw .notReady }
         if failsToShoot { throw .failed }
         photosTaken += 1
@@ -106,8 +107,13 @@ public actor SimulatedCamera: PhotoCamera {
     public func waitWithFocus() {}
 
     public private(set) var finishesPhotos = false
+    /// How often it was told, because on a real camera each change costs time.
+    public private(set) var preparations = 0
 
-    public func prepareToFinishPhotos(_ isOn: Bool) { finishesPhotos = isOn }
+    public func prepareToFinishPhotos(_ isOn: Bool) {
+        finishesPhotos = isOn
+        preparations += 1
+    }
 
     public func failShots() { failsToShoot = true }
 
@@ -248,7 +254,7 @@ public actor SimulatedPhotoSaver: PhotoSaver {
         if let finish { finishes.append(finish) }
     }
 
-    public func saveWaiting() -> Int { 0 }
+    public func saveWaiting() -> WaitingShots { WaitingShots() }
 
     public func allowAlbum() -> Bool { error == nil }
 }

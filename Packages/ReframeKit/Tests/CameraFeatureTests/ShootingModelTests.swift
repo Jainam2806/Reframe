@@ -106,7 +106,8 @@ struct ShootingModelTests {
         try await camera.start()
         let model = ShootingModel(camera: camera, saver: saver, finisher: Marker())
         let finish = PhotoFinish(look: FilmLook.all[1])
-        await model.prepare(for: finish)
+        model.prepare(for: finish)
+        await model.settling?.value
         #expect(await camera.finishesPhotos)
         await model.shoot(as: finish)
         #expect(await saver.saved.count == 1)
@@ -114,6 +115,45 @@ struct ShootingModelTests {
 
         await model.shoot()
         #expect(await saver.finishes.count == 1, "without a look nothing is made")
+    }
+
+    @Test("swiping through the looks changes the camera once, and a press does not wait for it")
+    func settling() async throws {
+        let model = try await startedModel()
+        model.prepare(for: PhotoFinish())
+        await model.settling?.value
+        for look in FilmLook.all + FilmLook.all.reversed() { model.prepare(for: PhotoFinish(look: look)) }
+        await model.settling?.value
+        #expect(await camera.preparations == 0, "back at the start, so nothing has to change")
+
+        let finish = PhotoFinish(look: FilmLook.all[1])
+        model.prepare(for: finish)
+        await model.shoot(as: finish)
+        #expect(await camera.finishesPhotos, "told before the photo")
+        #expect(await camera.preparations == 1, "only because Photos may be allowed now")
+        await model.settling?.value
+        await model.shoot(as: finish)
+        #expect(await camera.preparations == 1)
+    }
+
+    @Test("the look from last time is known before the camera starts")
+    func firstLook() async {
+        let model = ShootingModel(camera: camera, saver: saver)
+        model.prepare(for: PhotoFinish(look: FilmLook.all[1]))
+        let clock = ContinuousClock()
+        let start = clock.now
+        await model.settling?.value
+        #expect(await camera.finishesPhotos)
+        #expect(clock.now - start < .milliseconds(500))
+    }
+
+    @Test("a look that could not be made is said, and the photo counts as saved")
+    func withoutLook() async throws {
+        try await camera.start()
+        let model = ShootingModel(camera: camera, saver: SimulatedPhotoSaver(error: .withoutLook))
+        await model.shoot(as: PhotoFinish(look: FilmLook.all[1]))
+        #expect(model.problem == .savedPlain)
+        #expect(!model.waitsForPhotos)
     }
 
     @Test("a photo that cannot be saved is still shown, with the reason")

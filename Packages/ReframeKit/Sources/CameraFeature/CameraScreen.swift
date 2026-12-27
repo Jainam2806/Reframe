@@ -190,6 +190,8 @@ extension View {
         switch problem {
         case .photosNotAllowed: "Your photo is waiting"
         case .notSaved: "Photos couldn’t save this one"
+        case .savedPlain: "Saved without the look"
+        case .lost: "This photo could not be saved"
         case .notTaken, nil: "That photo didn’t work"
         }
     }
@@ -200,6 +202,10 @@ extension View {
             "Allow Reframe to add photos in Settings. This one is safe and is added the next time you open Reframe."
         case .notSaved:
             "Reframe kept it and tries again next time you open the app. Check that your iPhone has free space."
+        case .savedPlain:
+            "The photo is in Photos, but its look could not be added. Your iPhone may be short of memory or space."
+        case .lost:
+            "Your iPhone may be full, or Photos is not allowed. Try to share it before you close Reframe."
         case .notTaken, nil:
             "The camera didn’t finish the shot. Please take it again."
         }

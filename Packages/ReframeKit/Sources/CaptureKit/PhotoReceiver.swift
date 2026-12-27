@@ -24,6 +24,9 @@ final class PhotoReceiver: NSObject, AVCapturePhotoCaptureDelegate, @unchecked S
         willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings
     ) {
         telemetry.photoTaken()
+        let whole = resolvedSettings.photoDimensions
+        let later = resolvedSettings.deferredPhotoProxyDimensions
+        telemetry.log("photo \(whole.width) x \(whole.height), quick version \(later.width) x \(later.height)")
     }
 
     func photoOutput(

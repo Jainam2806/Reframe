@@ -67,6 +67,32 @@ struct PhotoOutboxTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
     }
 
+    @Test("leftovers of a crash go, and photos that wait keep everything")
+    func tidy() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outbox = PhotoOutbox(folder: folder)
+        let finish = PhotoFinish(look: FilmLook.all[1])
+        let kept = try outbox.attach(Data([2]), to: try outbox.add(PhotoFile(data: Data([1])), finish: finish))
+        let gone = try outbox.attach(Data([4]), to: try outbox.add(PhotoFile(data: Data([3])), finish: finish))
+        // Photos took the photo over, and then the app crashed.
+        try FileManager.default.removeItem(at: gone.url)
+        try Data([5]).write(to: folder.appending(path: ".half-written"))
+        outbox.tidy()
+        #expect(outbox.waiting() == [kept])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 3)
+        #expect(!kept.lacksItsLook)
+    }
+
+    @Test("a photo that cannot be written leaves nothing behind")
+    func noSpace() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // A file in the place of the folder makes writing fail.
+        try Data().write(to: folder)
+        let outbox = PhotoOutbox(folder: folder)
+        #expect(throws: (any Error).self) { try outbox.add(PhotoFile(data: Data([1])), finish: PhotoFinish()) }
+        #expect(outbox.waiting().isEmpty)
+    }
+
     @Test("ignores files that are not shots")
     func ignoresOthers() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
