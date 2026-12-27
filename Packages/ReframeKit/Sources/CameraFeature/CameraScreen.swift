@@ -9,6 +9,7 @@ public struct CameraScreen<Preview: View>: View {
     private let guide: GuideModel
     private let shooting: ShootingModel
     private let tips: TipModel
+    private let quickOpen: QuickOpen
     private let version: AppVersion
     private let preview: Preview
 
@@ -18,12 +19,15 @@ public struct CameraScreen<Preview: View>: View {
     /// When each line of advice was last read out.
     @State private var spoken: [String: ContinuousClock.Instant] = [:]
 
-    /// - Parameter preview: The camera's picture. The app passes the real one, the simulator a drawn scene.
+    /// - Parameters:
+    ///   - quickOpen: Where the Action button and Siri leave their wishes.
+    ///   - preview: The camera's picture. The app passes the real one, the simulator a drawn scene.
     public init(
         model: CameraModel,
         guide: GuideModel,
         shooting: ShootingModel,
         tips: TipModel,
+        quickOpen: QuickOpen,
         version: AppVersion,
         @ViewBuilder preview: () -> Preview
     ) {
@@ -31,6 +35,7 @@ public struct CameraScreen<Preview: View>: View {
         self.guide = guide
         self.shooting = shooting
         self.tips = tips
+        self.quickOpen = quickOpen
         self.version = version
         self.preview = preview()
     }
@@ -98,8 +103,13 @@ public struct CameraScreen<Preview: View>: View {
         .task(id: isLive && scenePhase == .active) {
             // Also after coming back from another app, when the camera counts as live all along.
             guard isLive, scenePhase == .active else { return }
-            await shooting.cameraStarted()
+            await shooting.cameraStarted(for: quickOpen)
             await tips.prepare()
+        }
+        .onChange(of: quickOpen.asks) {
+            // Asked while the camera is on already. Otherwise the start above answers.
+            guard isLive, scenePhase == .active else { return }
+            Task { await shooting.answer(quickOpen) }
         }
         .task(id: followsPlaces) {
             guard followsPlaces, await !shooting.places.follow() else { return }
