@@ -31,18 +31,20 @@ public enum GuidanceWords {
         }
     }
 
-    public static func caption(for merger: Merger) -> String {
-        switch merger {
-        case .standing(let isRight): "Something behind the head: step \(isRight ? "right" : "left")"
-        case .horizon: "Horizon behind the head: go lower"
+    public static func caption(for hint: Hint) -> String {
+        switch hint {
+        case .tooClose: "Very close: step back and zoom in"
+        case .behind(.standing(let isRight)): "Something behind the head: step \(isRight ? "right" : "left")"
+        case .behind(.horizon): "Horizon behind the head: go lower"
         }
     }
 
-    public static func spoken(for merger: Merger) -> String {
-        switch merger {
-        case .standing(let isRight):
+    public static func spoken(for hint: Hint) -> String {
+        switch hint {
+        case .tooClose: "From this close, faces come out wide. Step back and zoom in instead."
+        case .behind(.standing(let isRight)):
             "Something stands right behind the head. Take a step to the \(isRight ? "right" : "left")."
-        case .horizon: "The horizon runs through the head. Hold the phone lower."
+        case .behind(.horizon): "The horizon runs through the head. Hold the phone lower."
         }
     }
 
@@ -50,7 +52,7 @@ public enum GuidanceWords {
     public static func caption(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return caption(for: advice, side: state.side) }
         if isCrooked { return straighten }
-        if let merger = state.merger { return caption(for: merger) }
+        if let hint = state.hint { return caption(for: hint) }
         return state.isAligned ? aligned : state.isHolding ? hold : nil
     }
 
@@ -58,7 +60,7 @@ public enum GuidanceWords {
     public static func spoken(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return spoken(for: advice.move, side: state.side) }
         if isCrooked { return "Straighten the phone" }
-        if let merger = state.merger { return spoken(for: merger) + (state.isAligned ? " Or take the photo." : "") }
+        if let hint = state.hint { return spoken(for: hint) + (state.isAligned ? " Or take the photo." : "") }
         return state.isAligned ? "Lined up. Take the photo." : state.isHolding ? hold : nil
     }
 

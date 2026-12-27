@@ -40,6 +40,8 @@ struct SubjectTracker: Sendable {
     private var rivalSince: Double?
     /// When more than two tiny people were last in the picture.
     private var crowdSeen = -Double.infinity
+    /// Where people were lately. A person that is missed for a moment stands out like a thing.
+    private var places: [(box: FrameRect, time: Double)] = []
 
     init(tuning: TrackerTuning = TrackerTuning()) {
         self.tuning = tuning
@@ -50,6 +52,7 @@ struct SubjectTracker: Sendable {
         // The zoom moves everyone at once. That is no reason to lose them.
         if let zoom, zoom != scene.zoom, zoom > 0 {
             follower.rescale(by: scene.zoom / zoom)
+            places = places.map { ($0.box.zoomed(by: scene.zoom / zoom), $0.time) }
             if var thing {
                 thing.box = thing.box.zoomed(by: scene.zoom / zoom)
                 thing.filter.reset()
@@ -60,10 +63,12 @@ struct SubjectTracker: Sendable {
         let tiny = scene.tinyPeople
         if tiny.count > 2 { crowdSeen = scene.time }
         follower.update(scene.people + tiny, at: scene.time, group: members, chosen: chosenPerson)
+        places.removeAll { scene.time - $0.time > tuning.personMemory }
         if let wish { settle(wish.place, isAnything: wish.isAnything, in: scene) }
         if let choice { return follow(choice, in: scene) }
         let before = members
         chooseMembers(side: scene.side, at: scene.time)
+        rememberPlaces(at: scene.time)
         let group = tracks.filter { members.contains($0.number) && scene.time - $0.lastSeen <= tuning.patience }
         if !group.isEmpty {
             thing = nil
@@ -146,6 +151,7 @@ struct SubjectTracker: Sendable {
             let hasChanged = members != [number]
             members = [number]
             thing = nil
+            rememberPlaces(at: scene.time)
             guard scene.time - track.lastSeen <= tuning.patience else { return nil }
             return Result(
                 subject: Subject(people: [track.person]),
@@ -192,31 +198,51 @@ struct SubjectTracker: Sendable {
 
     private mutating func chooseMembers(side: CameraSide, at time: Double) {
         members.formIntersection(tracks.map(\.number))
-        let isFront = side == .front
-        let join = isFront ? tuning.frontJoinShare : tuning.joinShare
-        let leave = isFront ? tuning.frontLeaveShare : tuning.leaveShare
-
         guard !members.isEmpty else {
-            // Nobody yet: the tallest person and everyone about as tall start together.
+            // Nobody yet: the tallest person and everyone who belongs to them start together.
             // A thing that has the guidance keeps it while people only walk past.
             var candidates = tracks.filter { !$0.person.isTiny && (thing == nil || isStaying($0, at: time)) }
             if candidates.isEmpty, thing == nil, time - crowdSeen > tuning.crowdMemory {
                 // Someone tiny may be a stranger in the distance, so they have to stay for a moment too.
                 candidates = tracks.filter { $0.person.isTiny && isStaying($0, at: time) }
             }
-            guard let tallest = candidates.map(\.person.stature).max() else { return }
-            members = Set(candidates.filter { $0.person.stature >= tallest * join }.map(\.number))
+            guard let tallest = candidates.max(by: { $0.person.stature < $1.person.stature })?.person else { return }
+            members = Set(candidates.filter { belongs($0, with: tallest, side: side) }.map(\.number))
             return
         }
-        let tallest = tracks.filter { members.contains($0.number) }.map(\.person.stature).max() ?? 0
+        let group = tracks.filter { members.contains($0.number) }
+        guard let tallest = group.max(by: { $0.person.stature < $1.person.stature })?.person else { return }
         for track in tracks {
-            let share = track.person.stature / max(tallest, 0.001)
+            let belongs = belongs(track, with: tallest, side: side)
             if members.contains(track.number) {
-                if share < leave { members.remove(track.number) }
-            } else if share >= join, !track.person.isTiny, isStaying(track, at: time) {
+                if !belongs { members.remove(track.number) }
+            } else if belongs, !track.person.isTiny, isStaying(track, at: time) {
                 members.insert(track.number)
             }
         }
+    }
+
+    /// Whether they are with the tallest one, going by their size and where they stand.
+    private func belongs(_ track: PeopleFollower.Track, with tallest: Person, side: CameraSide) -> Bool {
+        let isMember = members.contains(track.number)
+        let person = track.person
+        var share = person.stature / max(tallest.stature, 0.001)
+        if side == .front { return share >= (isMember ? tuning.frontLeaveShare : tuning.frontJoinShare) }
+        // Without a face nothing says how tall somebody cut off at the bottom is: compare what shows.
+        if person.face == nil || tallest.face == nil, person.box.maxY > 0.95, tallest.box.maxY > 0.95 {
+            share = max(share, person.box.height / max(tallest.box.height, 0.001))
+        }
+        let lower = person.box.y - tallest.box.y
+        let wanted = isMember ? tuning.beside.lowerBound : tuning.beside.upperBound
+        let isBeside =
+            share >= (isMember ? tuning.besideLeaveShare : tuning.besideJoinShare)
+            && lower >= wanted * (tallest.stature - person.stature)
+        let isCutOff = person.box.x < 0.01 || person.box.maxX > 0.99
+        if !isMember, isCutOff, share < tuning.cutOffShare { return isBeside }
+        if share >= (isMember ? tuning.leaveShare : tuning.joinShare) || isBeside { return true }
+        // As near as the others, wherever they stand: a child on a wall or on somebody's shoulders.
+        guard let own = person.face?.height, let other = tallest.face?.height else { return false }
+        return own >= other * 0.7 && share >= tuning.besideJoinShare
     }
 
     private func isStaying(_ track: PeopleFollower.Track, at time: Double) -> Bool {
@@ -234,11 +260,16 @@ struct SubjectTracker: Sendable {
                 return object.box.width <= (isCurrent ? tuning.objectWidth.upperBound : tuning.objectWidth.lowerBound)
             }
             // People stand out too, and they are followed as people.
-            .filter { object in tracks.allSatisfy { $0.person.box.overlap(with: object.box) < tuning.samePerson } }
+            .filter { object in
+                (tracks.map(\.person.box) + places.map(\.box)).allSatisfy {
+                    $0.overlap(with: object.box) < tuning.samePerson
+                }
+            }
             .max { $0.confidence * $0.box.area.squareRoot() < $1.confidence * $1.box.area.squareRoot() }
 
         guard let found else {
-            rivalSince = nil
+            // In some frames nobody looks for things.
+            if !objects.isEmpty { rivalSince = nil }
             if let thing, time - thing.lastSeen <= tuning.patience { return result(thing, isFresh: false) }
             thing = nil
             return nil
@@ -266,5 +297,15 @@ struct SubjectTracker: Sendable {
             isFresh: isFresh,
             hasChanged: hasChanged
         )
+    }
+}
+
+extension SubjectTracker {
+    /// Only of people the photo is about. A statue that passes for a person once in a while stays a thing.
+    fileprivate mutating func rememberPlaces(at time: Double) {
+        for track in tracks where track.lastSeen == time && members.contains(track.number) {
+            places.removeAll { $0.box.overlap(with: track.person.box) >= tuning.samePerson }
+            places.append((track.person.box, time))
+        }
     }
 }

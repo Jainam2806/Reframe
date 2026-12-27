@@ -15,6 +15,8 @@ public protocol SceneSource: Sendable {
 public struct ObjectPace: Sendable {
     /// Next to someone large, looking now and then is enough to remember the landmark they walk past.
     private static let rest = 0.25
+    /// Next to someone small, who may only be passing in front of what the photo is about.
+    private static let shortRest = 0.15
     private static let productRest = 0.2
     private static let placeRest = 0.5
     private var lastLook = -Double.infinity
@@ -24,8 +26,8 @@ public struct ObjectPace: Sendable {
 
     public mutating func shouldLook(in scene: SceneReading) -> Bool {
         // The clock starts over when the camera changes.
-        let isRested = scene.time - lastLook >= Self.rest || scene.time < lastLook
-        guard isRested || !scene.hasClearSubject else { return false }
+        let rest = scene.hasClearSubject ? Self.rest : scene.bodies.isEmpty && scene.faces.isEmpty ? 0 : Self.shortRest
+        guard scene.time - lastLook >= rest || scene.time < lastLook else { return false }
         lastLook = scene.time
         return true
     }
@@ -54,10 +56,11 @@ public enum AnalysisPace {
     }
 
     /// Seconds between two analysed frames. Nil means stop, so that the camera itself can go on.
-    public static func interval(at heat: Heat) -> Double? {
+    /// - Parameter isSavingPower: The person asked the phone to make the battery last.
+    public static func interval(at heat: Heat, isSavingPower: Bool = false) -> Double? {
         switch heat {
-        case .normal: 1.0 / 12
-        case .warm: 1.0 / 10
+        case .normal: isSavingPower ? 1.0 / 8 : 1.0 / 12
+        case .warm: 1.0 / 8
         case .hot: 1.0 / 5
         case .critical: nil
         }
