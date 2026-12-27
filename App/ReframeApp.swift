@@ -69,7 +69,8 @@ struct ReframeApp: App {
                     camera: camera,
                     saver: PhotoKeeper(finisher: finisher),
                     finisher: finisher,
-                    eyes: scene
+                    eyes: scene,
+                    places: PlaceFinder()
                 ) {
                     BackgroundTime.begin("Saving a photo")
                 }

@@ -56,6 +56,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(
                 guide: guide,
+                places: shooting.places,
                 version: version,
                 telemetry: guide.telemetry,
                 allowAlbum: shooting.allowAlbum

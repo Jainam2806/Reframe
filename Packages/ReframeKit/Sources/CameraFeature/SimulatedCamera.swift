@@ -259,6 +259,20 @@ public actor SimulatedPhotoSaver: PhotoSaver {
     public func allowAlbum() -> Bool { error == nil }
 }
 
+/// Always at the same place, or not allowed to know.
+public struct SimulatedPlaceSource: PlaceSource {
+    private let news: [PlaceNews]
+
+    public init(_ news: [PlaceNews]) { self.news = news }
+
+    public func places() -> AsyncStream<PlaceNews> {
+        AsyncStream { continuation in
+            // It goes on until nobody listens any more, like the real one.
+            for item in news { continuation.yield(item) }
+        }
+    }
+}
+
 /// Always has the same tip.
 public struct SimulatedTipGiver: TipGiver {
     public let isAvailable: Bool

@@ -15,6 +15,8 @@ public struct CameraPreferences: Equatable, Sendable {
     public var shopLook: FilmLook
     /// Puts product photos into an album of their own. Photos then asks for more access.
     public var usesTheAlbum: Bool
+    /// Tells Photos where a photo was taken. Off until somebody wants it, because it asks for their location.
+    public var savesPlaces = false
     /// The hidden measurements over the picture.
     public var showsDebug: Bool
     /// Set after the first shot that lined up. From then on nobody has to be told how it works.
@@ -68,6 +70,7 @@ public struct PreferencesStore {
         static let product = "product.style"
         static let shopLook = "product.look"
         static let usesTheAlbum = "product.usesTheAlbum"
+        static let savesPlaces = "photo.savesPlaces"
         static let showsDebug = "camera.showsDebug"
         static let hasLinedUp = "guide.hasLinedUp"
         static let hasSwipedLooks = "guide.hasSwipedLooks"
@@ -106,6 +109,7 @@ public struct PreferencesStore {
         {
             preferences.product = product
         }
+        preferences.savesPlaces = defaults.bool(forKey: Key.savesPlaces)
         preferences.showsDebug = defaults.bool(forKey: Key.showsDebug)
         preferences.hasLinedUp = defaults.bool(forKey: Key.hasLinedUp)
         preferences.hasSwipedLooks = defaults.bool(forKey: Key.hasSwipedLooks)
@@ -123,6 +127,7 @@ public struct PreferencesStore {
         defaults.set(preferences.isShootingProducts, forKey: Key.isShootingProducts)
         defaults.set(preferences.usesTheAlbum, forKey: Key.usesTheAlbum)
         defaults.set(try? JSONEncoder().encode(preferences.product), forKey: Key.product)
+        defaults.set(preferences.savesPlaces, forKey: Key.savesPlaces)
         defaults.set(preferences.showsDebug, forKey: Key.showsDebug)
         defaults.set(preferences.hasLinedUp, forKey: Key.hasLinedUp)
         defaults.set(preferences.hasSwipedLooks, forKey: Key.hasSwipedLooks)

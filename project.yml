@@ -47,6 +47,7 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_NSCameraUsageDescription: Reframe looks through the camera to help you frame your shot. The picture stays on this iPhone.
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Reframe adds the place to your photos, so Photos can show them on its map. Only Photos gets it.
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Reframe adds the photos you take to your library. It cannot see the photos you already have.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Reframe only needs this to put product photos into an album of their own. It does not look at your other photos.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

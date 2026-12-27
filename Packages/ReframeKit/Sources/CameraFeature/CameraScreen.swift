@@ -101,6 +101,10 @@ public struct CameraScreen<Preview: View>: View {
             await shooting.cameraStarted()
             await tips.prepare()
         }
+        .task(id: followsPlaces) {
+            guard followsPlaces, await !shooting.places.follow() else { return }
+            guide.preferences.savesPlaces = false
+        }
         .task(id: followsScene) {
             guard followsScene else { return }
             await guide.followScene()
@@ -108,6 +112,12 @@ public struct CameraScreen<Preview: View>: View {
     }
 
     private var isLive: Bool { model.phase == .live }
+
+    /// Product photos are for strangers, and usually taken at home. The question about the location makes the app
+    /// inactive, so that is no reason to stop.
+    private var followsPlaces: Bool {
+        isLive && scenePhase != .background && guide.preferences.savesPlaces && !guide.preferences.isShootingProducts
+    }
 
     private var followsScene: Bool {
         isLive && guide.isWatching && !shooting.isSwitching && !shooting.isCovered

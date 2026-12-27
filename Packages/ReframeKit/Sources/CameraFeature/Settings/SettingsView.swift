@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 /// The few choices that do not belong next to the shutter.
 struct SettingsView: View {
     @Bindable var guide: GuideModel
+    @Bindable var places: PlaceModel
     let version: AppVersion
     let telemetry: Telemetry
     let allowAlbum: () async -> Bool
@@ -43,6 +44,17 @@ struct SettingsView: View {
                 } footer: {
                     Text("Photos keeps the original. Open a photo there and choose Revert to take the look off.")
                 }
+                Section {
+                    Toggle("Save where photos were taken", isOn: $guide.preferences.savesPlaces)
+                        .accessibilityIdentifier("places")
+                } footer: {
+                    Text(
+                        """
+                        Photos then shows them on its map, and can include the place when you share from there. \
+                        Photos you share from Reframe do not carry it, and product photos never get one.
+                        """
+                    )
+                }
                 products
                 Section {
                     LabeledContent("Version", value: version.label)
@@ -65,6 +77,19 @@ struct SettingsView: View {
                 Button("Not now", role: .cancel) {}
             } message: {
                 Text("Your photos still go to your library. The album needs full access to Photos.")
+            }
+            .alert("Reframe may not see where you are", isPresented: $places.isRefused) {
+                Button("Open Settings") {
+                    if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+                }
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text(
+                    """
+                    Your photos are saved without a place. To change that, allow Location for Reframe, and check that \
+                    Location Services are on.
+                    """
+                )
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
