@@ -36,6 +36,14 @@ struct ShootingModelTests {
         #expect(model.canShoot)
     }
 
+    @Test("keeps the newest photos to look through, and no more than fit in memory")
+    func roll() async throws {
+        let model = try await startedModel()
+        for _ in 0..<14 { await model.shoot() }
+        #expect(model.roll.map(\.id) == Array(3...14))
+        #expect(model.lastShot?.id == 14)
+    }
+
     @Test("a blink in the photo is noticed, open eyes are not", arguments: [true, false])
     func blink(isClosed: Bool) async throws {
         try await camera.start()

@@ -137,10 +137,13 @@ final class LaunchTests: AppTestCase {
         XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 30))
         app.buttons["settings"].tap()
         XCTAssertTrue(app.collectionViews.firstMatch.waitForExistence(timeout: 10))
-        // Rows further down only exist once they are on the screen.
-        app.collectionViews.firstMatch.swipeUp()
         let version = app.descendants(matching: .any)["version"]
-        XCTAssertTrue(version.waitForExistence(timeout: 10))
+        // Rows further down only exist once they are on the screen. A swipe while the sheet still slides in is lost.
+        for _ in 0..<4 where !version.exists {
+            app.collectionViews.firstMatch.swipeUp()
+            _ = version.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(version.exists)
         if !app.buttons["share-log"].exists { version.press(forDuration: 1.2) }
         app.collectionViews.firstMatch.swipeUp()
         XCTAssertTrue(app.buttons["share-log"].waitForExistence(timeout: 10))

@@ -18,6 +18,31 @@ final class ShootingTests: AppTestCase {
         XCTAssertTrue(app.images["photo"].waitForNonExistence(timeout: 10))
     }
 
+    func testLooksThroughThePhotos() {
+        let app = launch("--scene=empty")
+        let shutter = app.buttons["shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 30))
+        shutter.tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        shutter.tap()
+        // The second one needs a moment to be saved.
+        sleep(2)
+        app.buttons["last-shot"].tap()
+        let second = app.buttons["shot-2"]
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        app.buttons["shot-1"].tap()
+        XCTAssertTrue(app.buttons["shot-1"].wait(for: \.isSelected, toEqual: true, timeout: 5))
+        app.buttons["border-film"].tap()
+        XCTAssertTrue(app.buttons["border-film"].wait(for: \.isSelected, toEqual: true, timeout: 5))
+        keepScreenshot(of: app, named: "roll")
+        app.buttons["shot-2"].tap()
+        XCTAssertTrue(
+            app.buttons["border-none"].wait(for: \.isSelected, toEqual: true, timeout: 5),
+            "each photo keeps its own"
+        )
+    }
+
     func testABlinkInThePhotoIsMentioned() {
         let app = launch("--scene=empty", "--eyes=closed")
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))

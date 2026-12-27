@@ -5,49 +5,96 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The last photo over the whole screen, and the way to share it in the shape a post needs.
+/// The photos since the app was opened, over the whole screen, and the way to share each one as a post needs it.
 struct LastShotView: View {
-    let shot: TakenPhoto
+    let shots: [TakenPhoto]
     let finisher: (any PhotoFinishing)?
     var waitsForPhotos = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.palette) private var palette
-    @State private var image: UIImage?
-    @State private var shape = PhotoShape.original
-    @State private var border = PhotoBorder.none
+    @State private var current: Int?
+    /// What was changed here, by photo. Everything else stays as it was taken.
+    @State private var changes: [Int: PhotoFinish] = [:]
+    @State private var isZoomed = false
+    /// The picture for the share sheet, once it is ready.
+    @State private var finished: (id: Int, image: UIImage)?
+
+    /// - Parameter start: The photo to begin with. The others are a swipe away.
+    init(shots: [TakenPhoto], start: Int, finisher: (any PhotoFinishing)?, waitsForPhotos: Bool = false) {
+        self.shots = shots
+        self.finisher = finisher
+        self.waitsForPhotos = waitsForPhotos
+        _current = State(initialValue: start)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
-                if let image = image ?? UIImage(data: shot.quickData) {
-                    ZoomablePhoto(image: image)
-                }
-                HStack {
-                    // The others from this batch are there.
-                    IconButton(title: "Open Photos", symbol: "photo.stack") {
-                        if let photos = URL(string: "photos-redirect://") { openURL(photos) }
-                    }
-                    .accessibilityIdentifier("open-photos")
-                    Spacer()
-                    IconButton(title: "Close", symbol: "xmark") { dismiss() }
-                }
-                .environment(\.isOverPicture, true)
-                .padding(8)
+            ZStack(alignment: .top) {
+                pages
+                topRow
             }
             if waitsForPhotos { photosAccess }
-            if finisher != nil { tray }
+            if shots.count > 1 { ShotRow(shots: shots, current: $current) }
+            if finisher != nil, let shot { tray(for: shot) }
         }
-        .background { Color(palette.body).ignoresSafeArea() }
+        .background {
+            ZStack { if let shot { PhotoGround(shot: shot).id(shot.id) } }
+                .animation(.easeOut(duration: 0.3), value: current)
+        }
         .accessibilityAction(.escape) { dismiss() }
-        .onAppear { (shape, border) = (shot.finish.shape, shot.finish.border) }
-        .task(id: finish) {
-            // The version for the screen: large enough to zoom in, small enough to be quick.
-            let data = await finisher?.version(of: shot.photo.file.data, as: finish, longestSide: 2_800)
-            let next = await ScreenImage.decode(data ?? shot.photo.file.data, longestSide: 2_800)
-            if !Task.isCancelled { image = next }
+    }
+
+    private var shot: TakenPhoto? { shots.first { $0.id == current } ?? shots.last }
+
+    private var place: Int { shots.firstIndex { $0.id == shot?.id } ?? 0 }
+
+    private func finish(of shot: TakenPhoto) -> PhotoFinish { changes[shot.id] ?? shot.finish }
+
+    /// Side by side like in Photos. While one is zoomed in, a drag looks around in it.
+    private var pages: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(Array(shots.enumerated()), id: \.element.id) { index, shot in
+                    ShotPage(
+                        shot: shot,
+                        finish: finish(of: shot),
+                        finisher: finisher,
+                        label: String(localized: "Photo \(index + 1) of \(shots.count)"),
+                        distance: abs(index - place),
+                        isZoomed: $isZoomed
+                    ) { finished = (shot.id, $0) }
+                    .containerRelativeFrame([.horizontal, .vertical])
+                    .accessibilityHidden(index != place)
+                }
+            }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $current)
+        .scrollIndicators(.hidden)
+        .scrollDisabled(isZoomed || shots.count < 2)
+        .onChange(of: current) { isZoomed = false }
+    }
+
+    private func preview(of shot: TakenPhoto) -> Image {
+        if let finished, finished.id == shot.id { return Image(uiImage: finished.image) }
+        return Image(systemName: "photo")
+    }
+
+    private var topRow: some View {
+        HStack {
+            // Older ones are there.
+            IconButton(title: "Open Photos", symbol: "photo.stack") {
+                if let photos = URL(string: "photos-redirect://") { openURL(photos) }
+            }
+            .accessibilityIdentifier("open-photos")
+            Spacer()
+            IconButton(title: "Close", symbol: "xmark") { dismiss() }
+        }
+        .environment(\.isOverPicture, true)
+        .padding(8)
     }
 
     private var photosAccess: some View {
@@ -56,22 +103,24 @@ struct LastShotView: View {
         } label: {
             Label("Kept in Reframe. Allow Photos to add it.", systemImage: "exclamationmark.circle")
                 .font(.subheadline)
-                .frame(maxWidth: .infinity, minHeight: Metrics.target)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: Metrics.target)
+                .background { Ground().clipShape(.capsule) }
         }
+        .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .accessibilityHint("Opens Settings")
     }
 
-    private var finish: PhotoFinish {
-        var finish = shot.finish
-        finish.shape = shape
-        finish.border = border
-        return finish
-    }
-
-    private var tray: some View {
-        VStack(spacing: 14) {
-            Picker("Shape", selection: $shape) {
+    private func tray(for shot: TakenPhoto) -> some View {
+        let finish = Binding {
+            self.finish(of: shot)
+        } set: {
+            changes[shot.id] = $0
+        }
+        return VStack(spacing: 16) {
+            Picker("Shape", selection: finish.shape) {
                 Text("Full").tag(PhotoShape.original)
                 Text("4:5").tag(PhotoShape.portrait)
                 Text("1:1").tag(PhotoShape.square)
@@ -79,37 +128,43 @@ struct LastShotView: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("shape")
-            HStack {
-                Menu {
-                    Picker("Border", selection: $border) {
-                        ForEach(PhotoBorder.allCases, id: \.self) { Text($0.name).tag($0) }
-                    }
-                } label: {
-                    Label(border.name, systemImage: "square.inset.filled")
-                        .frame(minHeight: Metrics.target)
-                }
-                .accessibilityLabel("Border")
-                .accessibilityValue(border.name)
-                .accessibilityIdentifier("border")
-                Spacer()
+            HStack(spacing: 0) {
+                BorderRow(selection: finish.border)
+                Spacer(minLength: 8)
                 if let finisher {
                     ShareLink(
-                        item: SharedPhoto(original: shot.photo.file.data, finish: finish, finisher: finisher),
-                        preview: SharePreview("Photo", image: Image(uiImage: image ?? UIImage()))
+                        item: SharedPhoto(
+                            original: shot.photo.file.data,
+                            finish: finish.wrappedValue,
+                            finisher: finisher
+                        ),
+                        preview: SharePreview(
+                            "Photo",
+                            image: Image(uiImage: UIImage(data: shot.quickData) ?? UIImage())
+                        )
                     ) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                            .fontWeight(.semibold)
-                            .padding(.horizontal, 8)
+                        ViewThatFits(in: .horizontal) {
+                            Label("Share", systemImage: "square.and.arrow.up").fixedSize()
+                            Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
+                        }
+                        .fontWeight(.semibold)
+                        .padding(.horizontal, 6)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
-                    .foregroundStyle(Color(palette.onSignal))
+                    // The signal colour is for the moment to shoot alone.
+                    .tint(Color(palette.ink))
+                    .foregroundStyle(Color(palette.body))
                     .accessibilityIdentifier("share")
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .padding(16)
-        .sensoryFeedback(.selection, trigger: finish)
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
+        .sensoryFeedback(.selection, trigger: changes)
     }
 }
 

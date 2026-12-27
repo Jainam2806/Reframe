@@ -27,6 +27,8 @@ final class ShotShelf {
     /// In the corner.
     private(set) var resting: Item?
 
+    /// Names the corner for the way back and forth between it and the photo in full.
+    static let corner = "last-shot"
     static let flight = 0.42
     private static let longestSide = 900
 
@@ -56,6 +58,23 @@ final class ShotShelf {
         guard let data else { return nil }
         return await ScreenImage.decode(data, longestSide: Self.longestSide)
     }
+}
+
+extension ShotShelf.Place {
+    @MainActor
+    init(guide: GuideModel, shooting: ShootingModel) {
+        self.init(
+            hold: guide.hold,
+            kept: guide.keptPart ?? .full,
+            isMirrored: shooting.abilities.side == .front
+        )
+    }
+}
+
+/// The photos to look at, and the one to begin with.
+struct OpenedRoll: Identifiable {
+    let id: Int
+    let shots: [TakenPhoto]
 }
 
 /// Where the flight starts and where it ends.
