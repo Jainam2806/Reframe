@@ -18,9 +18,11 @@ public struct ObjectPace: Sendable {
     /// Next to someone small, who may only be passing in front of what the photo is about.
     private static let shortRest = 0.15
     private static let productRest = 0.2
+    private static let faceRest = 0.3
     private static let placeRest = 0.5
     private var lastLook = -Double.infinity
     private var lastPlace = -Double.infinity
+    private var lastFaces = -Double.infinity
 
     public init() {}
 
@@ -36,6 +38,13 @@ public struct ObjectPace: Sendable {
     public mutating func shouldLookAtThePlace(at time: Double) -> Bool {
         guard time - lastPlace >= Self.placeRest || time < lastPlace else { return false }
         lastPlace = time
+        return true
+    }
+
+    /// Which way people look. A pose lasts longer than this.
+    public mutating func shouldLookAtFaces(at time: Double) -> Bool {
+        guard time - lastFaces >= Self.faceRest || time < lastFaces else { return false }
+        lastFaces = time
         return true
     }
 

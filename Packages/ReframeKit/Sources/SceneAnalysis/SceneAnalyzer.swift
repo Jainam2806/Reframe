@@ -1,3 +1,4 @@
+import CoreGraphics
 import CoreVideo
 import ImageIO
 import ReframeCore
@@ -16,7 +17,8 @@ public struct SceneAnalyzer: Sendable {
         pace: inout ObjectPace
     ) async -> SceneReading {
         let handler = ImageRequestHandler(pixels, orientation: orientation)
-        var scene = await read(with: handler, side: side, time: time, pace: &pace)
+        let size = SmallPicture.uprightSize(of: pixels, orientation: orientation)
+        var scene = await read(with: handler, size: size, side: side, time: time, pace: &pace)
         // A selfie belongs in the middle anyway.
         if side == .back, pace.shouldLookAtThePlace(at: time) {
             scene.symmetry = SmallPicture.symmetry(of: pixels, orientation: orientation, people: scene.people)
@@ -34,11 +36,13 @@ public struct SceneAnalyzer: Sendable {
     {
         var pace = ObjectPace()
         let handler = ImageRequestHandler(image, orientation: orientation)
-        return await read(with: handler, side: .back, time: time, pace: &pace)
+        let size = SmallPicture.uprightSize(of: image, orientation: orientation)
+        return await read(with: handler, size: size, side: .back, time: time, pace: &pace)
     }
 
     private func read(
         with handler: ImageRequestHandler,
+        size: CGSize,
         side: CameraSide,
         time: Double,
         pace: inout ObjectPace
@@ -51,11 +55,36 @@ public struct SceneAnalyzer: Sendable {
         if let (faces, bodies) = try? await handler.perform(DetectFaceRectanglesRequest(), bodyRequest) {
             scene.faces = faces.map { FrameRect($0.boundingBox) }
             scene.bodies = bodies.map { FrameRect($0.boundingBox) }
+            // A selfie belongs in the middle, wherever they look.
+            if side == .back, !faces.isEmpty, pace.shouldLookAtFaces(at: time) {
+                scene.turns = await turns(of: faces, with: handler, size: size)
+            }
         }
         if pace.shouldLook(in: scene) {
             scene.objects = await things(with: handler)
         }
         return scene
+    }
+
+    /// Which way the largest faces are turned. In a crowd nobody looks the same way.
+    /// - Parameter size: The upright picture in dots.
+    private func turns(of faces: [FaceObservation], with handler: ImageRequestHandler, size: CGSize) async
+        -> [FaceTurn]
+    {
+        let large = faces.filter { $0.boundingBox.height >= 0.04 }
+            .sorted { $0.boundingBox.height > $1.boundingBox.height }
+        guard !large.isEmpty else { return [] }
+        var request = DetectFaceLandmarksRequest()
+        request.inputFaceObservations = Array(large.prefix(4))
+        guard let found = try? await handler.perform(request) else { return [] }
+        return found.compactMap { face in
+            guard let landmarks = face.landmarks else { return nil }
+            let points = [landmarks.leftEye, landmarks.rightEye, landmarks.nose].map { region in
+                region.pointsInImageCoordinates(size, origin: .upperLeft).map { FramePoint(x: $0.x, y: $0.y) }
+            }
+            return FaceTurn.amount(eyes: [points[0], points[1]], nose: points[2])
+                .map { FaceTurn(face: FrameRect(face.boundingBox), amount: $0) }
+        }
     }
 
     /// Whatever stands out, and pets, which are a subject for certain.

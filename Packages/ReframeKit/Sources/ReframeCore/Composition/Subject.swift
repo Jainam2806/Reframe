@@ -44,6 +44,8 @@ public struct Subject: Equatable, Sendable {
     public var isOnAxis = false
     /// Something else worth having in the picture, such as a peak or a temple.
     public var view: FrameRect?
+    /// Where all of them look, when it is not at the camera.
+    public var gaze: Gaze?
     /// The top of what stands complete behind and above them. It stays in the picture.
     public var viewTop: Double?
 
@@ -126,6 +128,8 @@ public struct SceneReading: Equatable, Sendable {
     public var clutter: Double?
     /// The mirror line of the place, when somebody looked. A strength of 0 means there is none.
     public var symmetry: Symmetry?
+    /// How far faces are turned to a side. Nil in the frames where nobody looked.
+    public var turns: [FaceTurn]?
     /// Something large above everybody's heads. Nil in the frames where nobody looked.
     public var viewAbove: ViewAbove?
     /// What seems to grow out of heads. Nil in the frames where nobody looked.

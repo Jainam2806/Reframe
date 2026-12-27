@@ -24,6 +24,7 @@ public struct GuidanceEngine: Sendable {
     private var room = RoomWatch()
     private var view = ViewWatch()
     private var viewTop = ViewTopWatch()
+    private var gaze = GazeWatch()
     private var merger = HintWatch<Merger>()
     private var closeness = ClosenessWatch()
     private var closeUp = HintWatch<Bool>()
@@ -53,12 +54,14 @@ public struct GuidanceEngine: Sendable {
         // A new group may belong somewhere else, so the old place loses its advantage.
         if result.hasChanged {
             last = nil
+            gaze = GazeWatch()
             jump.land()
         }
         lastSubject = scene.time
         var subject = result.subject
         lookAround(&subject, in: scene)
         let suggestion = suggestion(for: subject, in: scene)
+        let isWaiting = isWaitingForGaze(subject, in: scene, with: suggestion)
         last = suggestion
         room.wait(for: subject, isCut: suggestion.choices.losesPeople, in: scene, tuning: tuning)
 
@@ -75,14 +78,16 @@ public struct GuidanceEngine: Sendable {
             // Nothing is right while feet are missing.
             error: suggestion.choices.lacksFeet ? .infinity : error,
             isGoodEnough: isGoodEnough,
-            isSure: result.isFresh,
+            isSure: result.isFresh && (isAligned || !isWaiting),
             isStraight: isStraight,
             at: scene.time
         )
+        // Not to one side now and to the other in a second.
+        let clear = isWaiting && move?.isAcross != true ? errors.filter { !$0.move.isAcross } : errors
         var state = GuidanceState(
             subject: subject.box,
             frame: suggestion.frame,
-            advice: isAligned || isGoodEnough ? nil : advice(for: errors, suggestion),
+            advice: isAligned || isGoodEnough ? nil : advice(for: clear, suggestion),
             isAligned: isAligned,
             side: scene.side,
             isChosen: tracker.isFollowingAChoice,
@@ -310,6 +315,20 @@ extension GuidanceEngine {
 }
 
 extension GuidanceEngine {
+    /// Somebody has just turned to a side, and it matters for the framing whether they stay like that.
+    fileprivate mutating func isWaitingForGaze(
+        _ subject: Subject,
+        in scene: SceneReading,
+        with suggestion: FrameSuggestion
+    ) -> Bool {
+        var turned = subject
+        turned.gaze = gaze.question
+        let isWaiting =
+            !isAligned && turned.gaze != nil && self.suggestion(for: turned, in: scene).column != suggestion.column
+        gaze.wait(isWaiting, at: scene.time)
+        return isWaiting
+    }
+
     /// One at a time, because each asks for a step of its own.
     fileprivate mutating func hint(at time: Double) -> Hint? {
         if closeUp.current(at: time) != nil { return .tooClose }
@@ -319,6 +338,8 @@ extension GuidanceEngine {
     /// What is around the subject counts too: a mirror line, a view next to them, and what is behind their heads.
     fileprivate mutating func lookAround(_ subject: inout Subject, in scene: SceneReading) {
         subject.isOnAxis = isOnAxis(subject, in: scene)
+        if scene.side == .back { gaze.note(scene.turns, of: subject.people, isSettled: isAligned, at: scene.time) }
+        subject.gaze = gaze.gaze
         if subject.kind == .people {
             subject.view = view.beside(subject, in: scene)
             subject.viewTop = viewTop.top(above: subject, in: scene)

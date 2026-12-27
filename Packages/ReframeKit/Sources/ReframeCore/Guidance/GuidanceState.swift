@@ -13,6 +13,7 @@ public enum Move: Equatable, Sendable, CaseIterable {
 
 extension Move {
     var isUpOrDown: Bool { self == .tiltUp || self == .tiltDown }
+    var isAcross: Bool { self == .turnLeft || self == .turnRight }
 }
 
 /// Worth saying once everything else is right. It never holds the light back.

@@ -68,6 +68,20 @@ enum SmallPicture {
         }
     }
 
+    /// The picture as the person sees it, in dots.
+    static func uprightSize(of pixels: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> CGSize {
+        let sides = [CVPixelBufferGetWidth(pixels), CVPixelBufferGetHeight(pixels)].sorted()
+        let isWide = isLandscape(pixels, orientation: orientation)
+        return CGSize(width: sides[isWide ? 1 : 0], height: sides[isWide ? 0 : 1])
+    }
+
+    static func uprightSize(of image: CGImage, orientation: CGImagePropertyOrientation) -> CGSize {
+        switch orientation {
+        case .left, .leftMirrored, .right, .rightMirrored: CGSize(width: image.height, height: image.width)
+        default: CGSize(width: image.width, height: image.height)
+        }
+    }
+
     /// The mirror line of the place around these people. Strength 0 when there is none.
     static func symmetry(
         of pixels: CVPixelBuffer,

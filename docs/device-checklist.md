@@ -120,6 +120,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 
 - [ ] Tap one of two friends: the corners stay on that one while both walk around
 - [ ] A friend from the waist up in front of a tall building or a mountain: no "Aim down" that cuts off its top
+- [ ] A friend on the left third looks out of the picture for two seconds: "Aim left" gives them room. The same with the phone held sideways, both ways round
+- [ ] A friend looks around while the light is on: it stays on
 - [ ] A relief with carved faces, a poster with a face and a doll in front of a screen: what does Reframe take for people?
 - [ ] Tap a bicycle, a plate or a statue: the corners stay on it while the phone moves
 - [ ] Someone who hides behind a tree for a second is found again
