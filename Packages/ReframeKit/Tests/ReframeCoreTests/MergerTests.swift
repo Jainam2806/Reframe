@@ -241,7 +241,8 @@ struct MergerTests {
                 scene.bodies = [friend.body]
                 if index % 6 == 0 { scene.mergers = merger(time).map { [Merger.Finding($0, at: friend.face)] } ?? [] }
             }
-            let words = GuidanceWords.caption(for: engine.update(scene), isCrooked: false) ?? ""
+            let state = engine.update(scene)
+            let words = GuidanceWords.beside(state) ?? GuidanceWords.caption(for: state, isCrooked: false) ?? ""
             if said.last != words { said.append(words) }
         }
         return said
@@ -304,9 +305,8 @@ struct MergerTests {
         }
         #expect(states[3].hint == nil)
         #expect(states[24].isAligned)
-        #expect(
-            GuidanceWords.caption(for: states[24], isCrooked: false) == "Something behind the head: step right"
-        )
+        #expect(GuidanceWords.caption(for: states[24], isCrooked: false) == "Now", "the light and the words agree")
+        #expect(GuidanceWords.beside(states[24]) == "Something behind the head: step right")
         #expect(states.last?.isAligned == true)
         #expect(states.last?.hint == nil, "said once is enough")
         #expect(states.dropFirst(5).allSatisfy { $0.isAligned })

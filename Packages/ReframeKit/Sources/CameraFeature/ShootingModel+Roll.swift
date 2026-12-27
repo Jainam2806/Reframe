@@ -38,3 +38,10 @@ extension ShootingModel {
         await camera.prepareToFinishPhotos(needsWholePhotos)
     }
 }
+
+extension ShootingModel {
+    /// False when the zoom is at its end already.
+    func canTakeIn(_ share: Double) -> Bool {
+        share > 1 ? factor > 1.01 : factor < abilities.maximumFactor * 0.99
+    }
+}

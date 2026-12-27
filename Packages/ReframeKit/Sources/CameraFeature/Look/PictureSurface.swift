@@ -104,7 +104,7 @@ struct PictureSurface<Picture: View>: View {
     private func isSecondTap(at location: CGPoint) -> Bool {
         let previous = lastTap
         lastTap = (.now, location)
-        guard let previous, previous.time.duration(to: .now) < .seconds(0.4) else { return false }
+        guard let previous, previous.time.duration(to: .now) < shooting.tapTime else { return false }
         return hypot(location.x - previous.place.x, location.y - previous.place.y) < 44
     }
 

@@ -30,7 +30,7 @@ struct SettingsView: View {
                         Text("Off").tag(GridStyle.off)
                     }
                 } footer: {
-                    Text("Tap the words to zoom, or to see why. When it says to step back, look behind you first.")
+                    Text("Tap the words to see why. When it says to step back, look behind you first.")
                 }
                 Section {
                     Picker("Border", selection: $guide.preferences.border) {

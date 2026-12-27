@@ -57,16 +57,23 @@ public enum GuidanceWords {
     public static func caption(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return caption(for: advice, side: state.side) }
         if isCrooked { return straighten }
+        // The light and the words say the same, always. What could be better still is said beside them.
+        if state.isAligned { return aligned }
         if let hint = state.hint { return caption(for: hint) }
-        return state.isAligned ? aligned : state.isHolding ? hold : nil
+        return state.isHolding ? hold : nil
+    }
+
+    /// What could be better still while the light is on, in small letters beside "Now".
+    public static func beside(_ state: GuidanceState) -> String? {
+        state.isAligned ? state.hint.map { caption(for: $0) } : nil
     }
 
     /// The same line as a full sentence for VoiceOver, which has no picture to lean on.
     public static func spoken(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return spoken(for: advice.move, side: state.side) }
         if isCrooked { return "Straighten the phone" }
-        if let hint = state.hint { return spoken(for: hint) + (state.isAligned ? " Or take the photo." : "") }
-        return state.isAligned ? "Lined up. Take the photo." : state.isHolding ? hold : nil
+        if state.isAligned { return "Lined up. Take the photo." + (state.hint.map { " " + spoken(for: $0) } ?? "") }
+        return state.hint.map(spoken(for:)) ?? (state.isHolding ? hold : nil)
     }
 
     public static func spoken(for move: Move, side: CameraSide = .back) -> String {
