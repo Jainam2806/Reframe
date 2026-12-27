@@ -13,6 +13,8 @@ public enum Reason: Equatable, Sendable, CaseIterable {
     /// The framing of another photo is copied.
     case likeThePhoto
     case horizonIsTilted
+    /// A view without anybody in it.
+    case moreInTheSky, moreOnTheGround, muchSky
 }
 
 extension Reason {
@@ -114,6 +116,9 @@ extension GuidanceWords {
         case .sameForAll: "Same place in every photo"
         case .likeThePhoto: "Like in your photo"
         case .horizonIsTilted: "The horizon is tilted"
+        case .moreInTheSky: "More to see in the sky"
+        case .moreOnTheGround: "More to see on the ground"
+        case .muchSky: "Too much empty sky"
         }
     }
 }

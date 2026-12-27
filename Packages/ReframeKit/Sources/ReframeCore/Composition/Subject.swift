@@ -134,6 +134,10 @@ public struct SceneReading: Equatable, Sendable {
     public var viewAbove: ViewAbove?
     /// Long straight edges across a place without people. Nil in the frames where nobody looked.
     public var horizons: [HorizonLine]?
+    /// Where a plain sky ends. Nil without one, and in the frames where nobody looked.
+    public var skyline: Skyline?
+    /// Nil in the frames where nobody looked.
+    public var isOutdoors: Bool?
     /// What seems to grow out of heads. Nil in the frames where nobody looked.
     public var mergers: [Merger.Finding]?
     /// The zoom this frame was taken with, 1 for the main lens.

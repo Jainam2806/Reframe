@@ -151,6 +151,10 @@ Switched off until this list says that it is quick enough.
 ## Views without people
 
 - [ ] The sea or a plain with the horizon in the middle: "More sky" with clouds, "Less sky" without, once
+- [ ] Mountains under a blue sky, held level: "Now" within two seconds. With the peak cut off it says "Aim up", and with a lot of empty sky "Less sky"
+- [ ] The same at sunrise, in haze, with snow and with clouds: where nothing is said, nothing wrong is said either
+- [ ] A wall, a shelf, a street and a ceiling do not light the ring up. With "Share the log" the lines "outdoors" are right
+- [ ] A sunset over water: nobody is asked to zoom in on the sun
 - [ ] The same held sideways, and zoomed in to 2x and 4x
 - [ ] A table, a shelf, a street, mountains and a lake that mirrors them: not a word about sky
 

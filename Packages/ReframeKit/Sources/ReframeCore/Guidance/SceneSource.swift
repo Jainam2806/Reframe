@@ -29,6 +29,8 @@ public struct ObjectPace: Sendable {
     private var lastLook = -Double.infinity
     private var lastPlace = -Double.infinity
     private var lastFaces = -Double.infinity
+    private static let outdoorsRest = 2.0
+    private var lastOutdoors = -Double.infinity
 
     public init() {}
 
@@ -44,6 +46,13 @@ public struct ObjectPace: Sendable {
     public mutating func shouldLookAtThePlace(at time: Double) -> Bool {
         guard time - lastPlace >= Self.placeRest || time < lastPlace else { return false }
         lastPlace = time
+        return true
+    }
+
+    /// Whether this is a view or a room. People do not go through doors that often.
+    public mutating func shouldAskWhetherOutdoors(at time: Double) -> Bool {
+        guard time - lastOutdoors >= Self.outdoorsRest || time < lastOutdoors else { return false }
+        lastOutdoors = time
         return true
     }
 

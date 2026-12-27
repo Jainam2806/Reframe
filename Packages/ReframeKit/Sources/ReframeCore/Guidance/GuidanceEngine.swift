@@ -9,7 +9,7 @@ public struct GuidanceEngine: Sendable {
     public let product: ProductStyle?
     /// Another photo to frame like. The rules about good framing wait meanwhile.
     public let target: FramingTarget?
-    private var tracker: SubjectTracker
+    var tracker: SubjectTracker
     private var last: FrameSuggestion?
     private var move: Move?
     private var isSmall = false
@@ -32,6 +32,7 @@ public struct GuidanceEngine: Sendable {
     var closeness = ClosenessWatch()
     var closeUp = HintWatch<Bool>()
     var horizon = HorizonWatch()
+    var viewGuide = ViewGuide()
 
     public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil, target: FramingTarget? = nil) {
         self.tuning = tuning
@@ -58,7 +59,7 @@ public struct GuidanceEngine: Sendable {
         if scene.zoom != zoom { jump.land() }
         zoom = scene.zoom
         guard let result = tracker.update(scene), isLikeTheTarget(result.subject) else {
-            return nobody(in: scene, elevation: elevation)
+            return nobody(in: scene, isStraight: isStraight, elevation: elevation)
         }
         // A new group may belong somewhere else, so the old place loses its advantage.
         if result.hasChanged {
@@ -69,7 +70,7 @@ public struct GuidanceEngine: Sendable {
         lastSubject = scene.time
         var subject = result.subject
         lookAround(&subject, in: scene)
-        horizon.note(scene, elevation: elevation)
+        lookFar(&subject, in: scene, elevation: elevation)
         if target != nil { subject = faces.complete(subject) }
         let suggestion = suggestion(for: subject, in: scene)
         let isWaiting = isWaitingForGaze(subject, in: scene, with: suggestion)
@@ -125,12 +126,13 @@ public struct GuidanceEngine: Sendable {
         isBackdropBusy = clutter >= (isBackdropBusy ? limits.lowerBound : limits.upperBound)
     }
 
-    private mutating func nobody(in scene: SceneReading, elevation: Double?) -> GuidanceState {
+    private mutating func nobody(in scene: SceneReading, isStraight: Bool, elevation: Double?) -> GuidanceState {
         forgetScene(in: scene)
-        horizon.note(scene, elevation: elevation)
-        var state = GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
-        if product == nil, target == nil { state.hint = horizon.current(at: scene.time) }
-        return state
+        viewGuide.note(scene, elevation: elevation)
+        let nothing = GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
+        let isAlone = lastSubject.map { scene.time - $0 > ViewGuide.afterSomebody } ?? true
+        guard product == nil, target == nil, isAlone, !tracker.isFollowingAChoice else { return nothing }
+        return viewGuide.guide(scene, elevation: elevation, isStraight: isStraight, tuning: tuning) ?? nothing
     }
 
     /// Nobody is in view.
@@ -140,6 +142,7 @@ public struct GuidanceEngine: Sendable {
         reset()
         tracker = before.tracker
         horizon = before.horizon
+        viewGuide = before.viewGuide
         guard let lastSubject = before.lastSubject, scene.time - lastSubject < tuning.newScene else { return }
         // The place is still the same one.
         self.lastSubject = lastSubject

@@ -99,10 +99,17 @@ enum SmallPicture {
         ) ?? Symmetry(axis: 0.5, strength: 0)
     }
 
-    static func horizons(in pixels: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> [HorizonLine]? {
+    /// What a view is made of: a horizon, or mountains under a plain sky.
+    static func farAway(
+        in pixels: CVPixelBuffer,
+        orientation: CGImagePropertyOrientation
+    ) -> (horizons: [HorizonLine], skyline: Skyline?)? {
         let size = size(isLandscape: isLandscape(pixels, orientation: orientation))
         return brightness(of: pixels, orientation: orientation, size: size).map {
-            HorizonLine.find(brightness: $0, width: size.width, height: size.height)
+            (
+                HorizonLine.find(brightness: $0, width: size.width, height: size.height),
+                Skyline.find(brightness: $0, width: size.width, height: size.height)
+            )
         }
     }
 

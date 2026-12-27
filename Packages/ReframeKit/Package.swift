@@ -36,7 +36,7 @@ let package = Package(
         .target(name: "PhotoLibrary", dependencies: ["ReframeCore"]),
         .target(name: "PhotoTips", dependencies: ["ReframeCore", "CaptureKit", "SceneAnalysis"]),
         .target(name: "RenderKit", dependencies: ["ReframeCore", "CaptureKit"]),
-        .testTarget(name: "RenderKitTests", dependencies: ["RenderKit"]),
+        .testTarget(name: "RenderKitTests", dependencies: ["RenderKit", "SceneAnalysis"]),
         .target(name: "SceneAnalysis", dependencies: ["ReframeCore", "CaptureKit"]),
         .testTarget(name: "CameraFeatureTests", dependencies: ["CameraFeature"]),
     ]
