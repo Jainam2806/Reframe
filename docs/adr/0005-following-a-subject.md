@@ -8,7 +8,7 @@ v0.2 keeps the guidance on a subject that moves, and lets the person choose it. 
 
 ## Decision
 
-- **A tap does two things:** it focuses, like in every camera, and it makes whatever is there the subject.
+- **One tap is about the light, two taps follow.** At first one tap did both. But everybody taps a friend for the light, and the photo was then about that friend alone, with the others cut off and the ring lit. One tap still picks somebody who is not in the photo yet, or a thing. Two taps pick one friend out of a group, or anything at all.
 - **People are followed by detection.** Faces and bodies are found in every frame anyway, and `PeopleFollower` knows who is who. An appearance tracker on top would cost time and drift onto the background when someone turns around.
 - **Everything else is followed by its looks** with Vision's `TrackObjectRequest`, because no detector knows a bicycle from a bowl of noodles. When it is unsure it says nothing, and the choice ends after two and a half seconds without a sighting.
 - **Someone chosen is waited for** for the same time. If they were alone, they are found again anywhere in the picture by their height. Next to others they are only found close by, because following the wrong person is worse than letting go.

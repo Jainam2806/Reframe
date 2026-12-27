@@ -72,7 +72,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The bubble shows when pointing straight down at a table
 - [ ] Between the last advice and "Now" the ring stays lit and says "Hold still"
 - [ ] The moment a shot lines up feels like an event: the frame grows to the edge, the marks snap, one tap in the hand
-- [ ] A tap on the sky changes the light only. Two quick taps follow anything, and a tap on a friend follows them.
+- [ ] A tap on the sky changes the light only. Two quick taps follow anything. A tap on a friend in the photo is about the light, and nobody else is forgotten.
 
 ### Photos
 
@@ -122,12 +122,12 @@ One walk with a friend that finds the worst problems first. If one of these fail
 
 - [ ] Tap the words a few times on a walk: the reason is true each time, and can be read before it goes away
 - [ ] The same with VoiceOver: a double tap reads the reason once
-- [ ] Tap one of two friends: the corners stay on that one while both walk around
+- [ ] Tap one of two friends twice: the corners stay on that one while both walk around
 - [ ] A friend from the waist up in front of a tall building or a mountain: no "Aim down" that cuts off its top
 - [ ] A friend on the left third looks out of the picture for two seconds: "Aim left" gives them room. The same with the phone held sideways, both ways round
 - [ ] A friend looks around while the light is on: it stays on
 - [ ] A relief with carved faces, a poster with a face and a doll in front of a screen: what does Reframe take for people?
-- [ ] Tap a bicycle, a plate or a statue: the corners stay on it while the phone moves
+- [ ] Tap a bicycle, a plate or a statue twice: the corners stay on it while the phone moves
 - [ ] Someone who hides behind a tree for a second is found again
 - [ ] A dog or cat gets guidance without a tap
 - [ ] The corners keep up with someone walking past, without a visible lag
@@ -165,6 +165,7 @@ Switched off until this list says that it is quick enough.
 - [ ] A photo taken with another camera, and one that is only in iCloud, can be picked
 - [ ] A photo of a wall says "Can't copy this one" and changes nothing
 - [ ] Photograph a friend, tap "Same photo with me", hand over the phone and take their place: the other person needs no explanation, and both photos have the same framing
+- [ ] The other person taps a face for the light: the advice stays the same. About 20 seconds after their last photo the small photo goes away by itself
 - [ ] The small photo is out of the way, also held sideways, and large enough after a tap to copy the pose
 
 ## v0.3 Looks and sharing

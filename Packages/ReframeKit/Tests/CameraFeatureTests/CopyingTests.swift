@@ -74,6 +74,36 @@ struct CopyingTests {
         #expect(alone.target == nil)
     }
 
+    @Test("while somebody else has the phone, taps and swipes change nothing", .timeLimit(.minutes(1)))
+    func strangersHands() async throws {
+        let camera = SimulatedCamera()
+        try await camera.start()
+        let shooting = ShootingModel(camera: camera, saver: SimulatedPhotoSaver())
+        await shooting.shoot()
+        let guide = try guide()
+        #expect(await guide.handOver(try #require(shooting.lastShot)))
+        let watching = Task { await guide.followScene() }
+        while guide.guidance.subject == nil { await Task.yield() }
+        let look = guide.preferences.currentLook
+        guide.swipeLook(isForward: true)
+        #expect(guide.preferences.currentLook == look)
+        guide.choose(at: FramePoint(x: 0.2, y: 0.2), isAnything: true)
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(20))
+            #expect(!guide.guidance.isChosen)
+        }
+
+        // The photo is taken, and the phone goes back a moment later.
+        guide.countHandOver(patience: .milliseconds(30))
+        #expect(guide.isHandedOver)
+        await guide.handOverEnd?.value
+        #expect(guide.target == nil)
+        guide.swipeLook(isForward: true)
+        #expect(guide.preferences.currentLook != look)
+        watching.cancel()
+        await watching.value
+    }
+
     @Test("a photo that says nothing leaves everything as it was")
     func unclear() async throws {
         let guide = try guide()

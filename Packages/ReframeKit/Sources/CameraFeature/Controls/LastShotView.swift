@@ -112,7 +112,8 @@ struct LastShotView: View {
             }
             .accessibilityIdentifier("open-photos")
             Spacer()
-            if let shot, shot.finish.product == nil {
+            // Whoever took a selfie is in it.
+            if let shot, shot.finish.product == nil, shot.side == .back {
                 TakeAgainButton { takeAgain(shot) }
                 Spacer()
             }

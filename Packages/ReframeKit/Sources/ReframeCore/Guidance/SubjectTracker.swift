@@ -86,7 +86,8 @@ struct SubjectTracker: Sendable {
     var isFollowingAChoice: Bool { choice != nil }
 
     /// Puts what is at this place in charge. Decided with the next frame, when it is known who is there.
-    /// - Parameter isAnything: Also takes something that no detector knows. Otherwise such a tap changes nothing.
+    /// - Parameter isAnything: Also takes something that no detector knows, and one person out of a group. Otherwise
+    ///   such a tap changes nothing.
     mutating func choose(at place: FramePoint, isAnything: Bool = true) { wish = (place, isAnything) }
 
     mutating func letGo() {
@@ -115,6 +116,8 @@ struct SubjectTracker: Sendable {
             }
             .min { $0.person.box.area < $1.person.box.area }
         if let person {
+            // Everybody taps a friend for the light. That must not let the others fall out of the picture.
+            if !isAnything, choice == nil, members.contains(person.number) { return }
             letGo()
             choice = .person(person.number)
             return
