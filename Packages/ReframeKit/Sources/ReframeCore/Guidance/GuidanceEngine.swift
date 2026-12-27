@@ -93,6 +93,9 @@ public struct GuidanceEngine: Sendable {
             isChosen: tracker.isFollowingAChoice,
             isBackdropBusy: product != nil && isBackdropBusy
         )
+        state.reason = state.advice.map {
+            Reason($0.move, to: suggestion, of: subject, isProduct: product != nil, tuning: tuning.composer)
+        }
         if state.advice == nil, subject.kind == .people { state.hint = hint(at: scene.time) }
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
@@ -256,12 +259,14 @@ extension GuidanceEngine {
         move = nil
         isAligned = false
         closeSince = nil
-        return GuidanceState(
+        var state = GuidanceState(
             subject: subject.box,
             advice: GuidanceState.Advice(move: .turnSideways, amount: 1),
             side: side,
             isChosen: tracker.isFollowingAChoice
         )
+        state.reason = .wideGroup
+        return state
     }
 
     /// Whether to leave a picture alone in which nobody has been told to move yet.

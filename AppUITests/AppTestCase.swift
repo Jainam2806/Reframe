@@ -23,9 +23,14 @@ class AppTestCase: XCTestCase {
         app.descendants(matching: .any)["viewfinder"]
     }
 
-    func waitForCaption(_ words: String, in app: XCUIApplication) {
-        let caption = app.staticTexts["caption"]
-        wait(for: [expectation(for: NSPredicate(format: "label == %@", words), evaluatedWith: caption)], timeout: 15)
+    /// The words next to the shutter. They are a button while there is a reason to show.
+    func caption(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["caption"]
+    }
+
+    func waitForCaption(_ line: String, in app: XCUIApplication) {
+        let words = caption(in: app)
+        wait(for: [expectation(for: NSPredicate(format: "label == %@", line), evaluatedWith: words)], timeout: 15)
     }
 
     /// Every test starts with fresh settings, so one that fails halfway cannot break the next.

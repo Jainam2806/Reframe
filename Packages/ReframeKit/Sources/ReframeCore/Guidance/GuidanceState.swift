@@ -54,6 +54,8 @@ public struct GuidanceState: Equatable, Sendable {
     /// The framing is right and has to stay that way for a moment before the shutter lights up.
     public var isHolding = false
     public var hint: Hint?
+    /// Why the advice is what it is.
+    public var reason: Reason?
 
     public init(
         subject: FrameRect? = nil,

@@ -7,7 +7,7 @@ final class LaunchTests: AppTestCase {
         let app = launch()
 
         XCTAssertTrue(viewfinder(in: app).waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
+        XCTAssertTrue(caption(in: app).waitForExistence(timeout: 10))
         XCTAssertEqual(viewfinder(in: app).frame.width, app.frame.width, accuracy: 1, "The picture fills the width")
         keepScreenshot(of: app, named: "guiding")
     }
@@ -28,11 +28,11 @@ final class LaunchTests: AppTestCase {
     func testGuidanceCanBeSwitchedOff() {
         let app = launch()
 
-        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))
+        XCTAssertTrue(caption(in: app).waitForExistence(timeout: 30))
         XCTAssertFalse(toggleGuidance(in: app))
-        XCTAssertTrue(app.staticTexts["caption"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(caption(in: app).waitForNonExistence(timeout: 10))
         XCTAssertTrue(toggleGuidance(in: app))
-        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 10))
+        XCTAssertTrue(caption(in: app).waitForExistence(timeout: 10))
     }
 
     func testExplainsBeforeAskingForTheCamera() {
@@ -82,13 +82,13 @@ final class LaunchTests: AppTestCase {
 
     func testAChoiceSurvivesARestart() {
         var app = launch()
-        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))
+        XCTAssertTrue(caption(in: app).waitForExistence(timeout: 30))
         XCTAssertFalse(toggleGuidance(in: app))
 
         quit(app)
         app = launch(keepsChoices: true)
         XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 30))
-        XCTAssertFalse(app.staticTexts["caption"].waitForExistence(timeout: 5))
+        XCTAssertFalse(caption(in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(toggleGuidance(in: app), "it was off")
     }
 
@@ -127,7 +127,7 @@ final class LaunchTests: AppTestCase {
 
     func testSidewaysHold() {
         let app = launch("--tilt=-90")
-        XCTAssertTrue(app.staticTexts["caption"].waitForExistence(timeout: 30))
+        XCTAssertTrue(caption(in: app).waitForExistence(timeout: 30))
         keepScreenshot(of: app, named: "sideways")
     }
 

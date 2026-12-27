@@ -10,6 +10,6 @@ Updated with every pull request that changes it.
 | v0.3 Looks and sharing | Built: five looks, borders, date stamp, shapes for posting. Waiting for a real iPhone. |
 | v0.4 Product mode | Built: same shape and room for every product, a hint for busy backgrounds, an album. Waiting for a real iPhone. |
 | v0.5 Smarter suggestions | Tips about light and background are built and wait for a real iPhone. The learned scorer needs test photos first. |
-| Refinements | Built after independent reviews: advice for groups, jumps and far-away friends, a word when somebody blinked or the lens is smudged, a first screen that plays how it works, a photo that flies to its corner, a swipe for the next look, Camera Control, a roll of the newest photos, and the Action button or Siri to open the camera. Waiting for a real iPhone. |
+| Refinements | Built after independent reviews: advice for groups, jumps and far-away friends, a word when somebody blinked or the lens is smudged, a first screen that plays how it works, a photo that flies to its corner, a swipe for the next look, Camera Control, a roll of the newest photos, the Action button or Siri to open the camera, and the reason behind an advice after a tap on the words. Waiting for a real iPhone. |
 
 Open work and known problems are in [GitHub issues](https://github.com/Jainam2806/Reframe/issues), grouped by milestone. What needs a phone is in [device-checklist.md](device-checklist.md).

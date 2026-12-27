@@ -106,6 +106,20 @@ final class ShootingTests: AppTestCase {
         XCTAssertTrue(app.buttons["zoom-.5"].wait(for: \.isSelected, toEqual: true, timeout: 10))
     }
 
+    func testTheWordsSayWhy() {
+        let app = launch()
+        let words = app.buttons["caption"]
+        XCTAssertTrue(words.waitForExistence(timeout: 30))
+        let advice = words.label
+        words.tap()
+        wait(
+            for: [expectation(for: NSPredicate(format: "label != %@", advice), evaluatedWith: words)],
+            timeout: 10
+        )
+        keepScreenshot(of: app, named: "why")
+        waitForCaption(advice, in: app)
+    }
+
     func testATapPicksWhatToFollow() {
         let app = launch()
         let picture = viewfinder(in: app)
