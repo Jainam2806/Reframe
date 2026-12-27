@@ -93,14 +93,56 @@ struct PhotoFinisherTests {
         try #require(CIImage(data: data, options: [.applyOrientationProperty: true, .expandToHDR: true]))
     }
 
+    /// What the different ways to write a bright photo come to. Only here to find out what a simulator can do.
+    private func facts() throws -> String {
+        let size = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3))
+        let colors = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let ground = CIImage(color: CIColor(red: 0.4, green: 0.4, blue: 0.4)).cropped(to: size)
+        let glare = try #require(CIColor(red: 4, green: 4, blue: 4, colorSpace: space))
+        let bright = CIImage(color: glare).cropped(to: Self.sun).composited(over: ground)
+        let plain = CIImage(color: .white).cropped(to: Self.sun).composited(over: ground)
+        let turned = [kCGImagePropertyOrientation as String: 6]
+        let context = CIContext()
+        var lines: [String] = []
+        for (name, hdr) in [("raw", bright), ("room4", bright.settingContentHeadroom(4))] {
+            for (side, one, two) in [
+                ("up", plain, hdr), ("plain6", plain.settingProperties(turned), hdr),
+                ("both6", plain.settingProperties(turned), hdr.settingProperties(turned)),
+            ] {
+                let options: [CIImageRepresentationOption: Any] = [.hdrImage: two]
+                let files: [(String, Data?)] = [
+                    ("ten", try? context.heif10Representation(of: one, colorSpace: colors, options: options)),
+                    (
+                        "eight",
+                        context.heifRepresentation(of: one, format: .RGBA8, colorSpace: colors, options: options)
+                    ),
+                    ("jpeg", context.jpegRepresentation(of: one, colorSpace: colors, options: options)),
+                ]
+                for (kind, data) in files { lines.append("\(name) \(side) \(kind): \(try facts(of: data))") }
+            }
+        }
+        lines.append("light of the drawing: \(try light(at: CGPoint(x: 80, y: 240), in: bright))")
+        return lines.joined(separator: " | ")
+    }
+
+    private func facts(of data: Data?) throws -> String {
+        guard let data, let source = CGImageSourceCreateWithData(data as CFData, nil) else { return "none" }
+        let maps = [kCGImageAuxiliaryDataTypeISOGainMap, kCGImageAuxiliaryDataTypeHDRGainMap]
+            .map { CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, $0) == nil ? "-" : "map" }
+        let image = try #require(CIImage(data: data, options: [.expandToHDR: true]))
+        return "\(maps) room \(image.contentHeadroom) sun \(try light(at: CGPoint(x: 80, y: 240), in: image))"
+    }
+
     @Test("a border keeps the extra brightness in its place, and a film look does without")
     func brightness() throws {
         let original = try brightOriginal()
+        let table = try facts()
         // Turned upright, the sun is as far from the right as it was from the top.
         let upright = try bright(original)
         #expect(upright.extent.size == CGSize(width: 300, height: 400))
         let sun = CGPoint(x: Self.sun.midY, y: 400 - Self.sun.midX)
-        #expect(try light(at: sun, in: upright) > 1.5)
+        #expect(try light(at: sun, in: upright) > 1.5, "\(table)")
 
         let finish = PhotoFinish(border: .white)
         let framed = try bright(try PhotoFinisher().finish(original, as: finish))
