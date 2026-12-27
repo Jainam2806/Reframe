@@ -21,7 +21,9 @@ public struct SceneAnalyzer: Sendable {
         if side == .back, pace.shouldLookAtThePlace(at: time) {
             scene.symmetry = SmallPicture.symmetry(of: pixels, orientation: orientation, people: scene.people)
             if !scene.people.isEmpty {
-                scene.mergers = SmallPicture.mergers(in: pixels, orientation: orientation, people: scene.people)
+                let above = SmallPicture.aboveHeads(in: pixels, orientation: orientation, people: scene.people)
+                scene.mergers = above.mergers
+                scene.viewAbove = above.view
             }
         }
         return scene
