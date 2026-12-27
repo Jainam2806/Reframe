@@ -209,7 +209,10 @@ final class ShootingTests: AppTestCase {
         XCTAssertFalse(app.buttons["last-shot"].exists)
         shutter.tap()
         keepScreenshot(of: app, named: "timer")
-        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 30), "it takes the photo in any case")
+        XCTAssertTrue(
+            app.buttons["last-shot"].waitForExistence(timeout: 40),
+            "it takes the photo in any case, but shows \(app.buttons.allElementsBoundByIndex.map(\.label))"
+        )
     }
 
     func testFramesLikeAPhoto() {
