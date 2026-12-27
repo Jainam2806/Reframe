@@ -107,6 +107,7 @@ extension Move {
         case .zoomOut: "minus.magnifyingglass"
         case .stepBack: "arrow.down.right.and.arrow.up.left"
         case .turnSideways: "rectangle.landscape.rotate"
+        case .turnUpright: "rectangle.portrait.rotate"
         }
     }
 }

@@ -61,7 +61,9 @@ public final class GuideModel {
 
     /// What to do when nothing is found, for people who have not seen the guidance work yet.
     var hint: String? {
-        guard isSearching, !preferences.hasLinedUp else { return nil }
+        guard isSearching else { return nil }
+        if let copyHint, !preferences.isShootingProducts { return copyHint }
+        guard !preferences.hasLinedUp else { return nil }
         return preferences.isShootingProducts ? "Point at a product" : "Point at a person or a view"
     }
 
@@ -88,6 +90,18 @@ public final class GuideModel {
     /// What a button just did, in the place where people already look for words.
     public private(set) var notice: String?
 
+    /// Another photo to frame like. Product mode does not listen to it.
+    var copied: CopiedPhoto?
+    @ObservationIgnored var copyNumber = 0
+    /// The last words that VoiceOver has to say as well, because no button says them.
+    private(set) var spokenNotice: SpokenNotice?
+
+    struct SpokenNotice: Equatable {
+        let words: String
+        let number: Int
+    }
+    let reader: (any PhotoReader)?
+
     let telemetry: Telemetry
     private let store: PreferencesStore
     private let scene: any SceneSource
@@ -110,11 +124,13 @@ public final class GuideModel {
         gravity: any GravitySource,
         scene: any SceneSource,
         store: PreferencesStore = PreferencesStore(),
+        reader: (any PhotoReader)? = nil,
         telemetry: Telemetry = Telemetry()
     ) {
         self.gravity = gravity
         self.scene = scene
         self.store = store
+        self.reader = reader
         self.telemetry = telemetry
         preferences = store.load()
     }
@@ -173,6 +189,7 @@ public final class GuideModel {
 
     /// Follows what the camera sees until the calling task is cancelled, then clears the guidance.
     public func followScene() async {
+        forgetOldCopy(after: lastReading.duration(to: .now))
         await scene.setHold(hold)
         await scene.follow(.stop)
         await changeWhatToLookFor()
@@ -208,10 +225,14 @@ public final class GuideModel {
     @discardableResult
     private func changeWhatToLookFor() async -> Bool {
         let product = preferences.isShootingProducts ? preferences.product : nil
-        guard product != engine.product || !hasSaidWhatToLookFor else { return false }
+        let next = GuidanceEngine(product: product, target: target)
+        guard product != engine.product || next.target != engine.target || !hasSaidWhatToLookFor else { return false }
         hasSaidWhatToLookFor = true
-        engine = GuidanceEngine(product: product)
+        // Whoever was followed is not followed any more, but the new photo is what the words are about.
+        let words = next.target != engine.target ? notice : nil
+        engine = next
         startOver()
+        if let words { notice = words }
         await scene.follow(.stop)
         await scene.lookForProducts(product?.shape)
         return true
@@ -258,31 +279,6 @@ public final class GuideModel {
         let number: Int
     }
 
-    /// Changes to the next look or back, without leaving the picture.
-    func swipeLook(isForward: Bool) {
-        var next = preferences
-        next.currentLook = next.currentLook.neighbour(isForward: isForward)
-        next.hasSwipedLooks = true
-        preferences = next
-        // Words about a look are out of date now. Anything else may stay.
-        if let notice, notice == lookNotice { self.notice = nil }
-        lookSwipe = LookSwipe(isForward: isForward, number: (lookSwipe?.number ?? 0) + 1)
-    }
-
-    func pickLook(_ look: FilmLook) {
-        preferences.currentLook = look
-        lookNotice = look.name
-        tell(look.name)
-    }
-
-    /// The row of looks was closed. Until the first swipe, that is the moment to mention the quicker way.
-    func looksClosed() {
-        guard lookNotice != nil, !preferences.hasSwipedLooks else { return }
-        let words = "Swipe the picture to change it"
-        lookNotice = words
-        tell(words, for: .seconds(2.5))
-    }
-
     /// Shows something for a moment, for example what a button did.
     func tell(_ words: String, for time: Duration = .seconds(1.2)) {
         notice = words
@@ -291,6 +287,11 @@ public final class GuideModel {
             try? await Task.sleep(for: time)
             if !Task.isCancelled { notice = nil }
         }
+    }
+
+    func tellAloud(_ words: String, for time: Duration) {
+        tell(words, for: time)
+        spokenNotice = SpokenNotice(words: words, number: (spokenNotice?.number ?? 0) + 1)
     }
 
     /// Writes down changes of advice, which is what it takes to understand bad guidance later.
@@ -343,5 +344,34 @@ public final class GuideModel {
         case .flat(let offset):
             return .flat(offset: FramePoint(x: rounded(offset.x, to: 200), y: rounded(offset.y, to: 200)))
         }
+    }
+}
+
+// MARK: - Looks
+
+extension GuideModel {
+    /// Changes to the next look or back, without leaving the picture.
+    func swipeLook(isForward: Bool) {
+        var next = preferences
+        next.currentLook = next.currentLook.neighbour(isForward: isForward)
+        next.hasSwipedLooks = true
+        preferences = next
+        // Words about a look are out of date now. Anything else may stay.
+        if let notice, notice == lookNotice { self.notice = nil }
+        lookSwipe = LookSwipe(isForward: isForward, number: (lookSwipe?.number ?? 0) + 1)
+    }
+
+    func pickLook(_ look: FilmLook) {
+        preferences.currentLook = look
+        lookNotice = look.name
+        tell(look.name)
+    }
+
+    /// The row of looks was closed. Until the first swipe, that is the moment to mention the quicker way.
+    func looksClosed() {
+        guard lookNotice != nil, !preferences.hasSwipedLooks else { return }
+        let words = "Swipe the picture to change it"
+        lookNotice = words
+        tell(words, for: .seconds(2.5))
     }
 }

@@ -194,6 +194,20 @@ final class ShootingTests: AppTestCase {
         XCTAssertFalse(app.buttons["flash"].exists)
     }
 
+    func testFramesLikeAPhoto() {
+        let app = launch("--copy=photo")
+
+        XCTAssertTrue(app.buttons["copied-photo"].waitForExistence(timeout: 30))
+        let words = app.buttons["caption"]
+        XCTAssertTrue(words.waitForExistence(timeout: 10))
+        app.buttons["copied-photo"].tap()
+        keepScreenshot(of: app, named: "copied")
+        app.buttons["stop-copying"].tap()
+        XCTAssertTrue(app.buttons["copied-photo"].waitForNonExistence(timeout: 10))
+        app.buttons["looks"].tap()
+        XCTAssertTrue(app.buttons["copy-photo"].waitForExistence(timeout: 10))
+    }
+
     func testAShortcutOpensTheFrontCamera() {
         let app = launch("--open=selfie")
 

@@ -28,6 +28,7 @@ public enum GuidanceWords {
         case (.zoomOut, false): "Zoom out"
         case (.zoomOut, true): "Zoom out a bit"
         case (.turnSideways, _): "Turn sideways"
+        case (.turnUpright, _): "Turn upright"
         }
     }
 
@@ -77,6 +78,7 @@ public enum GuidanceWords {
         case .stepBack: "Step back, and look behind you first"
         case .zoomOut: "Zoom out"
         case .turnSideways: "Turn the phone sideways"
+        case .turnUpright: "Hold the phone upright"
         }
     }
 
@@ -86,7 +88,7 @@ public enum GuidanceWords {
         case .turnRight: "right"
         case .tiltUp: "up"
         case .tiltDown: "down"
-        case .comeCloser, .zoomIn, .stepBack, .zoomOut, .turnSideways: nil
+        case .comeCloser, .zoomIn, .stepBack, .zoomOut, .turnSideways, .turnUpright: nil
         }
     }
 }

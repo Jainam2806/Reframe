@@ -13,6 +13,14 @@
         }
     }
 
+    extension GuideModel {
+        /// `--copy=photo` acts as if a photo had been picked to frame like.
+        func follow(launchArguments: [String]) {
+            guard launchArguments.contains("--copy=photo") else { return }
+            Task { await copyFraming { SimulatedPhotoReader.photo } }
+        }
+    }
+
     extension QuickOpen {
         /// `--open=selfie` acts as if the Action button had asked for the front camera.
         func follow(launchArguments: [String]) {

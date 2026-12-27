@@ -59,7 +59,7 @@ private struct Stroll {
         case .tiltDown: middle.y += step * size
         case .stepBack, .zoomOut: size *= 1.006
         case .comeCloser, .zoomIn: size /= 1.006
-        case .turnSideways, nil: break
+        case .turnSideways, .turnUpright, nil: break
         }
     }
 }

@@ -1,12 +1,12 @@
 /// One thing to do with the phone.
 public enum Move: Equatable, Sendable, CaseIterable {
-    case turnLeft, turnRight, tiltUp, tiltDown, comeCloser, zoomIn, stepBack, zoomOut, turnSideways
+    case turnLeft, turnRight, tiltUp, tiltDown, comeCloser, zoomIn, stepBack, zoomOut, turnSideways, turnUpright
 
     /// True for the moves that change how large the subject is.
     public var isSizing: Bool {
         switch self {
         case .comeCloser, .zoomIn, .stepBack, .zoomOut: true
-        case .turnLeft, .turnRight, .tiltUp, .tiltDown, .turnSideways: false
+        case .turnLeft, .turnRight, .tiltUp, .tiltDown, .turnSideways, .turnUpright: false
         }
     }
 }

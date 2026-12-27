@@ -28,7 +28,7 @@ struct Friend {
             case .tiltDown: box.y -= step
             case .comeCloser, .zoomIn: box = box.zoomed(by: 1 + step)
             case .stepBack, .zoomOut: box = box.zoomed(by: 1 / (1 + step))
-            case .turnSideways: break
+            case .turnSideways, .turnUpright: break
             }
             return box
         }

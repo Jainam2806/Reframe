@@ -78,6 +78,9 @@ public struct CameraScreen<Preview: View>: View {
             model.lensWarningIsShown()
         }
         .task(id: guide.spokenLine) { await announceAdvice() }
+        .onChange(of: guide.spokenNotice) { _, notice in
+            if let notice { AccessibilityNotification.Announcement(notice.words).post() }
+        }
         .onCameraCaptureEvent(isEnabled: isLive && !shooting.isCovered) { event in
             // The volume buttons and Camera Control take photos too.
             if event.phase == .ended {
