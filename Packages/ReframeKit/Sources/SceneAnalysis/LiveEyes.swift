@@ -18,9 +18,7 @@ extension LiveSceneSource: EyeReader {
             guard frame.time - last >= Self.pause else { continue }
             last = frame.time
             let orientation = frame.orientation(for: currentHold)
-            let isLandscape = SmallPicture.isLandscape(frame.pixels, orientation: orientation)
-            let sides = [CVPixelBufferGetWidth(frame.pixels), CVPixelBufferGetHeight(frame.pixels)].sorted()
-            let size = CGSize(width: sides[isLandscape ? 1 : 0], height: sides[isLandscape ? 0 : 1])
+            let size = SmallPicture.uprightSize(of: frame.pixels, orientation: orientation)
             let faces = try? await DetectFaceLandmarksRequest().perform(on: frame.pixels, orientation: orientation)
             let eyes = readings(from: faces ?? [], in: size)
             found.append(eyes)

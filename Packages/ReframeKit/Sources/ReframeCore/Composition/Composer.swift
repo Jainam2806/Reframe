@@ -104,6 +104,10 @@ public enum Composer {
         public var centreWhenLarge = 1.02
         /// What the thirds lose when the subject stands on the mirror line of a doorway or a temple front.
         public var offAxis = 0.35
+        /// Photographers leave room on the side somebody looks to. What the third loses that has them look out of the
+        /// picture, and the little that the other one gains.
+        public var looksOut = 0.3
+        public var looksIn = 0.04
         /// What it is worth to keep the view next to somebody in the picture. Less than staying with a decision.
         public var viewBonus = 0.08
         /// How much a longer move costs, so the nearest good framing wins.
@@ -193,7 +197,11 @@ public enum Composer {
         // A selfie at arm's length belongs in the middle.
         let width = max(subject.box.width, (subject.faceHeight ?? 0) * 2)
         let share = side == .front ? 1 : min(1, width / scale / 0.5)
-        guard column == .centre else { return 1 - 0.25 * share - (subject.isOnAxis ? tuning.offAxis : 0) }
+        guard column == .centre else {
+            let looksOut = subject.gaze == (column == .left ? .left : .right)
+            let gaze = side == .front || subject.gaze == nil ? 0 : looksOut ? -tuning.looksOut : tuning.looksIn
+            return 1 - 0.25 * share - (subject.isOnAxis ? tuning.offAxis : 0) + gaze
+        }
         return tuning.centreWhenSmall + (tuning.centreWhenLarge - tuning.centreWhenSmall) * share
     }
 
