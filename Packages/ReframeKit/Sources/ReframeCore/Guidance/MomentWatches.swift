@@ -84,3 +84,58 @@ struct RoomWatch: Sendable {
         if scene.time - start >= patience { isAccepted = true }
     }
 }
+
+/// Remembers the view next to somebody between two looks, because things are not looked for in every frame.
+struct ViewWatch: Sendable {
+    private var seen: (box: FrameRect, time: Double)?
+    private static let memory = 0.6
+
+    /// Stays with the view it has, so that one on each side does not swing the arrow.
+    mutating func beside(_ subject: Subject, in scene: SceneReading) -> FrameRect? {
+        let views = scene.views(beside: subject.people)
+        let kept = seen.flatMap { old in views.first { $0.overlap(with: old.box) > 0.3 } }
+        if let box = kept ?? (seen == nil ? views.first : nil) {
+            seen = (box, scene.time)
+        } else if let old = seen, scene.time - old.time > Self.memory {
+            seen = views.first.map { ($0, scene.time) }
+        }
+        return seen?.box
+    }
+}
+
+/// Believes in something behind a head after two looks in a row, says so for a while, and then lets it be.
+struct MergerWatch: Sendable {
+    private var last: Merger?
+    private var believed: Merger?
+    /// When it was first said. Before that, other advice may have been more urgent.
+    private var since: Double?
+    private var goneSince: Double?
+    private var misses = 0
+
+    /// Long enough to read it and take a step.
+    private static let patience = 5.0
+    /// Without a merger for this long, the next one is news again.
+    private static let rest = 6.0
+
+    mutating func note(_ merger: Merger?, at time: Double) {
+        defer { last = merger ?? (misses < 2 ? last : nil) }
+        guard let merger else {
+            misses += 1
+            goneSince = goneSince ?? time
+            if let goneSince, time - goneSince >= Self.rest { (believed, since) = (nil, nil) }
+            return
+        }
+        misses = 0
+        goneSince = nil
+        // A second look that agrees. It may also have changed its mind, for example after a step.
+        if merger == last { believed = merger }
+    }
+
+    /// Call when nothing else has to be said.
+    mutating func current(at time: Double) -> Merger? {
+        guard let believed, misses < 2 else { return nil }
+        let start = since ?? time
+        since = start
+        return time - start < Self.patience ? believed : nil
+    }
+}

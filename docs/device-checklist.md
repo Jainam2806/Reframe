@@ -31,6 +31,9 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 ### Guidance
 
 - [ ] Someone with only their feet or shins cut off, from the front and from behind, an adult and a child: "Now" waits until the feet are in the picture. A shot from the hips up lights up without asking for more room
+- [ ] A friend in front of a pole, a tree or a peak: Reframe says which way to step, and the step clears the head. On ten ordinary streets it says nothing
+- [ ] The horizon through a friend's head: "go lower" helps
+- [ ] A friend with a landmark beside them goes to the side that keeps the landmark in the picture
 - [ ] A person standing off to one side gets the right direction, in portrait and with the phone held sideways both ways
 - [ ] The same with the front camera. "Left" and "Right" match what your hand has to do.
 - [ ] A subject appears within 300 ms of pointing at it
