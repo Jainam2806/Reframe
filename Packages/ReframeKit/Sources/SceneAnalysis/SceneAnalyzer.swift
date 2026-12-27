@@ -66,6 +66,7 @@ public struct SceneAnalyzer: Sendable {
         }
         if pace.shouldLook(in: scene) {
             scene.objects = await things(with: handler)
+            pace.note(things: scene.objects)
         }
         return scene
     }

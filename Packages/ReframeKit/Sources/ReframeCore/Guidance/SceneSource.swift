@@ -9,12 +9,15 @@ public protocol SceneSource: Sendable {
     func lookForProducts(_ shape: PhotoShape?) async
     /// Starts or stops following something by its looks. Readings then carry its place in `tracked`.
     func follow(_ order: TrackingOrder) async
+    /// Whether the phone lies on a table or stands on a tripod. Then a look now and then is enough.
+    func setStill(_ isStill: Bool) async
     /// True while the phone is so hot that nothing is looked at. Photos still work.
     var isTooHot: Bool { get }
 }
 
 extension SceneSource {
     public var isTooHot: Bool { false }
+    public func setStill(_ isStill: Bool) {}
 }
 
 /// Says when to look for things as well as people, which is the slowest part of reading a scene.
@@ -23,6 +26,7 @@ public struct ObjectPace: Sendable {
     private static let rest = 0.25
     /// Next to someone small, who may only be passing in front of what the photo is about.
     private static let shortRest = 0.15
+    private static let emptyRest = 0.3
     private static let productRest = 0.2
     private static let faceRest = 0.3
     private static let placeRest = 0.5
@@ -30,17 +34,24 @@ public struct ObjectPace: Sendable {
     private var lastPlace = -Double.infinity
     private var lastFaces = -Double.infinity
     private static let outdoorsRest = 2.0
+    private var hasThings = false
     private var lastOutdoors = -Double.infinity
 
     public init() {}
 
     public mutating func shouldLook(in scene: SceneReading) -> Bool {
         // The clock starts over when the camera changes.
-        let rest = scene.hasClearSubject ? Self.rest : scene.bodies.isEmpty && scene.faces.isEmpty ? 0 : Self.shortRest
+        let isEmpty = scene.bodies.isEmpty && scene.faces.isEmpty
+        // Whatever has the guidance needs a fresh look often. Where nothing stood out, nothing will in a moment.
+        let rest = scene.hasClearSubject ? Self.rest : !isEmpty ? Self.shortRest : hasThings ? 0 : Self.emptyRest
+        // A selfie is about people.
+        guard scene.side == .back else { return false }
         guard scene.time - lastLook >= rest || scene.time < lastLook else { return false }
         lastLook = scene.time
         return true
     }
+
+    public mutating func note(things: [Subject]) { hasThings = !things.isEmpty }
 
     /// Buildings stand still.
     public mutating func shouldLookAtThePlace(at time: Double) -> Bool {

@@ -17,8 +17,6 @@ public struct CameraScreen<Preview: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.palette) private var palette
-    /// When each line of advice was last read out.
-    @State private var spoken: [String: ContinuousClock.Instant] = [:]
     @State private var isTimerBroken = false
 
     /// - Parameters:
@@ -50,6 +48,7 @@ public struct CameraScreen<Preview: View>: View {
             // Always there, even while hidden: the picture has to be connected before the camera starts.
             RingLook(guide: guide, shooting: shooting, tips: tips, timer: timer, isLive: isLive, version: version) {
                 preview.environment(\.filmLook, guide.preferences.currentLook)
+                    .environment(\.isPictureCovered, shooting.isCovered)
             } notice: {
                 pauseNotice
             }
@@ -92,7 +91,7 @@ public struct CameraScreen<Preview: View>: View {
             }
         }
         .modifier(StaysAwake(isNeeded: isInView && scenePhase == .active, guide: guide))
-        .task(id: guide.spokenLine) { await announceAdvice() }
+        .modifier(SpokenAdvice(guide: guide, isLive: isLive))
         .onChange(of: guide.spokenNotice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice.words).post() }
         }
@@ -192,16 +191,6 @@ public struct CameraScreen<Preview: View>: View {
         }
     }
 
-    /// Reads the advice out once it has settled, and does not repeat itself for a while.
-    private func announceAdvice() async {
-        guard UIAccessibility.isVoiceOverRunning, let line = guide.spokenLine, isLive else { return }
-        if !guide.guidance.isAligned { try? await Task.sleep(for: .seconds(0.6)) }
-        guard !Task.isCancelled else { return }
-        if let last = spoken[line], last.duration(to: .now) < .seconds(4) { return }
-        spoken[line] = .now
-        AccessibilityNotification.Announcement(line).post()
-    }
-
     private func perform(_ action: PhaseMessage.Action) {
         switch action {
         case .askForCamera: Task { await model.continueToPermission() }
@@ -209,6 +198,27 @@ public struct CameraScreen<Preview: View>: View {
             if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
         case .tryAgain: Task { await model.retry() }
         }
+    }
+}
+
+/// Reads the advice out for VoiceOver.
+private struct SpokenAdvice: ViewModifier {
+    let guide: GuideModel
+    let isLive: Bool
+
+    /// When each line was last read out.
+    @State private var spoken: [String: ContinuousClock.Instant] = [:]
+
+    func body(content: Content) -> some View { content.task(id: guide.spokenLine) { await announce() } }
+
+    /// Once it has settled, and without repeating itself for a while.
+    private func announce() async {
+        guard UIAccessibility.isVoiceOverRunning, let line = guide.spokenLine, isLive else { return }
+        if !guide.guidance.isAligned { try? await Task.sleep(for: .seconds(0.6)) }
+        guard !Task.isCancelled else { return }
+        if let last = spoken[line], last.duration(to: .now) < .seconds(4) { return }
+        spoken[line] = .now
+        AccessibilityNotification.Announcement(line).post()
     }
 }
 

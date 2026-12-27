@@ -157,7 +157,11 @@ public final class GuideModel {
 
     /// Follows the way the phone is held until the calling task is cancelled.
     public func followGravity() async {
+        var wasStill = false
         for await reading in gravity.readings() {
+            let before = wasStill
+            wasStill = lastMove.duration(to: .now) > .seconds(5)
+            if wasStill != before { await scene.setStill(wasStill) }
             let next = Self.steadied(tracker.update(reading))
             elevation = tracker.isFlat ? nil : reading.elevation
             // Views only redraw for a change that can be seen.
@@ -324,8 +328,13 @@ public final class GuideModel {
 // MARK: - The photo
 
 extension GuideModel {
+    /// True when the original can be used as it is. It does not depend on what is in view.
+    var changesNothing: Bool { finish(around: nil).changesNothing }
+
     /// What to do with a photo that is taken now.
-    func finish(at date: Date = .now) -> PhotoFinish {
+    func finish(at date: Date = .now) -> PhotoFinish { finish(at: date, around: subjectInThePhoto) }
+
+    private func finish(at date: Date = .now, around subject: FrameRect?) -> PhotoFinish {
         let product = preferences.isShootingProducts ? preferences.product : nil
         var finish = PhotoFinish(
             look: preferences.currentLook,
@@ -333,7 +342,7 @@ extension GuideModel {
             border: preferences.border,
             // Nobody buys a lamp with a date on it.
             stamp: product == nil ? DateStamp.text(for: date, style: preferences.stamp) : nil,
-            subject: subjectInThePhoto,
+            subject: subject,
             product: product
         )
         finish.isForTheAlbum = product != nil && preferences.usesTheAlbum
@@ -347,9 +356,7 @@ extension GuideModel {
         // Lined up, it closes in on the product, which is exactly what the photo will show.
         let exact =
             guidance.isAligned
-            ? guidance.subject.flatMap {
-                preferences.product.cut(ofRatio: ratio, around: $0)
-            } : nil
+            ? guidance.subject.flatMap { preferences.product.cut(ofRatio: ratio, around: $0) } : nil
         return exact ?? preferences.product.shape.crop(ofRatio: ratio)
     }
 
