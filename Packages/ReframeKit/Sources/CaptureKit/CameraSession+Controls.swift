@@ -82,6 +82,13 @@ extension CameraSession {
         waitWithFocus()
     }
 
+    public func signal() async {
+        guard let device = input?.device, device.hasTorch, device.isTorchAvailable else { return }
+        withLock(on: device) { try? $0.setTorchModeOn(level: 0.4) }
+        try? await Task.sleep(for: .milliseconds(90))
+        withLock(on: device) { $0.torchMode = .off }
+    }
+
     func goBackToAutomaticLater() {
         focusReset?.cancel()
         // A tap is about this shot. After a while the camera looks after itself again.

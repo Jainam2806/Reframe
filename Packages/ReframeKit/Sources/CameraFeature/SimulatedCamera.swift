@@ -96,6 +96,10 @@ public actor SimulatedCamera: PhotoCamera {
         return CapturedPhoto(file: PhotoFile(data: SimulatedPhoto.data(number: photosTaken)))
     }
 
+    public private(set) var signals = 0
+
+    public func signal() { signals += 1 }
+
     public private(set) var offeredLook: Int?
 
     public func offerLooks(_ names: [String], selected: Int) { offeredLook = selected }

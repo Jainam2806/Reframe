@@ -133,6 +133,15 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The corners keep up with someone walking past, without a visible lag
 - [ ] Turning the phone on its side keeps the choice
 
+## The timer
+
+- [ ] Ten seconds, phone on a wall, three friends: everybody hears the count and sees the light blink from ten steps away
+- [ ] One friend half out of the picture: it says "Closer together" once, early enough, and takes the photo in any case
+- [ ] With the phone silenced nothing is heard, and the light still blinks. With the flash off the light stays dark
+- [ ] Music goes on during the count
+- [ ] The blinking light does not spoil the brightness of the photo
+- [ ] A volume button starts the timer and stops it
+
 ## Framing like another photo
 
 - [ ] Pick a portrait, a whole person at a third, two friends and a plate: Reframe leads to the same framing each time

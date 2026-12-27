@@ -5,6 +5,7 @@ import SwiftUI
 struct ShutterRing: View {
     let guide: GuideModel
     let shotCount: Int
+    let isCounting: Bool
     let isEnabled: Bool
     let action: @MainActor () -> Void
 
@@ -30,13 +31,14 @@ struct ShutterRing: View {
         .sensoryFeedback(trigger: Int(gauge.fill * 5)) { old, new in
             new > old && state.advice != nil && old > 0 ? .selection : nil
         }
-        .accessibilityLabel("Take photo")
+        .accessibilityLabel(isCounting ? "Stop the timer" : "Take photo")
         .accessibilityValue(guide.spokenLine ?? "")
         .accessibilityInputLabels(["Take photo", "Shutter", "Photo"])
         .accessibilityIdentifier("shutter")
     }
 
     private var symbol: String? {
+        if isCounting { return "xmark" }
         if let straightening = guide.straightening {
             return straightening == .turnLeft ? "rotate.left" : "rotate.right"
         }
