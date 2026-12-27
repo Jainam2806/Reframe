@@ -20,6 +20,9 @@ public struct SceneAnalyzer: Sendable {
         // A selfie belongs in the middle anyway.
         if side == .back, pace.shouldLookAtThePlace(at: time) {
             scene.symmetry = SmallPicture.symmetry(of: pixels, orientation: orientation, people: scene.people)
+            if !scene.people.isEmpty {
+                scene.mergers = SmallPicture.mergers(in: pixels, orientation: orientation, people: scene.people)
+            }
         }
         return scene
     }

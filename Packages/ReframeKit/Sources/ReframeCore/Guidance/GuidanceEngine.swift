@@ -83,6 +83,8 @@ public struct GuidanceEngine: Sendable {
     private var lastSubject: Double?
     private var axis = AxisWatch()
     private var room = RoomWatch()
+    private var view = ViewWatch()
+    private var merger = MergerWatch()
 
     public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil) {
         self.tuning = tuning
@@ -113,11 +115,10 @@ public struct GuidanceEngine: Sendable {
         }
         lastSubject = scene.time
         var subject = result.subject
-        subject.isOnAxis = isOnAxis(subject, in: scene)
+        lookAround(&subject, in: scene)
         let suggestion = suggestion(for: subject, in: scene)
         last = suggestion
         room.wait(for: subject, isCut: suggestion.choices.losesPeople, in: scene, tuning: tuning)
-        if let clutter = scene.clutter { judgeBackdrop(clutter) }
 
         if isRowInUprightPicture(subject, in: scene) {
             move = nil
@@ -152,6 +153,8 @@ public struct GuidanceEngine: Sendable {
             isChosen: tracker.isFollowingAChoice,
             isBackdropBusy: product != nil && isBackdropBusy
         )
+        // Once everything else is right. It never holds the light back, because it can be wrong about a background.
+        if state.advice == nil, subject.kind == .people { state.merger = merger.current(at: scene.time) }
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
     }
@@ -182,6 +185,7 @@ public struct GuidanceEngine: Sendable {
         axis = before.axis
         if let symmetry = scene.symmetry { axis.note(symmetry, tuning: tuning) }
         room = before.room
+        merger = before.merger
     }
 
     private func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
@@ -321,5 +325,19 @@ public struct GuidanceEngine: Sendable {
         closeSince = since
         // A hair of slack, because times like 0.1 + 0.2 do not add up exactly.
         isAligned = time - since >= tuning.settle - 1e-6
+    }
+}
+
+extension GuidanceEngine {
+    /// What is around the subject counts too: a mirror line, a view next to them, and what is behind their heads.
+    fileprivate mutating func lookAround(_ subject: inout Subject, in scene: SceneReading) {
+        subject.isOnAxis = isOnAxis(subject, in: scene)
+        if subject.kind == .people { subject.view = view.beside(subject, in: scene) }
+        if let looks = scene.mergers {
+            // Whatever grows out of a stranger is not worth a word.
+            let own = looks.first { look in subject.people.contains { $0.box.contains(look.head.centre) } }
+            merger.note(own?.merger, at: scene.time)
+        }
+        if let clutter = scene.clutter { judgeBackdrop(clutter) }
     }
 }

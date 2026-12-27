@@ -51,6 +51,14 @@ public struct FrameRect: Codable, Equatable, Sendable {
         return shared / (area + other.area - shared)
     }
 
+    /// How much of this lies inside another box, from 0 to 1.
+    public func share(in other: FrameRect) -> Double {
+        let across = min(maxX, other.maxX) - max(x, other.x)
+        let down = min(maxY, other.maxY) - max(y, other.y)
+        guard across > 0, down > 0, area > 0 else { return 0 }
+        return across * down / area
+    }
+
     /// This part of another box, for a box in shares of that one.
     public func inside(_ outer: FrameRect) -> FrameRect {
         FrameRect(

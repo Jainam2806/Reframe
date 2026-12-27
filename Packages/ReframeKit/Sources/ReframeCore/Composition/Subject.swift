@@ -42,6 +42,8 @@ public struct Subject: Equatable, Sendable {
     public var isSizeKnown = true
     /// They stand on the mirror line of a place that is the same on both sides.
     public var isOnAxis = false
+    /// Something else worth having in the picture, such as a peak or a temple.
+    public var view: FrameRect?
 
     /// Someone, or a group standing together.
     public init(people: [Person]) {
@@ -110,6 +112,8 @@ public struct SceneReading: Equatable, Sendable {
     public var clutter: Double?
     /// The mirror line of the place, when somebody looked. A strength of 0 means there is none.
     public var symmetry: Symmetry?
+    /// What seems to grow out of heads. Nil in the frames where nobody looked.
+    public var mergers: [Merger.Finding]?
     /// The zoom this frame was taken with, 1 for the main lens.
     public var zoom: Double
     /// How the phone was held for this frame, if the source knows.
@@ -144,6 +148,16 @@ public struct SceneReading: Equatable, Sendable {
 
     /// People large enough to be what the photo is about. Tiny figures in front of a landmark are not.
     public var people: [Person] { PeopleFinder.people(faces: faces, bodies: bodies) }
+
+    /// What stands out besides these people, the clearest first.
+    func views(beside people: [Person]) -> [FrameRect] {
+        objects.filter { object in
+            object.confidence >= 0.4 && (0.015...0.5).contains(object.box.area)
+                && !people.contains { $0.box.overlap(with: object.box) > 0.1 || $0.box.contains(object.box.centre) }
+        }
+        .sorted { $0.confidence > $1.confidence }
+        .map(\.box)
+    }
 
     var withoutPeople: SceneReading {
         var scene = self

@@ -18,7 +18,7 @@ public struct FrameSuggestion: Equatable, Sendable {
     /// The suggested frame, in units of the current picture. It keeps the picture's shape.
     public var frame: FrameRect
     public var column: Column
-    /// How good the framing is, 0 to 1.
+    /// How good the framing is, 0 to 1, and a little more with a view in it.
     public var score: Double
     /// True when part of the subject is cut off or crowded and only more distance helps.
     public var needsRoom: Bool
@@ -97,6 +97,8 @@ public enum Composer {
         public var centreWhenLarge = 1.02
         /// What the thirds lose when the subject stands on the mirror line of a doorway or a temple front.
         public var offAxis = 0.35
+        /// What it is worth to keep the view next to somebody in the picture. Less than staying with a decision.
+        public var viewBonus = 0.08
         /// How much a longer move costs, so the nearest good framing wins.
         public var moveCost = 0.45
 
@@ -155,7 +157,10 @@ public enum Composer {
         let missed = abs(across - column.position)
         let move = hypot(frame.centre.x - 0.5, frame.centre.y - 0.5) + abs(log(scale)) * 0.3
         let placement = placement(of: subject, in: column, side: side, scale: scale, tuning: tuning)
-        let score = min(1, max(0, placement - missed * 2 - move * tuning.moveCost))
+        // Somebody in the middle leaves a view only half the room.
+        let bonus = tuning.viewBonus * (column == .centre ? 0.5 : 1)
+        let view = subject.view.map { $0.share(in: frame) * bonus } ?? 0
+        let score = min(1, max(0, placement - missed * 2 - move * tuning.moveCost)) + view
         var choices = size.choices
         if subject.kind == .object { choices.row = row }
         return FrameSuggestion(

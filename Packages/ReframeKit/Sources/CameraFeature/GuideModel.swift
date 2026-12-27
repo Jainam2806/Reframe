@@ -298,6 +298,7 @@ public final class GuideModel {
         if next.advice?.move != guidance.advice?.move {
             telemetry.log("advice: \(next.advice.map { "\($0.move)" } ?? "none")")
         }
+        if next.merger != guidance.merger, let merger = next.merger { telemetry.log("behind a head: \(merger)") }
     }
 
     /// Forget the subject, for example after switching cameras.

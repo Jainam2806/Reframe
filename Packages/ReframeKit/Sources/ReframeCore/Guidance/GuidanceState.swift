@@ -44,6 +44,8 @@ public struct GuidanceState: Equatable, Sendable {
     public var isBackdropBusy: Bool
     /// The framing is right and has to stay that way for a moment before the shutter lights up.
     public var isHolding = false
+    /// Something behind a head that a step to the side or a lower phone would clear.
+    public var merger: Merger?
 
     public init(
         subject: FrameRect? = nil,

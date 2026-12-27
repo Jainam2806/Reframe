@@ -31,10 +31,26 @@ public enum GuidanceWords {
         }
     }
 
+    public static func caption(for merger: Merger) -> String {
+        switch merger {
+        case .standing(let isRight): "Something behind the head: step \(isRight ? "right" : "left")"
+        case .horizon: "Horizon behind the head: go lower"
+        }
+    }
+
+    public static func spoken(for merger: Merger) -> String {
+        switch merger {
+        case .standing(let isRight):
+            "Something stands right behind the head. Take a step to the \(isRight ? "right" : "left")."
+        case .horizon: "The horizon runs through the head. Hold the phone lower."
+        }
+    }
+
     /// The one line to show now. Framing comes before the horizon, because moving changes the horizon anyway.
     public static func caption(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return caption(for: advice, side: state.side) }
         if isCrooked { return straighten }
+        if let merger = state.merger { return caption(for: merger) }
         return state.isAligned ? aligned : state.isHolding ? hold : nil
     }
 
@@ -42,6 +58,7 @@ public enum GuidanceWords {
     public static func spoken(for state: GuidanceState, isCrooked: Bool) -> String? {
         if let advice = state.advice { return spoken(for: advice.move, side: state.side) }
         if isCrooked { return "Straighten the phone" }
+        if let merger = state.merger { return spoken(for: merger) + (state.isAligned ? " Or take the photo." : "") }
         return state.isAligned ? "Lined up. Take the photo." : state.isHolding ? hold : nil
     }
 
