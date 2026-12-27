@@ -52,6 +52,19 @@ struct PhotoOutboxTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
+    @Test("a photo remembers its place until Photos has it")
+    func remembersThePlace() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let outbox = PhotoOutbox(folder: folder)
+        var photo = PhotoFile(data: Data([1]))
+        photo.place = PhotoPlace(latitude: -33.9, longitude: 18.4, accuracy: 12)
+        let item = try outbox.add(photo)
+        #expect(outbox.waiting() == [item])
+        #expect(outbox.waiting().first?.place == photo.place)
+        outbox.remove(item)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
     @Test("the finished version travels with its original")
     func finished() throws {
         defer { try? FileManager.default.removeItem(at: folder) }

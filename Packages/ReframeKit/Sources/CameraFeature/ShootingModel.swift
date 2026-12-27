@@ -71,6 +71,7 @@ public final class ShootingModel {
     @ObservationIgnored private var pickLook: (@MainActor (FilmLook) -> Void)?
     /// Where the Camera Control stands, if it moved last.
     @ObservationIgnored private var dialLook: Int?
+    let places: PlaceModel
     private(set) var blinkWork: Task<Void, Never>?
     /// What the camera was told last: whether it has to deliver whole photos.
     @ObservationIgnored private var needsWholePhotos = false
@@ -91,6 +92,7 @@ public final class ShootingModel {
         saver: any PhotoSaver,
         finisher: (any PhotoFinishing)? = nil,
         eyes: (any EyeReader)? = nil,
+        places: (any PlaceSource)? = nil,
         beginWork: @escaping @MainActor () -> @MainActor () -> Void = { {} }
     ) {
         self.beginWork = beginWork
@@ -98,6 +100,7 @@ public final class ShootingModel {
         self.saver = saver
         self.finisher = finisher
         self.eyes = eyes
+        self.places = PlaceModel(source: places)
     }
 
     /// Call whenever the camera has started.
@@ -154,6 +157,7 @@ public final class ShootingModel {
         let photo: CapturedPhoto
         settling?.cancel()
         needsWholePhotos = !finish.changesNothing
+        let takenAt = places.here
         do {
             photo = try await camera.takePhoto(flash: abilities.hasFlash ? flash : .off, whole: needsWholePhotos)
         } catch {
@@ -168,7 +172,10 @@ public final class ShootingModel {
         roll.insert(shot, at: roll.firstIndex { $0.id > shot.id } ?? roll.endIndex)
         if roll.count > Self.longestRoll { roll.removeFirst() }
         if let looks { blinkWork = Task { await checkForBlinks(in: shot, looks: looks) } }
-        await save(photo.file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
+        var file = photo.file
+        // The first photo after opening the app is often faster than the phone's idea of where it is.
+        file.place = takenAt ?? places.here
+        await save(file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
     }
 
     private func save(_ photo: PhotoFile, as finish: PhotoFinish?) async {
@@ -380,15 +387,4 @@ extension ShootingModel {
         dialLook = nil
         await camera.offerLooks(FilmLook.all.map(\.name), selected: index)
     }
-}
-
-/// The last photo, with what was asked for when it was taken.
-public struct TakenPhoto: Equatable, Sendable, Identifiable {
-    public let photo: CapturedPhoto
-    public let finish: PhotoFinish
-    let number: Int
-    public var id: Int { number }
-
-    /// The small version if there is one, because it can be shown at once.
-    var quickData: Data { (photo.thumbnail ?? photo.file).data }
 }

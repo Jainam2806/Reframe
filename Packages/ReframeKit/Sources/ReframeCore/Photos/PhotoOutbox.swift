@@ -10,6 +10,8 @@ public struct PhotoFile: Equatable, Sendable {
 
     public var data: Data
     public var kind: Kind
+    /// Only Photos gets to know it. It is not written into the picture, so sharing from Reframe never gives it away.
+    public var place: PhotoPlace?
 
     public init(data: Data, kind: Kind = .photo) {
         self.data = data
@@ -33,8 +35,15 @@ public struct PhotoOutbox: Sendable {
         public var finished: URL?
         /// What still has to be done to it. If the app is closed meanwhile, the next launch does it.
         public var finish: PhotoFinish?
+        public var place: PhotoPlace?
 
         public var lacksItsLook: Bool { finished == nil && finish?.changesNothing == false }
+    }
+
+    /// What has to survive next to the photo.
+    private struct Note: Codable {
+        var finish: PhotoFinish?
+        var place: PhotoPlace?
     }
 
     private let folder: URL
@@ -51,13 +60,16 @@ public struct PhotoOutbox: Sendable {
         let url = folder.appending(path: name)
         // First the note, so there is never a photo that has lost its look.
         do {
-            if let finish { try JSONEncoder().encode(finish).write(to: Self.noteURL(for: url), options: .atomic) }
+            if finish != nil || photo.place != nil {
+                let note = Note(finish: finish, place: photo.place)
+                try JSONEncoder().encode(note).write(to: Self.noteURL(for: url), options: .atomic)
+            }
             try photo.data.write(to: url, options: .atomic)
         } catch {
             try? FileManager.default.removeItem(at: Self.noteURL(for: url))
             throw error
         }
-        return Item(url: url, kind: photo.kind, finish: finish)
+        return Item(url: url, kind: photo.kind, finish: finish, place: photo.place)
     }
 
     /// Puts the finished version next to the original. Without it, the original alone is saved.
@@ -90,9 +102,9 @@ public struct PhotoOutbox: Sendable {
                 return kind.flatMap { PhotoFile.Kind(rawValue: String($0)) }.map { kind in
                     let finished = ["heic", "jpg"].map { Self.finishedURL(for: url, fileExtension: $0) }
                         .first { FileManager.default.fileExists(atPath: $0.path) }
-                    let note = try? Data(contentsOf: Self.noteURL(for: url))
-                    let finish = note.flatMap { try? JSONDecoder().decode(PhotoFinish.self, from: $0) }
-                    return Item(url: url, kind: kind, finished: finished, finish: finish)
+                    let note = (try? Data(contentsOf: Self.noteURL(for: url)))
+                        .flatMap { try? JSONDecoder().decode(Note.self, from: $0) }
+                    return Item(url: url, kind: kind, finished: finished, finish: note?.finish, place: note?.place)
                 }
             }
             .sorted { $0.url.lastPathComponent < $1.url.lastPathComponent }

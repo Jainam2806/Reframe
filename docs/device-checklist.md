@@ -97,6 +97,9 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] With Low Power Mode on, the guidance still keeps up
 - [ ] 10 minutes of guided shooting use less than 8% battery, and the phone stays comfortable to hold
 - [ ] 100 photos in a row without a crash
+- [ ] "Save where photos were taken" asks for the location, and new photos appear on the map in Photos, with and without a look. After "Don't Allow" the switch goes back and says why. After "Allow Once" it asks again next time
+- [ ] A photo right after opening the app has a place, and one from a tunnel or a gorge has none rather than an old one
+- [ ] A photo shared from Reframe has no place in it
 - [ ] App Privacy Report shows no network activity for Reframe
 - [ ] Tap the sky and drag up and down: the picture gets brighter and darker without jumping, and the photo matches
 - [ ] After a hold, dragging still changes the light

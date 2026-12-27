@@ -44,6 +44,7 @@ public actor PhotoKeeper: PhotoSaver {
             try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 let request = PHAssetCreationRequest.forAsset()
                 request.addResource(with: photo.kind == .proxy ? .photoProxy : .photo, data: photo.data, options: nil)
+                request.location = photo.place?.location
                 request.put(into: album)
             }
         } catch {
@@ -138,7 +139,7 @@ public actor PhotoKeeper: PhotoSaver {
                 let request = Self.add(item, copies: true)
                 request.put(into: album)
                 guard let placeholder = request.placeholderForCreatedAsset else {
-                    Self.addAlone(finished).put(into: album)
+                    Self.addAlone(finished, place: item.place).put(into: album)
                     return
                 }
                 let output = PHContentEditingOutput(placeholderForCreatedAsset: placeholder)
@@ -149,7 +150,7 @@ public actor PhotoKeeper: PhotoSaver {
                 )
                 let place = try? output.renderedContentURL(for: finished.pathExtension == "heic" ? .heic : .jpeg)
                 guard let place, (try? FileManager.default.copyItem(at: finished, to: place)) != nil else {
-                    Self.addAlone(finished).put(into: album)
+                    Self.addAlone(finished, place: item.place).put(into: album)
                     return
                 }
                 request.contentEditingOutput = output
@@ -158,15 +159,16 @@ public actor PhotoKeeper: PhotoSaver {
             // The finished photo matters most, so if Photos refuses the pair, it gets two photos.
             try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 Self.add(item, copies: true)
-                Self.addAlone(finished).put(into: album)
+                Self.addAlone(finished, place: item.place).put(into: album)
             }
         }
     }
 
     @discardableResult
-    private static func addAlone(_ finished: URL) -> PHAssetCreationRequest {
+    private static func addAlone(_ finished: URL, place: PhotoPlace?) -> PHAssetCreationRequest {
         let request = PHAssetCreationRequest.forAsset()
         request.addResource(with: .photo, fileURL: finished, options: nil)
+        request.location = place?.location
         return request
     }
 
@@ -179,6 +181,7 @@ public actor PhotoKeeper: PhotoSaver {
         options.originalFilename = "Reframe-\(time).\(item.url.pathExtension)"
         let request = PHAssetCreationRequest.forAsset()
         request.addResource(with: item.kind == .proxy ? .photoProxy : .photo, fileURL: item.url, options: options)
+        request.location = item.place?.location
         return request
     }
 }
