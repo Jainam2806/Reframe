@@ -16,7 +16,7 @@ public struct GuidanceEngine: Sendable {
     private var zoom = 1.0
     private var closeSince: Double?
     private var lastSure = -Double.infinity
-    private var isAligned = false
+    var isAligned = false
     private var isBackdropBusy = false
     private var jump = JumpWatch()
     /// When turning the phone was first suggested. It is said once and not again for the same scene.
@@ -24,13 +24,14 @@ public struct GuidanceEngine: Sendable {
     private var lastSubject: Double?
     private var axis = AxisWatch()
     private var room = RoomWatch()
-    private var view = ViewWatch()
-    private var viewTop = ViewTopWatch()
-    private var gaze = GazeWatch()
+    var view = ViewWatch()
+    var viewTop = ViewTopWatch()
+    var gaze = GazeWatch()
     private var faces = FaceKeeper()
-    private var merger = HintWatch<Merger>()
-    private var closeness = ClosenessWatch()
-    private var closeUp = HintWatch<Bool>()
+    var merger = HintWatch<Merger>()
+    var closeness = ClosenessWatch()
+    var closeUp = HintWatch<Bool>()
+    var horizon = HorizonWatch()
 
     public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil, target: FramingTarget? = nil) {
         self.tuning = tuning
@@ -45,14 +46,19 @@ public struct GuidanceEngine: Sendable {
         tracker = SubjectTracker(tuning: tracking)
     }
 
-    /// - Parameter isStraight: False while the horizon is visibly tilted, which is not the moment to shoot.
-    public mutating func update(_ scene: SceneReading, isStraight: Bool = true) -> GuidanceState {
+    /// - Parameters:
+    ///   - isStraight: False while the horizon is visibly tilted, which is not the moment to shoot.
+    ///   - elevation: How far up the camera points, in degrees, if somebody knows.
+    public mutating func update(
+        _ scene: SceneReading,
+        isStraight: Bool = true,
+        elevation: Double? = nil
+    ) -> GuidanceState {
         let scene = aboutTheSubject(scene)
         if scene.zoom != zoom { jump.land() }
         zoom = scene.zoom
         guard let result = tracker.update(scene), isLikeTheTarget(result.subject) else {
-            forgetScene(in: scene)
-            return GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
+            return nobody(in: scene, elevation: elevation)
         }
         // A new group may belong somewhere else, so the old place loses its advantage.
         if result.hasChanged {
@@ -63,6 +69,7 @@ public struct GuidanceEngine: Sendable {
         lastSubject = scene.time
         var subject = result.subject
         lookAround(&subject, in: scene)
+        horizon.note(scene, elevation: elevation)
         if target != nil { subject = faces.complete(subject) }
         let suggestion = suggestion(for: subject, in: scene)
         let isWaiting = isWaitingForGaze(subject, in: scene, with: suggestion)
@@ -98,13 +105,13 @@ public struct GuidanceEngine: Sendable {
             isBackdropBusy: product != nil && isBackdropBusy
         )
         state.reason = state.advice.map { reason(for: $0.move, suggestion, of: subject) }
-        if state.advice == nil, subject.kind == .people { state.hint = hint(at: scene.time) }
+        if state.advice == nil { state.hint = hint(for: subject, at: scene.time) }
         state.callOut = subject.callOut
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
     }
 
-    private mutating func isOnAxis(_ subject: Subject, in scene: SceneReading) -> Bool {
+    mutating func isOnAxis(_ subject: Subject, in scene: SceneReading) -> Bool {
         let was = axis.isHeld
         let isNow = axis.holds(subject, symmetry: scene.symmetry, tuning: tuning)
         // The middle was only better because of the mirror line.
@@ -112,9 +119,17 @@ public struct GuidanceEngine: Sendable {
         return isNow
     }
 
-    private mutating func judgeBackdrop(_ clutter: Double) {
+    mutating func judgeBackdrop(_ clutter: Double) {
         let limits = tuning.busyBackdrop
         isBackdropBusy = clutter >= (isBackdropBusy ? limits.lowerBound : limits.upperBound)
+    }
+
+    private mutating func nobody(in scene: SceneReading, elevation: Double?) -> GuidanceState {
+        forgetScene(in: scene)
+        horizon.note(scene, elevation: elevation)
+        var state = GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
+        if product == nil, target == nil { state.hint = horizon.current(at: scene.time) }
+        return state
     }
 
     /// Nobody is in view.
@@ -123,6 +138,7 @@ public struct GuidanceEngine: Sendable {
         let before = self
         reset()
         tracker = before.tracker
+        horizon = before.horizon
         guard let lastSubject = before.lastSubject, scene.time - lastSubject < tuning.newScene else { return }
         // The place is still the same one.
         self.lastSubject = lastSubject
@@ -134,7 +150,7 @@ public struct GuidanceEngine: Sendable {
         closeUp = before.closeUp
     }
 
-    private func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
+    func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
         if let target {
             var how = Composer.Matching(target: target, side: scene.side, pictureRatio: scene.pictureRatio)
             how.previous = last?.choices
@@ -344,52 +360,5 @@ extension GuidanceEngine {
         closeSince = since
         // A hair of slack, because times like 0.1 + 0.2 do not add up exactly.
         isAligned = time - since >= tuning.settle - 1e-6
-    }
-}
-
-extension GuidanceEngine {
-    /// Somebody has just turned to a side, and it matters for the framing whether they stay like that.
-    fileprivate mutating func isWaitingForGaze(
-        _ subject: Subject,
-        in scene: SceneReading,
-        with suggestion: FrameSuggestion
-    ) -> Bool {
-        var turned = subject
-        turned.gaze = gaze.question
-        let isWaiting =
-            !isAligned && turned.gaze != nil && self.suggestion(for: turned, in: scene).column != suggestion.column
-        gaze.wait(isWaiting, at: scene.time)
-        return isWaiting
-    }
-
-    fileprivate func reason(for move: Move, _ suggestion: FrameSuggestion, of subject: Subject) -> Reason {
-        guard target == nil else { return .likeThePhoto }
-        return Reason(move, to: suggestion, of: subject, isProduct: product != nil, tuning: tuning.composer)
-    }
-
-    /// One at a time, because each asks for a step of its own.
-    fileprivate mutating func hint(at time: Double) -> Hint? {
-        // A close portrait can be just what the other photo is.
-        if target == nil, closeUp.current(at: time) != nil { return .tooClose }
-        return merger.current(at: time).map { .behind($0) }
-    }
-
-    /// What is around the subject counts too: a mirror line, a view next to them, and what is behind their heads.
-    fileprivate mutating func lookAround(_ subject: inout Subject, in scene: SceneReading) {
-        subject.isOnAxis = isOnAxis(subject, in: scene)
-        if scene.side == .back { gaze.note(scene.turns, of: subject.people, isSettled: isAligned, at: scene.time) }
-        subject.gaze = gaze.gaze
-        if subject.kind == .people {
-            subject.view = view.beside(subject, in: scene)
-            subject.viewTop = viewTop.top(above: subject, in: scene)
-        }
-        if let looks = scene.mergers {
-            // Whatever grows out of a stranger is not worth a word.
-            let own = looks.first { look in subject.people.contains { $0.box.contains(look.head.centre) } }
-            merger.note(own?.merger, at: scene.time)
-        }
-        closeness.note(subject, in: scene)
-        closeUp.note(closeness.isTooClose ? true : nil, at: scene.time)
-        if let clutter = scene.clutter { judgeBackdrop(clutter) }
     }
 }

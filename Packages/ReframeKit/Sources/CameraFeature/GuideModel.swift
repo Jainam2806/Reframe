@@ -94,7 +94,7 @@ public final class GuideModel {
     var copied: CopiedPhoto?
     @ObservationIgnored var copyNumber = 0
     /// The last words that VoiceOver has to say as well, because no button says them.
-    private(set) var spokenNotice: SpokenNotice?
+    var spokenNotice: SpokenNotice?
 
     struct SpokenNotice: Equatable {
         let words: String
@@ -107,6 +107,7 @@ public final class GuideModel {
     private let scene: any SceneSource
     private var engine = GuidanceEngine()
     private var hasSaidWhatToLookFor = false
+    @ObservationIgnored private var elevation: Double?
     private let gravity: any GravitySource
     private var tracker = LevelTracker()
     private var lastReading = ContinuousClock.now
@@ -179,6 +180,7 @@ public final class GuideModel {
     public func followGravity() async {
         for await reading in gravity.readings() {
             let next = Self.steadied(tracker.update(reading))
+            elevation = tracker.isFlat ? nil : reading.elevation
             // Views only redraw for a change that can be seen.
             if next != level { level = next }
             if tracker.isLevel != isLevel { isLevel = tracker.isLevel }
@@ -202,7 +204,7 @@ public final class GuideModel {
             if let seen = reading.hold, seen != hold { continue }
             if zoom != reading.zoom { zoom = reading.zoom }
             if await changeWhatToLookFor() { continue }
-            let next = engine.update(reading, isStraight: !asksToStraighten)
+            let next = engine.update(reading, isStraight: !asksToStraighten, elevation: elevation)
             if let order = engine.takeOrder() { await scene.follow(order) }
             noteWhetherSomethingIsThere(next)
             guard next != guidance else { continue }
@@ -287,11 +289,6 @@ public final class GuideModel {
             try? await Task.sleep(for: time)
             if !Task.isCancelled { notice = nil }
         }
-    }
-
-    func tellAloud(_ words: String, for time: Duration) {
-        tell(words, for: time)
-        spokenNotice = SpokenNotice(words: words, number: (spokenNotice?.number ?? 0) + 1)
     }
 
     /// Writes down changes of advice, which is what it takes to understand bad guidance later.

@@ -37,6 +37,8 @@ public enum GuidanceWords {
         case .tooClose: "Very close: step back and zoom in"
         case .behind(.standing(let isRight)): "Something behind the head: step \(isRight ? "right" : "left")"
         case .behind(.horizon): "Horizon behind the head: go lower"
+        case .halved(.sky): "More sky: aim up"
+        case .halved(.ground): "Less sky: aim down"
         }
     }
 
@@ -46,6 +48,8 @@ public enum GuidanceWords {
         case .behind(.standing(let isRight)):
             "Something stands right behind the head. Take a step to the \(isRight ? "right" : "left")."
         case .behind(.horizon): "The horizon runs through the head. Hold the phone lower."
+        case .halved(.sky): "The horizon cuts the picture in half. Tilt the phone up for more sky."
+        case .halved(.ground): "The horizon cuts the picture in half. Tilt the phone down for less sky."
         }
     }
 
