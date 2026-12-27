@@ -15,9 +15,18 @@ public struct PhotoFinisher: PhotoFinishing {
     private static let colors = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
 
     private let isInBackground: @Sendable () async -> Bool
+    /// Reads a photo with its extra brightness. A simulator cannot do that, so tests bring their own.
+    private let readBright: @Sendable (Data) -> CIImage?
 
     public init(isInBackground: @escaping @Sendable () async -> Bool = { false }) {
+        self.init(isInBackground: isInBackground) { data in
+            CIImage(data: data, options: [.applyOrientationProperty: true, .expandToHDR: true])
+        }
+    }
+
+    init(isInBackground: @escaping @Sendable () async -> Bool, readBright: @escaping @Sendable (Data) -> CIImage?) {
         self.isInBackground = isInBackground
+        self.readBright = readBright
     }
 
     /// - Parameters:
@@ -85,10 +94,7 @@ public struct PhotoFinisher: PhotoFinishing {
     /// The same photo with the extra brightness that an iPhone saves next to it. A film look is made for ordinary
     /// brightness, so it goes without.
     private func brightVersion(of original: Data, as finish: PhotoFinish, seed: Int) -> CIImage? {
-        let options: [CIImageOption: Any] = [.applyOrientationProperty: true, .expandToHDR: true]
-        guard finish.look == .natural, let image = CIImage(data: original, options: options),
-            image.contentHeadroom > 1
-        else { return nil }
+        guard finish.look == .natural, let image = readBright(original), image.contentHeadroom > 1 else { return nil }
         // Putting pictures together makes Core Image forget how bright they can be.
         return compose(image, as: finish, seed: seed).settingContentHeadroom(image.contentHeadroom)
     }
