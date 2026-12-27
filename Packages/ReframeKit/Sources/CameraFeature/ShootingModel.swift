@@ -228,13 +228,6 @@ public final class ShootingModel {
         blinks += 1
     }
 
-    /// Asks for the access that an album needs. Returns whether the person agreed.
-    func allowAlbum() async -> Bool {
-        let isAllowed = await saver.allowAlbum()
-        await camera.prepareToFinishPhotos(needsWholePhotos)
-        return isAllowed
-    }
-
     // MARK: - Zoom
 
     /// The zoom as people say it: 1 for the main lens.
@@ -353,6 +346,15 @@ public final class ShootingModel {
 
 extension ShootingModel {
     public var lastShot: TakenPhoto? { roll.last }
+}
+
+extension ShootingModel {
+    /// Asks for the access that an album needs. Returns whether the person agreed.
+    func allowAlbum() async -> Bool {
+        let isAllowed = await saver.allowAlbum()
+        await camera.prepareToFinishPhotos(needsWholePhotos)
+        return isAllowed
+    }
 }
 
 // MARK: - Camera Control
