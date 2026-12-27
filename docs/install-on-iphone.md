@@ -30,6 +30,10 @@ A free Apple ID signs an app for 7 days. After that it does not open until it is
 - **By itself:** turn on auto refresh for Reframe in Sideloadly. Leave the laptop on and the iPhone on the same Wi-Fi, or plug it in. Wi-Fi needs **Sync with this iPhone over Wi-Fi** switched on in iTunes.
 - **By hand:** install the newest `.ipa` again the same way. Do not delete the app first.
 
+## After the first install
+
+Take a friend along and do [the first ten minutes](device-checklist.md#the-first-ten-minutes). They find the worst problems first.
+
 ## When something goes wrong
 
 | What you see | What helps |

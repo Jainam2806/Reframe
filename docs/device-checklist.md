@@ -2,6 +2,21 @@
 
 The simulator has no camera, so passing checks on GitHub do not cover anything here. Nothing on this list counts as done until it has been ticked on a phone. Write down the iPhone, the iOS version and the build number that Reframe shows.
 
+## The first ten minutes
+
+One walk with a friend that finds the worst problems first. If one of these fails, write it down with the build number and stop there. The rest of the list can wait until these work.
+
+1. Open Reframe, watch the ring once, tap Continue and allow the camera. The picture has to be upright and not stretched.
+2. Point at your friend from about four steps away, a little off to one side. Do what the words say. The direction has to be right, and at the end the ring closes, the phone taps once and it says "Now".
+3. Tilt the phone until your friend's feet are cut off. "Now" has to go away and stay away.
+4. Turn the phone on its side and do step 2 again.
+5. Take the photo and allow Reframe to add it. Look at it in Photos: upright, sharp, and the same view as on the screen.
+6. Swipe sideways over the picture to another look and take one more. The photo has to look like the screen did.
+7. Take five photos as fast as you can. All five have to arrive in Photos.
+8. Switch to the front camera and take a selfie of both of you. "Left" and "right" have to match what your hand does.
+9. Hold the version number in Settings for a moment, go back and walk around for a minute. Write down the frames a second, and whether the phone gets warm.
+10. In the same place, tap "Share the log" and keep the file. It says what happened in numbers.
+
 ## Foundations
 
 - [ ] The app installs from Windows and opens
@@ -21,9 +36,7 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] The new photo shrinks from the picture into its corner, upright in all four holds, and in a quick series nothing stutters
 - [ ] The last photo grows out of its corner, and a swipe down puts it back. Zooming into it still works
 - [ ] Before the first photo, the corner opens Photos
-
 - [ ] A swipe left or right over the picture changes the look, held upright and sideways, and never while pinching or changing the light
-
 - [ ] Swiping goes through the photos since the app was opened. While one is zoomed in, a drag looks around in it
 - [ ] A finger that rests on a photo with a look shows the original, and lets go of it again
 - [ ] Twelve photos in the row and one zoomed in: the app does not get slow or close itself
@@ -55,7 +68,6 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] An empty wall or a plain sky gives no advice
 - [ ] The level agrees with a real horizon within half a degree
 - [ ] The bubble shows when pointing straight down at a table
-
 - [ ] Between the last advice and "Now" the ring stays lit and says "Hold still"
 - [ ] The moment a shot lines up feels like an event: the frame grows to the edge, the marks snap, one tap in the hand
 - [ ] A tap on the sky changes the light only. Two quick taps follow anything, and a tap on a friend follows them.
@@ -75,7 +87,6 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] Flash on, off and automatic all do what they say
 - [ ] The volume buttons and Camera Control take a photo
 - [ ] A light press on Camera Control offers zoom, brightness and the looks. Each one moves the picture and the buttons on the screen, with both cameras, and picking on the screen moves Camera Control
-
 - [ ] A friend who closes their eyes in the photo: "Someone blinked" shows within two seconds
 - [ ] Friends with open eyes, also narrow ones, with glasses, or laughing: it stays away
 
@@ -89,7 +100,6 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] Take a call while zoomed in: the number on the zoom button is still right afterwards
 - [ ] The last photo opens sharp
 - [ ] VoiceOver can take a guided photo from start to finish
-
 - [ ] Breathe on the back lens and open Reframe: it says "Wipe the lens" once. With a clean lens it never does.
 
 ### Endurance
