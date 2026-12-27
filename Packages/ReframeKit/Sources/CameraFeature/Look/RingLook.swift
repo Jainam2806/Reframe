@@ -1,3 +1,4 @@
+import PhotosUI
 import ReframeCore
 import SwiftUI
 
@@ -23,6 +24,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     @State private var openedRoll: OpenedRoll?
     @State private var isShowingSettings = false
     @State private var isShowingLooks = false
+    @State private var desk = PhotoDesk()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -67,7 +69,15 @@ struct RingLook<Picture: View, Notice: View>: View {
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
         .onChange(of: isShowingLooks) { _, isOpen in if !isOpen { guide.looksClosed() } }
-        .onChange(of: isShowingSettings || openedRoll != nil) { _, isCovered in shooting.isCovered = isCovered }
+        .photosPicker(isPresented: $desk.isPicking, selection: $desk.item, matching: .images)
+        .onChange(of: desk.item) { _, item in
+            guard let item else { return }
+            isShowingLooks = false
+            Task { await desk.read(item, for: guide) }
+        }
+        .onChange(of: isShowingSettings || openedRoll != nil || desk.isPicking) { _, isCovered in
+            shooting.isCovered = isCovered
+        }
     }
 
     // MARK: - Picture
@@ -86,6 +96,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlay { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
         .overlay(alignment: .top) { topControls.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottomLeading) { measurements }
+        .overlay(alignment: .bottomLeading) { copiedPhoto.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottom) { shopControls.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottomTrailing) { tipButton.calm(while: shooting.isDialOpen) }
         .overlay { TipCard(model: tips, hold: guide.hold) }
@@ -154,27 +165,15 @@ struct RingLook<Picture: View, Notice: View>: View {
     @ViewBuilder private var looks: some View {
         if isShowingLooks {
             VStack(spacing: 8) {
+                if !guide.preferences.isShootingProducts {
+                    CopyButton { desk.isPicking = true }
+                }
                 SubjectSwitch(isShootingProducts: $guide.preferences.isShootingProducts)
                 LookStrip(selection: guide.preferences.currentLook, hold: guide.hold) { look in
                     guide.pickLook(look)
                 }
             }
             .transition(.opacity)
-        }
-    }
-
-    @ViewBuilder private var measurements: some View {
-        if guide.preferences.showsDebug {
-            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                DebugReadout(snapshot: guide.telemetry.snapshot())
-            }
-            .foregroundStyle(.white)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .padding(10)
-            .background(.black.opacity(0.6), in: .rect(cornerRadius: 10))
-            .fixedSize()
-            .padding(16)
-            .allowsHitTesting(false)
         }
     }
 
@@ -261,6 +260,29 @@ struct RingLook<Picture: View, Notice: View>: View {
 }
 
 extension RingLook {
+    @ViewBuilder fileprivate var measurements: some View {
+        if guide.preferences.showsDebug {
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                DebugReadout(snapshot: guide.telemetry.snapshot())
+            }
+            .foregroundStyle(.white)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(10)
+            .background(.black.opacity(0.6), in: .rect(cornerRadius: 10))
+            .fixedSize()
+            .padding(16)
+            .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder fileprivate var copiedPhoto: some View {
+        if let copied = guide.copied, !isShowingLooks, !guide.preferences.isShootingProducts {
+            CopiedPhotoView(photo: copied, hold: guide.hold) { guide.stopCopying() }
+                .padding(12)
+                .transition(.opacity)
+        }
+    }
+
     fileprivate func openLastShot() {
         if let shot = shelf.resting?.shot ?? shooting.lastShot {
             openedRoll = OpenedRoll(id: shot.id, shots: shooting.roll)
@@ -273,6 +295,7 @@ extension RingLook {
     fileprivate func clearTheWay() {
         openedRoll = nil
         isShowingSettings = false
+        desk.isPicking = false
         isShowingLooks = false
         tips.dismiss()
     }

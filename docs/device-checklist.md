@@ -133,6 +133,13 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The corners keep up with someone walking past, without a visible lag
 - [ ] Turning the phone on its side keeps the choice
 
+## Framing like another photo
+
+- [ ] Pick a portrait, a whole person at a third, two friends and a plate: Reframe leads to the same framing each time
+- [ ] A photo taken with another camera, and one that is only in iCloud, can be picked
+- [ ] A photo of a wall says "Can't copy this one" and changes nothing
+- [ ] The small photo is out of the way, also held sideways, and large enough after a tap to copy the pose
+
 ## v0.3 Looks and sharing
 
 - [ ] The live picture with a look runs at 30 frames a second, the right way up, on both cameras

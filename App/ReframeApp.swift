@@ -28,12 +28,13 @@ struct ReframeApp: App {
             let camera = SimulatedCamera(launchArguments: arguments)
             _model = State(initialValue: CameraModel(camera: camera))
             _tips = State(initialValue: TipModel(giver: SimulatedTipGiver(launchArguments: arguments)))
-            _guide = State(
-                initialValue: GuideModel(
-                    gravity: SimulatedGravity(launchArguments: arguments),
-                    scene: SimulatedSceneSource(launchArguments: arguments)
-                )
+            let guide = GuideModel(
+                gravity: SimulatedGravity(launchArguments: arguments),
+                scene: SimulatedSceneSource(launchArguments: arguments),
+                reader: SimulatedPhotoReader()
             )
+            guide.follow(launchArguments: arguments)
+            _guide = State(initialValue: guide)
             let shooting = ShootingModel(
                 camera: camera,
                 saver: SimulatedPhotoSaver(launchArguments: arguments),
@@ -63,6 +64,7 @@ struct ReframeApp: App {
                 initialValue: GuideModel(
                     gravity: MotionGravitySource(),
                     scene: scene,
+                    reader: StillReader(),
                     telemetry: telemetry
                 )
             )

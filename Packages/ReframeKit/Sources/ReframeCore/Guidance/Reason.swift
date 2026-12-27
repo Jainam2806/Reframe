@@ -10,6 +10,8 @@ public enum Reason: Equatable, Sendable, CaseIterable {
     case wideGroup
     /// Products share one place and one size.
     case sameForAll
+    /// The framing of another photo is copied.
+    case likeThePhoto
     case horizonIsTilted
 }
 
@@ -23,6 +25,7 @@ extension Reason {
     ) {
         switch move {
         case .turnSideways: self = .wideGroup
+        case .turnUpright: self = .likeThePhoto
         case _ where isProduct: self = .sameForAll
         case .stepBack, .zoomOut: self = Self.forMoreRoom(suggestion.choices)
         case .comeCloser, .zoomIn: self = .looksSmall
@@ -109,6 +112,7 @@ extension GuidanceWords {
         case .middle: "Better in the middle"
         case .wideGroup: "A wide group fits sideways"
         case .sameForAll: "Same place in every photo"
+        case .likeThePhoto: "Like in your photo"
         case .horizonIsTilted: "The horizon is tilted"
         }
     }

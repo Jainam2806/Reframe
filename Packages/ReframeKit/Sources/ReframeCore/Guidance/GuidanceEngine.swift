@@ -7,6 +7,8 @@ public struct GuidanceEngine: Sendable {
     public let tuning: Tuning
     /// Set while products are photographed. People are not looked for then.
     public let product: ProductStyle?
+    /// Another photo to frame like. The rules about good framing wait meanwhile.
+    public let target: FramingTarget?
     private var tracker: SubjectTracker
     private var last: FrameSuggestion?
     private var move: Move?
@@ -25,13 +27,15 @@ public struct GuidanceEngine: Sendable {
     private var view = ViewWatch()
     private var viewTop = ViewTopWatch()
     private var gaze = GazeWatch()
+    private var faces = FaceKeeper()
     private var merger = HintWatch<Merger>()
     private var closeness = ClosenessWatch()
     private var closeUp = HintWatch<Bool>()
 
-    public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil) {
+    public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil, target: FramingTarget? = nil) {
         self.tuning = tuning
         self.product = product
+        self.target = product == nil ? target : nil
         var tracking = tuning.tracker
         // A product is cut out exactly, so its size says nothing about whether it is one.
         if product != nil {
@@ -43,11 +47,10 @@ public struct GuidanceEngine: Sendable {
 
     /// - Parameter isStraight: False while the horizon is visibly tilted, which is not the moment to shoot.
     public mutating func update(_ scene: SceneReading, isStraight: Bool = true) -> GuidanceState {
-        // A hand or a face near a product is not what the photo is about.
-        let scene = product == nil ? scene : scene.withoutPeople
+        let scene = aboutTheSubject(scene)
         if scene.zoom != zoom { jump.land() }
         zoom = scene.zoom
-        guard let result = tracker.update(scene) else {
+        guard let result = tracker.update(scene), isLikeTheTarget(result.subject) else {
             forgetScene(in: scene)
             return GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
         }
@@ -60,12 +63,13 @@ public struct GuidanceEngine: Sendable {
         lastSubject = scene.time
         var subject = result.subject
         lookAround(&subject, in: scene)
+        if target != nil { subject = faces.complete(subject) }
         let suggestion = suggestion(for: subject, in: scene)
         let isWaiting = isWaitingForGaze(subject, in: scene, with: suggestion)
         last = suggestion
         room.wait(for: subject, isCut: suggestion.choices.losesPeople, in: scene, tuning: tuning)
 
-        if isRowInUprightPicture(subject, in: scene) { return turnSideways(subject, side: scene.side) }
+        if let turn = turn(for: subject, in: scene) { return turned(turn, subject, side: scene.side) }
 
         let errors = errors(of: suggestion)
         let isJumping = isAligned && jump.isUp(subject, at: scene.time, tuning: tuning)
@@ -93,9 +97,7 @@ public struct GuidanceEngine: Sendable {
             isChosen: tracker.isFollowingAChoice,
             isBackdropBusy: product != nil && isBackdropBusy
         )
-        state.reason = state.advice.map {
-            Reason($0.move, to: suggestion, of: subject, isProduct: product != nil, tuning: tuning.composer)
-        }
+        state.reason = state.advice.map { reason(for: $0.move, suggestion, of: subject) }
         if state.advice == nil, subject.kind == .people { state.hint = hint(at: scene.time) }
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
@@ -132,6 +134,12 @@ public struct GuidanceEngine: Sendable {
     }
 
     private func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
+        if let target {
+            var how = Composer.Matching(target: target, side: scene.side, pictureRatio: scene.pictureRatio)
+            how.previous = last?.choices
+            how.givesUpOnRoom = room.isAccepted
+            return Composer.matching(how, with: subject, tuning: tuning.composer)
+        }
         guard let product else {
             var composer = tuning.composer
             if room.isAccepted { composer.cutAtTheSide = -1 ... -1 }
@@ -171,12 +179,12 @@ public struct GuidanceEngine: Sendable {
 
     /// Forget everything, for example when the person turns the phone or switches cameras.
     public mutating func reset() {
-        self = GuidanceEngine(tuning: tuning, product: product)
+        self = GuidanceEngine(tuning: tuning, product: product, target: target)
     }
 
     // MARK: - Moments
 
-    private mutating func isRowInUprightPicture(_ subject: Subject, in scene: SceneReading) -> Bool {
+    fileprivate mutating func isRowInUprightPicture(_ subject: Subject, in scene: SceneReading) -> Bool {
         let isOffered = turnSince.map { scene.time - $0 < tuning.turnOffer } ?? false
         // Someone who is walking is not interrupted.
         guard isOffered || turnSince == nil && !isAligned && move?.isSizing != true else { return false }
@@ -255,24 +263,42 @@ public struct GuidanceEngine: Sendable {
 }
 
 extension GuidanceEngine {
-    fileprivate mutating func turnSideways(_ subject: Subject, side: CameraSide) -> GuidanceState {
+    /// A tap overrules what the photo was about.
+    fileprivate func isLikeTheTarget(_ subject: Subject) -> Bool {
+        guard let target else { return true }
+        return target.kind == subject.kind || tracker.isFollowingAChoice
+    }
+
+    /// Which way to turn the phone before anything else.
+    fileprivate mutating func turn(for subject: Subject, in scene: SceneReading) -> Move? {
+        guard let target else { return isRowInUprightPicture(subject, in: scene) ? .turnSideways : nil }
+        guard let isLandscape = target.isLandscape, let hold = scene.hold, hold.isLandscape != isLandscape else {
+            return nil
+        }
+        // Whoever does not turn the phone wants it like this. The photo then sits inside the picture.
+        turnSince = turnSince ?? scene.time
+        guard let turnSince, scene.time - turnSince < tuning.turnOffer else { return nil }
+        return isLandscape ? .turnSideways : .turnUpright
+    }
+
+    fileprivate mutating func turned(_ turn: Move, _ subject: Subject, side: CameraSide) -> GuidanceState {
         move = nil
         isAligned = false
         closeSince = nil
         var state = GuidanceState(
             subject: subject.box,
-            advice: GuidanceState.Advice(move: .turnSideways, amount: 1),
+            advice: GuidanceState.Advice(move: turn, amount: 1),
             side: side,
             isChosen: tracker.isFollowingAChoice
         )
-        state.reason = .wideGroup
+        state.reason = target == nil ? .wideGroup : .likeThePhoto
         return state
     }
 
     /// Whether to leave a picture alone in which nobody has been told to move yet.
     fileprivate func isGoodEnough(_ suggestion: FrameSuggestion, of subject: Subject, errors: [MoveError]) -> Bool {
         let choices = suggestion.choices
-        guard product == nil, move == nil, !choices.losesPeople, !choices.lacksFeet else { return false }
+        guard product == nil, target == nil, move == nil, !choices.losesPeople, !choices.lacksFeet else { return false }
         // Somebody on the mirror line of a doorway is on it or is not.
         let across = subject.isOnAxis ? tuning.arrive : tuning.goodEnough
         let limit = isAligned ? tuning.noLongerGoodEnough / tuning.goodEnough : 1
@@ -334,9 +360,15 @@ extension GuidanceEngine {
         return isWaiting
     }
 
+    fileprivate func reason(for move: Move, _ suggestion: FrameSuggestion, of subject: Subject) -> Reason {
+        guard target == nil else { return .likeThePhoto }
+        return Reason(move, to: suggestion, of: subject, isProduct: product != nil, tuning: tuning.composer)
+    }
+
     /// One at a time, because each asks for a step of its own.
     fileprivate mutating func hint(at time: Double) -> Hint? {
-        if closeUp.current(at: time) != nil { return .tooClose }
+        // A close portrait can be just what the other photo is.
+        if target == nil, closeUp.current(at: time) != nil { return .tooClose }
         return merger.current(at: time).map { .behind($0) }
     }
 
