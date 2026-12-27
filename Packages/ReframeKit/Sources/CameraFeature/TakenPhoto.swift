@@ -7,6 +7,7 @@ public struct TakenPhoto: Equatable, Sendable, Identifiable {
     public let photo: CapturedPhoto
     public let finish: PhotoFinish
     let number: Int
+    var side = CameraSide.back
     public var id: Int { number }
 
     /// The small version if there is one, because it can be shown at once.

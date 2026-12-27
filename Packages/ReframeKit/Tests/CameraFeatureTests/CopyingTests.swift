@@ -39,6 +39,41 @@ struct CopyingTests {
         await watching.value
     }
 
+    /// Finds a thing in every photo, as in a view without people.
+    private struct EmptyPlace: PhotoReader {
+        func framing(of photo: Data) async -> PhotoFraming? {
+            let statue = Subject(object: FrameRect(x: 0.3, y: 0.3, width: 0.3, height: 0.4))
+            return FramingTarget(photo: SceneReading(time: 0, objects: [statue]), ratio: 0.75)
+                .map { PhotoFraming(target: $0, picture: photo) }
+        }
+    }
+
+    @Test("the photo that was just taken is what the next person is guided to, when somebody is in it")
+    func handOver() async throws {
+        let camera = SimulatedCamera()
+        try await camera.start()
+        let shooting = ShootingModel(camera: camera, saver: SimulatedPhotoSaver())
+        await shooting.shoot()
+        let shot = try #require(shooting.lastShot)
+        #expect(shot.side == .back)
+        let guide = try guide()
+        guide.preferences.showsGuidance = false
+        #expect(await guide.handOver(shot))
+        #expect(guide.copied?.picture == shot.quickData)
+        #expect(guide.caption == "Now hand over the phone")
+        #expect(guide.preferences.showsGuidance)
+        guide.endHandOver()
+        #expect(guide.target == nil)
+        // A photo that was picked stays when somebody looks at the photos.
+        #expect(await guide.copyFraming { SimulatedPhotoReader.photo })
+        guide.endHandOver()
+        #expect(guide.target != nil)
+
+        let alone = GuideModel(gravity: SimulatedGravity(), scene: SimulatedSceneSource(), reader: EmptyPlace())
+        #expect(await alone.handOver(shot) == false)
+        #expect(alone.target == nil)
+    }
+
     @Test("a photo that says nothing leaves everything as it was")
     func unclear() async throws {
         let guide = try guide()

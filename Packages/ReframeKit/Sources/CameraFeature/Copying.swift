@@ -7,6 +7,8 @@ struct CopiedPhoto: Equatable {
     /// Small, to look at.
     let picture: Data
     let number: Int
+    /// Somebody else has the phone, so that the photographer can be in the photo.
+    var isHandOver = false
 
     static func == (first: CopiedPhoto, second: CopiedPhoto) -> Bool { first.number == second.number }
 }
@@ -30,13 +32,39 @@ extension GuideModel {
             tellAloud("Can't copy this one", for: .seconds(2.5))
             return false
         }
-        copied = CopiedPhoto(target: framing.target, picture: framing.picture, number: number)
-        // Without these nobody would be guided.
-        if !preferences.showsGuidance { preferences.showsGuidance = true }
-        if preferences.isShootingProducts { preferences.isShootingProducts = false }
+        start(CopiedPhoto(target: framing.target, picture: framing.picture, number: number))
         tellAloud("Framing like your photo", for: .seconds(2))
         telemetry.log("copies a photo")
         return true
+    }
+
+    /// Guides somebody else to the photo that was just taken, so that the photographer can be in it.
+    @discardableResult
+    func handOver(_ shot: TakenPhoto) async -> Bool {
+        copyNumber += 1
+        let number = copyNumber
+        let framing = await reader?.framing(of: shot.quickData)
+        guard number == copyNumber else { return false }
+        // A place without anybody says nothing about where a person should be.
+        guard let framing, framing.target.kind == .people else {
+            tellAloud("First take one with someone in it", for: .seconds(3))
+            return false
+        }
+        let target = framing.target.taken(with: shot.side)
+        start(CopiedPhoto(target: target, picture: framing.picture, number: number, isHandOver: true))
+        tellAloud("Now hand over the phone", for: .seconds(3))
+        telemetry.log("hands over")
+        return true
+    }
+
+    /// The phone is back, and its owner looks at the photos.
+    func endHandOver() { if copied?.isHandOver == true { stopCopying() } }
+
+    private func start(_ copy: CopiedPhoto) {
+        copied = copy
+        // Without these nobody would be guided.
+        if !preferences.showsGuidance { preferences.showsGuidance = true }
+        if preferences.isShootingProducts { preferences.isShootingProducts = false }
     }
 
     func stopCopying() {
