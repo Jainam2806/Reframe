@@ -50,10 +50,33 @@ jobs:
       - name: Check coverage
         run: scripts/check-coverage.sh 80
 
+  # After a merge main mostly holds the very files that just passed in the pull request.
+  known:
+    name: Tested before
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for the same files in the pull request
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tested=$(scripts/was-tested.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
   # One job for everything that needs a Mac. GitHub is short of Macs with Xcode 27, and two jobs wait twice.
   iphone:
     name: iPhone build and tests
-    needs: [lint, core]
+    needs: [lint, core, known]
+    # A pull request always gets here, and so does main when nobody can say that it was tested.
+    if: >-
+      !cancelled() && needs.lint.result == 'success' && needs.core.result == 'success'
+      && needs.known.outputs.tested != 'yes'
     runs-on: xcode-27
     timeout-minutes: 80
     env:
