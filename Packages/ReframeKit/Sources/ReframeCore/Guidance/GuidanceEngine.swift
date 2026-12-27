@@ -107,6 +107,7 @@ public struct GuidanceEngine: Sendable {
         state.reason = state.advice.map { reason(for: $0.move, suggestion, of: subject) }
         if state.advice == nil { state.hint = hint(for: subject, at: scene.time) }
         state.callOut = subject.callOut
+        state.readableFaces = subject.readableFaces
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
     }
@@ -310,6 +311,7 @@ extension GuidanceEngine {
         )
         state.reason = target == nil ? .wideGroup : .likeThePhoto
         state.callOut = subject.callOut
+        state.readableFaces = subject.readableFaces
         return state
     }
 

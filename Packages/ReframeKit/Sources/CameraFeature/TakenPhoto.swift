@@ -4,10 +4,15 @@ import struct Foundation.Data
 
 /// The last photo, with what was asked for when it was taken.
 public struct TakenPhoto: Equatable, Sendable, Identifiable {
-    public let photo: CapturedPhoto
+    public var photo: CapturedPhoto
     public let finish: PhotoFinish
     let number: Int
     var side = CameraSide.back
+    /// Another one of the same moment was better. This one is only in Reframe, until it is kept or gives way to newer
+    /// photos.
+    var isSpare = false
+    /// One of a few, and which one is saved is not certain yet.
+    var isUndecided = false
     public var id: Int { number }
 
     /// The small version if there is one, because it can be shown at once.

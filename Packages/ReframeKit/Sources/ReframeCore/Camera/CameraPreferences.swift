@@ -17,6 +17,8 @@ public struct CameraPreferences: Equatable, Sendable {
     public var usesTheAlbum: Bool
     /// Tells Photos where a photo was taken. Off until somebody wants it, because it asks for their location.
     public var savesPlaces = false
+    /// Three quick photos of a group, of which the best is saved. Off until a phone has shown how quick they are.
+    public var takesThree = false
     /// The hidden measurements over the picture.
     public var showsDebug: Bool
     /// Set after the first shot that lined up. From then on nobody has to be told how it works.
@@ -71,6 +73,7 @@ public struct PreferencesStore {
         static let shopLook = "product.look"
         static let usesTheAlbum = "product.usesTheAlbum"
         static let savesPlaces = "photo.savesPlaces"
+        static let takesThree = "photo.takesThree"
         static let showsDebug = "camera.showsDebug"
         static let hasLinedUp = "guide.hasLinedUp"
         static let hasSwipedLooks = "guide.hasSwipedLooks"
@@ -110,6 +113,7 @@ public struct PreferencesStore {
             preferences.product = product
         }
         preferences.savesPlaces = defaults.bool(forKey: Key.savesPlaces)
+        preferences.takesThree = defaults.bool(forKey: Key.takesThree)
         preferences.showsDebug = defaults.bool(forKey: Key.showsDebug)
         preferences.hasLinedUp = defaults.bool(forKey: Key.hasLinedUp)
         preferences.hasSwipedLooks = defaults.bool(forKey: Key.hasSwipedLooks)
@@ -128,6 +132,7 @@ public struct PreferencesStore {
         defaults.set(preferences.usesTheAlbum, forKey: Key.usesTheAlbum)
         defaults.set(try? JSONEncoder().encode(preferences.product), forKey: Key.product)
         defaults.set(preferences.savesPlaces, forKey: Key.savesPlaces)
+        defaults.set(preferences.takesThree, forKey: Key.takesThree)
         defaults.set(preferences.showsDebug, forKey: Key.showsDebug)
         defaults.set(preferences.hasLinedUp, forKey: Key.hasLinedUp)
         defaults.set(preferences.hasSwipedLooks, forKey: Key.hasSwipedLooks)

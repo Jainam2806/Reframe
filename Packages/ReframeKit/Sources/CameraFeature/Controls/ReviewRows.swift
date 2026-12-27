@@ -64,6 +64,24 @@ private struct SmallShot: View {
     }
 }
 
+/// Says that this one is not in Photos, and changes that.
+struct KeepButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Not saved. Keep this one too", systemImage: "square.and.arrow.down")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: Metrics.target)
+                .background { Ground().clipShape(.capsule) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("keep")
+    }
+}
+
 /// The borders as small pictures of themselves.
 struct BorderRow: View {
     @Binding var selection: PhotoBorder

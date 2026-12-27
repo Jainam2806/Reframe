@@ -22,6 +22,10 @@ struct LastShotView: View {
     @State private var finished: (id: Int, image: UIImage)?
     /// Takes the same photo again, for somebody who was behind the camera.
     let takeAgain: (TakenPhoto) -> Void
+    /// Saves one that was not the best of its three.
+    let keep: (TakenPhoto) -> Void
+    /// Which ones are not saved. It can change while this is open.
+    let spares: Set<Int>
 
     /// - Parameter start: The photo to begin with. The others are a swipe away.
     init(
@@ -29,8 +33,12 @@ struct LastShotView: View {
         start: Int,
         finisher: (any PhotoFinishing)?,
         waitsForPhotos: Bool = false,
-        takeAgain: @escaping (TakenPhoto) -> Void
+        spares: Set<Int> = [],
+        takeAgain: @escaping (TakenPhoto) -> Void,
+        keep: @escaping (TakenPhoto) -> Void
     ) {
+        self.keep = keep
+        self.spares = spares
         self.takeAgain = takeAgain
         self.shots = shots
         self.finisher = finisher
@@ -44,7 +52,11 @@ struct LastShotView: View {
                 pages
                 topRow
             }
-            if waitsForPhotos { photosAccess }
+            if let shot, spares.contains(shot.id) {
+                KeepButton { keep(shot) }
+            } else if waitsForPhotos {
+                photosAccess
+            }
             if shots.count > 1 { ShotRow(shots: shots, current: $current) }
             if finisher != nil, let shot { tray(for: shot) }
         }

@@ -133,6 +133,17 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The corners keep up with someone walking past, without a visible lag
 - [ ] Turning the phone on its side keeps the choice
 
+## Three quick photos of groups
+
+Switched off until this list says that it is quick enough.
+
+- [ ] How long three photos of two friends take, by day, indoors and in the evening, without a look and with one. More than a second is too long
+- [ ] One of the friends blinks on purpose: the best one is really the best, in eight of ten tries
+- [ ] The photos have the same quality as a single one, and the phone does not run out of memory after ten series
+- [ ] Close the app right after the press: after the next start all three are in Photos
+- [ ] With an almost full phone and a look: nothing is lost, whatever the message says
+- [ ] "Keep this one too" puts the second one into Photos
+
 ## Views without people
 
 - [ ] The sea or a plain with the horizon in the middle: "More sky" with clouds, "Less sky" without, once

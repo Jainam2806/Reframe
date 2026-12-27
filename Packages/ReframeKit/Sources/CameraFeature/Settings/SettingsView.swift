@@ -45,6 +45,17 @@ struct SettingsView: View {
                     Text("Photos keeps the original. Open a photo there and choose Revert to take the look off.")
                 }
                 Section {
+                    Toggle("Three quick photos of groups", isOn: $guide.preferences.takesThree)
+                        .accessibilityIdentifier("three")
+                } footer: {
+                    Text(
+                        """
+                        Taken without flash. Saves the one where most eyes are open. The other two stay next to it \
+                        in Reframe for a while, and can be kept too.
+                        """
+                    )
+                }
+                Section {
                     Toggle("Save where photos were taken", isOn: $guide.preferences.savesPlaces)
                         .accessibilityIdentifier("places")
                 } footer: {
