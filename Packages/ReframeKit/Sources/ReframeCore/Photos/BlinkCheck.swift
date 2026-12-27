@@ -6,6 +6,9 @@ public struct EyeReading: Equatable, Sendable {
     public var face: FrameRect
     /// The height of the eyes next to their width. Only good for comparing somebody with themselves.
     public var openness: Double
+    /// How good the face looks to Apple's model, from its light, sharpness and expression. Only good for comparing
+    /// somebody with themselves too.
+    public var quality: Double?
 
     public init(face: FrameRect, openness: Double) {
         self.face = face

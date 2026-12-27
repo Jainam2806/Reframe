@@ -68,7 +68,7 @@ public struct CameraScreen<Preview: View>: View {
         .tint(Color(palette.signal))
         .animation(.settle, value: model.phase)
         .onChange(of: model.phase) { _, phase in announce(phase) }
-        .onChange(of: shooting.lastShot?.id) { AccessibilityNotification.Announcement("Photo taken").post() }
+        .onChange(of: shooting.arrivals) { AccessibilityNotification.Announcement("Photo taken").post() }
         .onChange(of: guide.lookSwipe) {
             AccessibilityNotification.Announcement(guide.preferences.currentLook.name).post()
         }

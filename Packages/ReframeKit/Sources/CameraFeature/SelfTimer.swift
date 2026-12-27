@@ -88,10 +88,16 @@ public final class SelfTimer {
 }
 
 extension ShootingModel {
+    private func shoot(for guide: GuideModel) async {
+        let isGroup = guide.guidance.readableFaces > 1 && guide.watchesEyes
+        if guide.preferences.takesThree, isGroup { return await shootThree(as: guide.finish()) }
+        await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes)
+    }
+
     /// The shutter, the volume buttons, the Camera Control and VoiceOver all end here.
     func press(_ timer: SelfTimer, guide: GuideModel) {
         guard timer.setting != .off || timer.isRunning else {
-            Task { await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes) }
+            Task { await shoot(for: guide) }
             return
         }
         timer.press(
@@ -103,7 +109,7 @@ extension ShootingModel {
             } fire: { [self] in
                 // Photos from just before may still be on their way. They take a few seconds at most.
                 for _ in 0..<300 where !canShoot { try? await Task.sleep(for: .milliseconds(50)) }
-                await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes)
+                await shoot(for: guide)
             }
         )
     }

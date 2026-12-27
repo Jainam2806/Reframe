@@ -153,9 +153,49 @@ public protocol PhotoSaver: Sendable {
     /// - Parameter finish: The look and border to add, or nil to save the photo as it is.
     ///   The original is safe on disk before that starts.
     func save(_ photo: PhotoFile, as finish: PhotoFinish?) async throws(PhotoSaveError)
+    /// Keeps each of these on disk as soon as it comes, and in the end saves the best one alone. After a crash in
+    /// between, or without room for all of them, every one is saved.
+    /// - Parameter best: The number of the photo to save. Asked when all of them are there.
+    func save(oneOf photos: AsyncStream<PhotoFile>, as finish: PhotoFinish?, best: @Sendable () async -> Int)
+        async -> SavedSeries
     /// Tries again with shots that could not be saved before.
     @discardableResult
     func saveWaiting() async -> WaitingShots
     /// Asks for the access that an album of its own needs. Returns whether the person agreed.
     func allowAlbum() async -> Bool
+}
+
+extension PhotoSaver {
+    /// Without keeping them on disk meanwhile, for savers that only pretend.
+    public func save(
+        oneOf photos: AsyncStream<PhotoFile>,
+        as finish: PhotoFinish?,
+        best: @Sendable () async -> Int
+    ) async -> SavedSeries {
+        var all: [PhotoFile] = []
+        for await photo in photos { all.append(photo) }
+        let index = await best()
+        var result = SavedSeries()
+        guard all.indices.contains(index) else { return result }
+        do { try await save(all[index], as: finish) } catch { result.note(error) }
+        return result
+    }
+}
+
+/// What became of a few photos of which one was to be saved.
+public struct SavedSeries: Equatable, Sendable {
+    /// There was no room to keep them until the choice, so all of them are saved.
+    public var isWhole = false
+    /// The worst of what went wrong.
+    public private(set) var error: PhotoSaveError?
+
+    public init(isWhole: Bool = false) { self.isWhole = isWhole }
+
+    public mutating func note(_ next: PhotoSaveError) {
+        let order: [PhotoSaveError] = [.withoutLook, .notAllowed, .failed, .lost]
+        let worst = [error, next].compactMap(\.self).max {
+            order.firstIndex(of: $0) ?? 0 < order.firstIndex(of: $1) ?? 0
+        }
+        error = worst
+    }
 }

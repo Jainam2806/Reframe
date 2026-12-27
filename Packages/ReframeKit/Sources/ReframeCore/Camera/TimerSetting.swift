@@ -31,6 +31,9 @@ public enum CallOut: Equatable, Sendable {
 }
 
 extension Subject {
+    /// How many faces are large enough to see their eyes.
+    var readableFaces: Int { people.filter { ($0.face?.width ?? 0) >= BlinkCheck.smallestFace }.count }
+
     /// Nil when everybody is in the picture.
     var callOut: CallOut? {
         guard kind == .people else { return nil }

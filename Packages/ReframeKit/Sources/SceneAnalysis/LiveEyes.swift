@@ -40,7 +40,17 @@ extension LiveSceneSource: EyeReader {
             let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
             let faces = try? await DetectFaceLandmarksRequest().perform(on: picture, orientation: .up)
         else { return [] }
-        return readings(from: faces, in: CGSize(width: picture.width, height: picture.height))
+        let eyes = readings(from: faces, in: CGSize(width: picture.width, height: picture.height))
+        guard eyes.count > 1 else { return eyes }
+        var request = DetectFaceCaptureQualityRequest()
+        request.inputFaceObservations = faces
+        let judged = (try? await request.perform(on: picture, orientation: .up)) ?? []
+        return eyes.map { reading in
+            var reading = reading
+            let own = judged.first { FrameRect($0.boundingBox).overlap(with: reading.face) > 0.5 }
+            reading.quality = own?.captureQuality.map { Double($0.score) }
+            return reading
+        }
     }
 
     /// - Parameter size: The upright picture in dots.

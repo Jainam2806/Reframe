@@ -60,6 +60,8 @@ public struct GuidanceState: Equatable, Sendable {
     public var reason: Reason?
     /// What people could do who are partly out of the picture.
     public var callOut: CallOut?
+    /// How many faces are large enough to see whether their eyes are open.
+    public var readableFaces = 0
 
     public init(
         subject: FrameRect? = nil,

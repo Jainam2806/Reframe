@@ -35,16 +35,18 @@ public final class ShootingModel {
     /// Goes up when a button or Siri opened the camera, so sheets make way for it.
     var quickOpens = 0
     /// Goes up with every press of the shutter, so the picture can blink.
-    public private(set) var shotCount = 0
+    public internal(set) var shotCount = 0
+    /// Goes up when a photo is there. The best of three counts once.
+    var arrivals = 0
     /// The newest photos since the app was opened, the last one at the end.
-    public private(set) var roll: [TakenPhoto] = []
+    public internal(set) var roll: [TakenPhoto] = []
     /// Goes up each time somebody had their eyes closed in the last photo.
-    public private(set) var blinks = 0
+    public internal(set) var blinks = 0
     public var problem: Problem?
     /// How long the mark of a tap stays. Longer in screen tests, where a slow Mac needs a moment between two touches.
     @ObservationIgnored public var markTime = Duration.seconds(2)
     /// Photos are kept on this phone until Reframe may add them.
-    public private(set) var waitsForPhotos = false
+    public internal(set) var waitsForPhotos = false
     /// Where the person tapped to focus, on the portrait screen.
     public private(set) var focus: FocusMark?
     /// Stops above or below what the camera would choose. Every new focus starts at 0.
@@ -58,11 +60,11 @@ public final class ShootingModel {
     }
 
     let camera: any PhotoCamera
-    private let saver: any PhotoSaver
+    let saver: any PhotoSaver
     let finisher: (any PhotoFinishing)?
-    private let eyes: (any EyeReader)?
-    private let beginWork: @MainActor () -> @MainActor () -> Void
-    private var inFlight = 0
+    let eyes: (any EyeReader)?
+    let beginWork: @MainActor () -> @MainActor () -> Void
+    var inFlight = 0
     private var focusCount = 0
     private var pinchStart: Double?
     private var brightnessStart: Double?
@@ -75,14 +77,14 @@ public final class ShootingModel {
     let places: PlaceModel
     private(set) var blinkWork: Task<Void, Never>?
     /// What the camera was told last: whether it has to deliver whole photos.
-    @ObservationIgnored private var needsWholePhotos = false
-    @ObservationIgnored private(set) var settling: Task<Void, Never>?
-    @ObservationIgnored private var hasSaved = false
+    @ObservationIgnored var needsWholePhotos = false
+    @ObservationIgnored var settling: Task<Void, Never>?
+    @ObservationIgnored var hasSaved = false
 
     /// More shots than this at once would fill the memory faster than they can be saved.
-    private static let mostInFlight = 4
+    static let mostInFlight = 4
     /// They are kept in memory as they were taken, and the others are in Photos.
-    private static let longestRoll = 12
+    static let longestRoll = 12
     private static let eyePatience = Duration.seconds(2)
     /// A swipe through the looks passes some that nobody wants.
     private static let settleTime = Duration.milliseconds(700)
@@ -171,9 +173,7 @@ public final class ShootingModel {
         }
         inFlight -= 1
         let shot = TakenPhoto(photo: photo, finish: finish, number: number, side: side)
-        // A press that came later can be finished first.
-        roll.insert(shot, at: roll.firstIndex { $0.id > shot.id } ?? roll.endIndex)
-        if roll.count > Self.longestRoll { roll.removeFirst() }
+        keepInRoll(shot)
         if let looks { blinkWork = Task { await checkForBlinks(in: shot, looks: looks) } }
         var file = photo.file
         // The first photo after opening the app is often faster than the phone's idea of where it is.
@@ -182,29 +182,7 @@ public final class ShootingModel {
     }
 
     private func save(_ photo: PhotoFile, as finish: PhotoFinish?) async {
-        do {
-            try await saver.save(photo, as: finish)
-        } catch {
-            guard error == .notAllowed else {
-                problem =
-                    switch error {
-                    case .withoutLook: .savedPlain
-                    case .lost: .lost
-                    default: .notSaved
-                    }
-                return
-            }
-            // Explained once each time the app opens. After that a mark on the last photo is enough, or nobody could
-            // shoot a series.
-            if !waitsForPhotos { problem = .photosNotAllowed }
-            waitsForPhotos = true
-            return
-        }
-        waitsForPhotos = false
-        guard !hasSaved else { return }
-        hasSaved = true
-        // Photos may have been allowed just now, and then it can finish the next ones at full size.
-        await camera.prepareToFinishPhotos(needsWholePhotos)
+        await report { () async throws(PhotoSaveError) in try await saver.save(photo, as: finish) }
     }
 
     /// Goes on beside the saving, because a photo is safe before anyone looks at it.
@@ -342,10 +320,6 @@ public final class ShootingModel {
         // Connecting a camera can reset the zoom that was set just before.
         await camera.zoom(toFactor: factor, smoothly: false)
     }
-}
-
-extension ShootingModel {
-    public var lastShot: TakenPhoto? { roll.last }
 }
 
 extension ShootingModel {

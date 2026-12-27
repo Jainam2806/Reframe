@@ -52,10 +52,13 @@ struct RingLook<Picture: View, Notice: View>: View {
                 shots: roll.shots,
                 start: roll.id,
                 finisher: shooting.finisher,
-                waitsForPhotos: shooting.waitsForPhotos
+                waitsForPhotos: shooting.waitsForPhotos,
+                spares: shooting.spares
             ) { shot in
                 openedRoll = nil
                 Task { await guide.handOver(shot) }
+            } keep: { shot in
+                Task { await shooting.keep(shot) }
             }
             .navigationTransition(.zoom(sourceID: ShotShelf.corner, in: shots))
         }

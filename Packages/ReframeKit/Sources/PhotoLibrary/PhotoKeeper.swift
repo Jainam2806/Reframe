@@ -37,6 +37,51 @@ public actor PhotoKeeper: PhotoSaver {
         if ready.lacksItsLook { throw .withoutLook }
     }
 
+    public func save(
+        oneOf photos: AsyncStream<PhotoFile>,
+        as finish: PhotoFinish?,
+        best: @Sendable () async -> Int
+    ) async -> SavedSeries {
+        var result = SavedSeries()
+        var items: [PhotoOutbox.Item] = []
+        defer { for item in items { moving.remove(item.url) } }
+        for await photo in photos {
+            if !result.isWhole, let item = try? outbox.add(photo, finish: finish) {
+                items.append(item)
+                moving.insert(item.url)
+                continue
+            }
+            // No room for all of them. Then each one goes the usual way, so none is lost.
+            result.isWhole = true
+            do { try await save(photo, as: finish) } catch { result.note(error) }
+        }
+        let index = await best()
+        guard !items.isEmpty else { return result }
+        if !result.isWhole {
+            let chosen = items[items.indices.contains(index) ? index : 0]
+            for item in items where item.url != chosen.url {
+                outbox.remove(item)
+                moving.remove(item.url)
+            }
+            items = [chosen]
+        }
+        await move(items, noting: &result)
+        return result
+    }
+
+    private func move(_ items: [PhotoOutbox.Item], noting result: inout SavedSeries) async {
+        for item in items {
+            do throws(PhotoSaveError) {
+                let ready = await developed(item)
+                guard await isAllowed(asking: true) else { throw .notAllowed }
+                try await moveToLibrary(ready)
+                if ready.lacksItsLook { result.note(.withoutLook) }
+            } catch {
+                result.note(error)
+            }
+        }
+    }
+
     private func saveAtOnce(_ photo: PhotoFile, isForTheAlbum: Bool) async throws(PhotoSaveError) {
         guard await isAllowed(asking: true) else { throw .lost }
         let album = isForTheAlbum ? await Self.album() : nil
