@@ -4,67 +4,6 @@ import Foundation
 ///
 /// Feed it every reading. It never talks to the camera or the screen, so tests can play whole scenes through it.
 public struct GuidanceEngine: Sendable {
-    public struct Tuning: Sendable {
-        public var composer = Composer.Tuning()
-        public var tracker = TrackerTuning()
-
-        /// How close counts as right, in shares of the picture. Leaving takes a larger error than arriving.
-        public var arrive = 0.035
-        public var leave = 0.06
-        /// A move that has started goes on until its error is this small, so the next one starts clean.
-        public var finish = 0.018
-        /// While walking, only an aim that is off by this much is worth interrupting for.
-        public var interruptWalk = 0.12
-        /// How much a size error weighs next to a position error.
-        public var sizeWeight = 0.3
-        /// While the light is on, it takes this much more to believe that legs are cut off.
-        public var trustInTheLight = 1.08
-        /// Seconds the framing has to hold before the shutter lights up.
-        public var settle = 0.3
-        /// Seconds the shutter stays lit while the subject is not found, which covers a blink.
-        public var blink = 0.35
-        /// A frame this small is too far to walk, so the zoom does it. Below the first it says zoom,
-        /// above the second it says walk again.
-        public var zoomInstead = 0.6...0.75
-        /// Zoomed in this far or more, there is view to win by zooming out, and nobody has to walk backwards for it.
-        /// Below the first it says step back again.
-        public var zoomOutInstead = 1.05...1.2
-        /// Finish one move before starting the next, unless another error is this many times larger.
-        public var loyalty = 1.8
-        /// Below the first the words turn gentle, above the second they turn back.
-        public var smallMove = 0.3...0.45
-        /// The error at which an arrow has its full length.
-        public var longMove = 0.35
-        /// The share of a background with edges in it that is called busy, and the share where it is calm again.
-        public var busyBackdrop = 0.2...0.28
-
-        /// A jump lifts head and feet by at least this much, and is over after this many seconds.
-        public var jumpHeight = 0.02
-        public var jumpTime = 0.9
-        /// A row of at least this many people, this wide and this low, fits better in a picture held sideways.
-        public var rowOfPeople = 3
-        public var rowWidth = 0.85
-        public var rowHeight = 0.45
-        /// Seconds that turning the phone is suggested. Whoever keeps it upright has a reason to.
-        public var turnOffer = 4.0
-        /// How much a row that got the suggestion may differ from those limits before it goes away.
-        public var rowSlack = 0.05
-        /// Seconds with nobody in view after which a new row gets the suggestion again.
-        public var newScene = 5.0
-        /// A place this alike on both sides is symmetrical, and stops being it below the first.
-        public var symmetry = 0.65...0.85
-        /// How close to the mirror line somebody stands on it, and where they have left it.
-        public var axisReach = 0.07...0.11
-        /// Seconds that people who are cut off hold back the light. After that there is no more room to be had, or
-        /// they are strangers. An arm is at its longest sooner.
-        public var roomPatience = 8.0
-        public var frontRoomPatience = 4.0
-        /// Seconds without anybody cut off after which the next time counts from the start.
-        public var roomMemory = 4.0
-
-        public init() {}
-    }
-
     public let tuning: Tuning
     /// Set while products are photographed. People are not looked for then.
     public let product: ProductStyle?
@@ -84,6 +23,7 @@ public struct GuidanceEngine: Sendable {
     private var axis = AxisWatch()
     private var room = RoomWatch()
     private var view = ViewWatch()
+    private var viewTop = ViewTopWatch()
     private var merger = HintWatch<Merger>()
     private var closeness = ClosenessWatch()
     private var closeUp = HintWatch<Bool>()
@@ -122,26 +62,19 @@ public struct GuidanceEngine: Sendable {
         last = suggestion
         room.wait(for: subject, isCut: suggestion.choices.losesPeople, in: scene, tuning: tuning)
 
-        if isRowInUprightPicture(subject, in: scene) {
-            move = nil
-            isAligned = false
-            closeSince = nil
-            return GuidanceState(
-                subject: subject.box,
-                advice: GuidanceState.Advice(move: .turnSideways, amount: 1),
-                side: scene.side,
-                isChosen: tracker.isFollowingAChoice
-            )
-        }
+        if isRowInUprightPicture(subject, in: scene) { return turnSideways(subject, side: scene.side) }
 
         let errors = errors(of: suggestion)
         let isJumping = isAligned && jump.isUp(subject, at: scene.time, tuning: tuning)
         if !isAligned { jump.land() }
+        // Only up and down are forgiven, or a phone that moves away would keep the light.
+        let counting = isJumping ? errors.filter { !$0.move.isUpOrDown } : errors
+        let isGoodEnough = isGoodEnough(suggestion, of: subject, errors: counting)
+        let error = counting.map(\.size).max() ?? 0
         updateAlignment(
-            // Only up and down are forgiven, or a phone that moves away would keep the light.
             // Nothing is right while feet are missing.
-            error: suggestion.choices.lacksFeet
-                ? .infinity : errors.filter { !isJumping || !$0.move.isUpOrDown }.map(\.size).max() ?? 0,
+            error: suggestion.choices.lacksFeet ? .infinity : error,
+            isGoodEnough: isGoodEnough,
             isSure: result.isFresh,
             isStraight: isStraight,
             at: scene.time
@@ -149,7 +82,7 @@ public struct GuidanceEngine: Sendable {
         var state = GuidanceState(
             subject: subject.box,
             frame: suggestion.frame,
-            advice: isAligned ? nil : advice(for: errors, needsRoom: suggestion.needsRoom),
+            advice: isAligned || isGoodEnough ? nil : advice(for: errors, suggestion),
             isAligned: isAligned,
             side: scene.side,
             isChosen: tracker.isFollowingAChoice,
@@ -250,7 +183,7 @@ public struct GuidanceEngine: Sendable {
 
     // MARK: - Advice
 
-    private struct MoveError {
+    fileprivate struct MoveError {
         let move: Move
         let size: Double
     }
@@ -279,7 +212,7 @@ public struct GuidanceEngine: Sendable {
     }
 
     /// One move at a time: make room, then aim, then come closer.
-    private mutating func advice(for errors: [MoveError], needsRoom: Bool) -> GuidanceState.Advice? {
+    private mutating func advice(for errors: [MoveError], _ suggestion: FrameSuggestion) -> GuidanceState.Advice? {
         let open = errors.filter { $0.size > ($0.move == move ? tuning.finish : tuning.arrive) }
         let walking = open.first { $0.move.isSizing }
         let isWalking = walking != nil && walking?.move == move
@@ -289,9 +222,11 @@ public struct GuidanceEngine: Sendable {
             .sorted { $0.size > $1.size }
 
         let chosen: MoveError?
-        if needsRoom, let walking {
+        if suggestion.needsRoom, let walking {
             // Aiming cannot fix a subject that does not fit.
             chosen = walking
+        } else if suggestion.choices.lacksFeet, let down = aiming.first(where: { $0.move == .tiltDown }) {
+            chosen = down
         } else if let largest = aiming.first {
             let current = aiming.first { $0.move == move && largest.size < $0.size * tuning.loyalty }
             chosen = current ?? largest
@@ -309,15 +244,59 @@ public struct GuidanceEngine: Sendable {
         move = chosen.move
         return GuidanceState.Advice(move: chosen.move, amount: amount, isSmall: isSmall)
     }
+}
 
-    private mutating func updateAlignment(error: Double, isSure: Bool, isStraight: Bool, at time: Double) {
+extension GuidanceEngine {
+    fileprivate mutating func turnSideways(_ subject: Subject, side: CameraSide) -> GuidanceState {
+        move = nil
+        isAligned = false
+        closeSince = nil
+        return GuidanceState(
+            subject: subject.box,
+            advice: GuidanceState.Advice(move: .turnSideways, amount: 1),
+            side: side,
+            isChosen: tracker.isFollowingAChoice
+        )
+    }
+
+    /// Whether to leave a picture alone in which nobody has been told to move yet.
+    fileprivate func isGoodEnough(_ suggestion: FrameSuggestion, of subject: Subject, errors: [MoveError]) -> Bool {
+        let choices = suggestion.choices
+        guard product == nil, move == nil, !choices.losesPeople, !choices.lacksFeet else { return false }
+        // Somebody on the mirror line of a doorway is on it or is not.
+        let across = subject.isOnAxis ? tuning.arrive : tuning.goodEnough
+        let limit = isAligned ? tuning.noLongerGoodEnough / tuning.goodEnough : 1
+        let isNear = errors.allSatisfy { error in
+            switch error.move {
+            case .turnLeft, .turnRight: error.size <= across * limit
+            case .tiltUp, .tiltDown: error.size <= tuning.goodEnough * limit
+            default: error.size <= (isAligned ? tuning.leave : tuning.arrive)
+            }
+        }
+        // Taste ends where something touches the edge.
+        let box = subject.box
+        let edge = tuning.composer.edgeRoom / 2
+        guard isNear, box.y >= edge, subject.viewTop.map({ $0 >= edge }) ?? true else { return false }
+        if subject.kind == .object { return box.x >= edge && box.maxX <= 1 - edge && box.maxY <= 1 - edge }
+        return !subject.leavesHalfOut(margin: tuning.composer.cutAtTheSide.lowerBound, room: tuning.composer.edgeRoom)
+    }
+
+    fileprivate mutating func updateAlignment(
+        error: Double,
+        isGoodEnough: Bool,
+        isSure: Bool,
+        isStraight: Bool,
+        at time: Double
+    ) {
         if isSure { lastSure = time }
         if isAligned {
-            isAligned = error <= tuning.leave && isStraight && time - lastSure <= tuning.blink
+            isAligned =
+                (error <= tuning.leave || isGoodEnough && error.isFinite) && isStraight
+                && time - lastSure <= tuning.blink
             if !isAligned { closeSince = nil }
             return
         }
-        guard error <= tuning.arrive, isStraight else {
+        guard error <= tuning.arrive || isGoodEnough && error.isFinite, isStraight else {
             closeSince = nil
             return
         }
@@ -340,7 +319,10 @@ extension GuidanceEngine {
     /// What is around the subject counts too: a mirror line, a view next to them, and what is behind their heads.
     fileprivate mutating func lookAround(_ subject: inout Subject, in scene: SceneReading) {
         subject.isOnAxis = isOnAxis(subject, in: scene)
-        if subject.kind == .people { subject.view = view.beside(subject, in: scene) }
+        if subject.kind == .people {
+            subject.view = view.beside(subject, in: scene)
+            subject.viewTop = viewTop.top(above: subject, in: scene)
+        }
         if let looks = scene.mergers {
             // Whatever grows out of a stranger is not worth a word.
             let own = looks.first { look in subject.people.contains { $0.box.contains(look.head.centre) } }

@@ -85,15 +85,18 @@ enum SmallPicture {
         ) ?? Symmetry(axis: 0.5, strength: 0)
     }
 
-    /// What seems to grow out of somebody's head.
-    static func mergers(
+    /// What seems to grow out of somebody's head, and the top of what stands complete above everybody.
+    static func aboveHeads(
         in pixels: CVPixelBuffer,
         orientation: CGImagePropertyOrientation,
         people: [Person]
-    ) -> [Merger.Finding] {
+    ) -> (mergers: [Merger.Finding], view: ViewAbove?) {
         let size = size(isLandscape: isLandscape(pixels, orientation: orientation))
-        guard let brightness = brightness(of: pixels, orientation: orientation, size: size) else { return [] }
-        return Merger.find(brightness: brightness, width: size.width, height: size.height, people: people)
+        guard let brightness = brightness(of: pixels, orientation: orientation, size: size) else { return ([], nil) }
+        return (
+            Merger.find(brightness: brightness, width: size.width, height: size.height, people: people),
+            ViewAbove.find(brightness: brightness, width: size.width, height: size.height, people: people)
+        )
     }
 
     /// Vision's mask has numbers from 0 to 1, or from 0 to 255 in its small version.

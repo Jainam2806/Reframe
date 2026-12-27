@@ -44,6 +44,8 @@ public struct Subject: Equatable, Sendable {
     public var isOnAxis = false
     /// Something else worth having in the picture, such as a peak or a temple.
     public var view: FrameRect?
+    /// The top of what stands complete behind and above them. It stays in the picture.
+    public var viewTop: Double?
 
     /// Someone, or a group standing together.
     public init(people: [Person]) {
@@ -63,14 +65,17 @@ public struct Subject: Equatable, Sendable {
     /// True when people run out of the picture and aiming cannot bring them back: they are cut off at both sides, or at
     /// one side with no room left at the other.
     /// A detector ends its boxes at the edge of the picture, so the width of the group never shows this.
-    /// - Parameter margin: How close to the edge still counts, in shares of the picture.
-    func losesPeople(margin: Double) -> Bool {
+    /// - Parameters:
+    ///   - margin: How close to the edge still counts, in shares of the picture.
+    ///   - side: At arm's length faces are large and close to the edges. As long as they are whole, that is a selfie.
+    func losesPeople(margin: Double, side: CameraSide = .back) -> Bool {
         guard kind == .people, people.count > 1 else { return false }
         func isCut(_ person: Person, room: (FrameRect) -> Double) -> Bool {
             guard room(person.box) <= margin else { return false }
             // A shoulder may go in a close photo. A face right at the edge means half a person is missing.
             // Without a face a close pair gets the same freedom.
-            return person.face.map { room($0) < $0.width * 0.5 } ?? (people.count > 2 || person.box.maxY < 0.95)
+            return person.face.map { room($0) < $0.width * (side == .front ? 0.35 : 0.5) }
+                ?? (people.count > 2 || person.box.maxY < 0.95)
         }
         let isCutLeft = people.contains { isCut($0) { $0.x } }
         let isCutRight = people.contains { isCut($0) { 1 - $0.maxX } }
@@ -78,6 +83,15 @@ public struct Subject: Equatable, Sendable {
         guard people.count > 2 else { return isCutLeft && isCutRight }
         let spare = 0.1
         return isCutLeft && 1 - box.maxX <= spare || isCutRight && box.x <= spare
+    }
+
+    /// Half a friend at one side while there is room at the other. A shoulder may run out of the picture.
+    func leavesHalfOut(margin: Double, room: Double) -> Bool {
+        func isHalf(_ person: Person, space: (FrameRect) -> Double) -> Bool {
+            space(person.box) <= margin && person.face.map { space($0) < $0.width * 0.5 } ?? true
+        }
+        return 1 - box.maxX > room && people.contains { isHalf($0) { $0.x } }
+            || box.x > room && people.contains { isHalf($0) { 1 - $0.maxX } }
     }
 
     /// The height of the largest single face. A group is not one tall face.
@@ -112,6 +126,8 @@ public struct SceneReading: Equatable, Sendable {
     public var clutter: Double?
     /// The mirror line of the place, when somebody looked. A strength of 0 means there is none.
     public var symmetry: Symmetry?
+    /// Something large above everybody's heads. Nil in the frames where nobody looked.
+    public var viewAbove: ViewAbove?
     /// What seems to grow out of heads. Nil in the frames where nobody looked.
     public var mergers: [Merger.Finding]?
     /// The zoom this frame was taken with, 1 for the main lens.

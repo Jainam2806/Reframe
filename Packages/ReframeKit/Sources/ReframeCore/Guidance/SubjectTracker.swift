@@ -67,7 +67,7 @@ struct SubjectTracker: Sendable {
         if let wish { settle(wish.place, isAnything: wish.isAnything, in: scene) }
         if let choice { return follow(choice, in: scene) }
         let before = members
-        chooseMembers(side: scene.side, at: scene.time)
+        chooseMembers(in: scene)
         rememberPlaces(at: scene.time)
         let group = tracks.filter { members.contains($0.number) && scene.time - $0.lastSeen <= tuning.patience }
         if !group.isEmpty {
@@ -196,7 +196,8 @@ struct SubjectTracker: Sendable {
 
     // MARK: - People
 
-    private mutating func chooseMembers(side: CameraSide, at time: Double) {
+    private mutating func chooseMembers(in scene: SceneReading) {
+        let (side, time) = (scene.side, scene.time)
         members.formIntersection(tracks.map(\.number))
         guard !members.isEmpty else {
             // Nobody yet: the tallest person and everyone who belongs to them start together.
@@ -206,7 +207,9 @@ struct SubjectTracker: Sendable {
                 // Someone tiny may be a stranger in the distance, so they have to stay for a moment too.
                 candidates = tracks.filter { $0.person.isTiny && isStaying($0, at: time) }
             }
-            guard let tallest = candidates.max(by: { $0.person.stature < $1.person.stature })?.person else { return }
+            guard let tallest = candidates.max(by: { $0.person.stature < $1.person.stature })?.person,
+                !isPassing(tallest, in: scene)
+            else { return }
             members = Set(candidates.filter { belongs($0, with: tallest, side: side) }.map(\.number))
             return
         }
@@ -239,7 +242,8 @@ struct SubjectTracker: Sendable {
             && lower >= wanted * (tallest.stature - person.stature)
         let isCutOff = person.box.x < 0.01 || person.box.maxX > 0.99
         if !isMember, isCutOff, share < tuning.cutOffShare { return isBeside }
-        if share >= (isMember ? tuning.leaveShare : tuning.joinShare) || isBeside { return true }
+        let joinShare = person.face == nil && tallest.face != nil ? tuning.joinShareFromBehind : tuning.joinShare
+        if share >= (isMember ? tuning.leaveShare : joinShare) || isBeside { return true }
         // As near as the others, wherever they stand: a child on a wall or on somebody's shoulders.
         guard let own = person.face?.height, let other = tallest.face?.height else { return false }
         return own >= other * 0.7 && share >= tuning.besideJoinShare
@@ -301,6 +305,15 @@ struct SubjectTracker: Sendable {
 }
 
 extension SubjectTracker {
+    /// Somebody small who is half out of the picture, next to a dog or a statue that is larger than they are.
+    fileprivate func isPassing(_ person: Person, in scene: SceneReading) -> Bool {
+        guard person.stature < PeopleFinder.surelyTheSubject, person.box.x < 0.01 || person.box.maxX > 0.99 else {
+            return false
+        }
+        return thing != nil
+            || scene.objects.contains { $0.confidence >= tuning.objectConfidence && $0.box.area > person.box.area * 2 }
+    }
+
     /// Only of people the photo is about. A statue that passes for a person once in a while stays a thing.
     fileprivate mutating func rememberPlaces(at time: Double) {
         for track in tracks where track.lastSeen == time && members.contains(track.number) {

@@ -71,7 +71,8 @@ struct RoomWatch: Sendable {
 
     mutating func wait(for subject: Subject, isCut: Bool, in scene: SceneReading, tuning: GuidanceEngine.Tuning) {
         // Once accepted, nobody else asks any more.
-        if isCut || isAccepted && subject.losesPeople(margin: tuning.composer.cutAtTheSide.upperBound) {
+        if isCut || isAccepted && subject.losesPeople(margin: tuning.composer.cutAtTheSide.upperBound, side: scene.side)
+        {
             lastCut = scene.time
         }
         guard let lastCut, scene.time - lastCut < tuning.roomMemory else {
@@ -100,6 +101,32 @@ struct ViewWatch: Sendable {
             seen = views.first.map { ($0, scene.time) }
         }
         return seen?.box
+    }
+}
+
+/// Remembers how far the top of a temple is above somebody. Aiming moves both alike, so that does not change.
+struct ViewTopWatch: Sendable {
+    private var height: Double?
+    private var misses = 0
+    /// Looks that find nothing before it is forgotten: three seconds.
+    private static let patience = 6
+    /// Ten seconds for one that is too close to the edge of the picture to be found, or has just left it.
+    private static let patienceAtTheEdge = 20
+
+    mutating func top(above subject: Subject, in scene: SceneReading) -> Double? {
+        switch scene.viewAbove {
+        case .top(let top): (height, misses) = (subject.anchor.y - top, 0)
+        case .nothing: misses += 1
+        case nil: break
+        }
+        guard let height else { return nil }
+        let top = subject.anchor.y - height
+        // Whoever leaves this much of it out wants a photo of somebody and not of a temple.
+        guard top > -0.12, misses < (top < 0.08 ? Self.patienceAtTheEdge : Self.patience) else {
+            self.height = nil
+            return nil
+        }
+        return top
     }
 }
 

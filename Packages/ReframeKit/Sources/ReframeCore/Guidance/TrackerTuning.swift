@@ -20,6 +20,8 @@ public struct TrackerTuning: Sendable {
     /// On the front camera one person is at arm's length, so friends behind look much smaller.
     public var joinShare = 0.6
     public var leaveShare = 0.4
+    /// Somebody seen from behind has to be this tall next to a friend who shows their face.
+    public var joinShareFromBehind = 0.75
     public var besideJoinShare = 0.35
     public var besideLeaveShare = 0.28
     /// Somebody small beside the others has their head this much lower, as a share of what they are shorter. Further

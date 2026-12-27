@@ -207,7 +207,7 @@ struct TrackingRuleTests {
         #expect(isSmall(0.2, at: 3) == false)
     }
 
-    @Test("the light goes out between the tremble it forgives and a real move", arguments: [0.045, 0.085])
+    @Test("the light goes out between the tremble it forgives and a real move", arguments: [0.045, 0.085, 0.125])
     func leaving(shift: Double) {
         var engine = GuidanceEngine()
         let third = 1.0 / 3
@@ -218,6 +218,6 @@ struct TrackingRuleTests {
             state = engine.update(SceneReading(time: Double(frame) / 12, objects: [Subject(object: box)]))
             if frame == 11 { #expect(state.isAligned) }
         }
-        #expect(state.isAligned == (shift < 0.06))
+        #expect(state.isAligned == (shift < 0.11))
     }
 }
