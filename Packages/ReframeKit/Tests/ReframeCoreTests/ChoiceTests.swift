@@ -175,6 +175,22 @@ struct ChoiceTests {
         #expect(abs((back.last?.subject?.centre.x ?? 0) - 0.25) < 0.02)
     }
 
+    /// Many people tap a face before every photo, for the light.
+    @Test("a single tap on a friend in the group keeps everybody in the photo")
+    func groupStays() throws {
+        var engine = GuidanceEngine()
+        let row = [0.12, 0.31, 0.5, 0.69, 0.95].map { Figure(x: $0, top: 0.3, height: 0.6) }
+        let before = play(&engine, from: 0, seconds: 1.5) { scene($0, row) }
+        for (index, friend) in row.enumerated() {
+            engine.choose(at: friend.face.centre, isAnything: false)
+            let after = play(&engine, from: 1.5 + Double(index), seconds: 1) { scene($0, row) }
+            #expect(after.allSatisfy { !$0.isChosen && !$0.isAligned }, "the last one is cut")
+            #expect(after.last?.subject == before.last?.subject)
+        }
+        engine.choose(at: row[2].face.centre)
+        #expect(play(&engine, from: 7, seconds: 1) { scene($0, row) }.last?.isChosen == true, "two taps mean it")
+    }
+
     @Test("a single tap follows only what Reframe knows, and a tap on nothing keeps the choice")
     func onlyKnown() {
         var engine = GuidanceEngine()
@@ -183,7 +199,9 @@ struct ChoiceTests {
         #expect(engine.takeOrder() == nil)
 
         engine.choose(at: Self.left.body.centre, isAnything: false)
-        #expect(play(&engine, from: 0.5, seconds: 0.5) { scene($0, [Self.left]) }.last?.isChosen == true)
+        #expect(play(&engine, from: 0.5, seconds: 0.2) { scene($0, [Self.left]) }.last?.isChosen == false, "already")
+        engine.choose(at: Self.left.body.centre)
+        #expect(play(&engine, from: 0.7, seconds: 0.3) { scene($0, [Self.left]) }.last?.isChosen == true)
         engine.choose(at: FramePoint(x: 0.9, y: 0.1), isAnything: false)
         #expect(play(&engine, from: 1, seconds: 0.5) { scene($0, [Self.left]) }.allSatisfy { $0.isChosen })
 

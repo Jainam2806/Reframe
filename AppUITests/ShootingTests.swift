@@ -120,12 +120,12 @@ final class ShootingTests: AppTestCase {
         waitForCaption(advice, in: app)
     }
 
-    func testATapPicksWhatToFollow() {
+    func testTwoTapsPickWhomToFollow() {
         let app = launch()
         let picture = viewfinder(in: app)
         XCTAssertTrue(picture.waitForExistence(timeout: 30))
         // Where the person stands.
-        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.6)).tap()
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.6)).doubleTap()
         let button = app.buttons["let-go"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         keepScreenshot(of: app, named: "following")

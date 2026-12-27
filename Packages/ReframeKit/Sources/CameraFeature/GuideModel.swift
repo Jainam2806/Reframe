@@ -40,6 +40,8 @@ public final class GuideModel {
     private var zoom = 1.0
     /// Where the chosen subject was last seen on the portrait screen.
     private var chosenPlace: FramePoint?
+    /// True while something is picked up again after a turn of the phone. That is nothing to talk about.
+    @ObservationIgnored private var isResuming = false
 
     /// The level to draw, or nil when the person switched it off.
     var shownLevel: LevelReading? { preferences.showsLevel ? level : nil }
@@ -93,6 +95,7 @@ public final class GuideModel {
     /// Another photo to frame like. Product mode does not listen to it.
     var copied: CopiedPhoto?
     @ObservationIgnored var copyNumber = 0
+    @ObservationIgnored var handOverEnd: Task<Void, Never>?
     /// The last words that VoiceOver has to say as well, because no button says them.
     var spokenNotice: SpokenNotice?
 
@@ -136,44 +139,9 @@ public final class GuideModel {
         preferences = store.load()
     }
 
-    /// What to do with a photo that is taken now.
-    func finish(at date: Date = .now) -> PhotoFinish {
-        let product = preferences.isShootingProducts ? preferences.product : nil
-        var finish = PhotoFinish(
-            look: preferences.currentLook,
-            shape: product?.shape ?? .original,
-            border: preferences.border,
-            // Nobody buys a lamp with a date on it.
-            stamp: product == nil ? DateStamp.text(for: date, style: preferences.stamp) : nil,
-            subject: subjectInThePhoto,
-            product: product
-        )
-        finish.isForTheAlbum = product != nil && preferences.usesTheAlbum
-        return finish
-    }
-
-    /// The part of the picture that a product photo keeps, as the person sees it.
-    var keptPart: FrameRect? {
-        guard preferences.isShootingProducts else { return nil }
-        let ratio = hold.isLandscape ? 4.0 / 3 : 3.0 / 4
-        // Lined up, it closes in on the product, which is exactly what the photo will show.
-        let exact =
-            guidance.isAligned
-            ? guidance.subject.flatMap {
-                preferences.product.cut(ofRatio: ratio, around: $0)
-            } : nil
-        return exact ?? preferences.product.shape.crop(ofRatio: ratio)
-    }
-
     /// Says what to do about a restless background, once the framing itself is right.
     var showsBackdropHint: Bool {
         preferences.showsGuidance && guidance.isBackdropBusy && guidance.advice == nil && notice == nil
-    }
-
-    /// The front camera shows a mirror picture and saves the real one.
-    private var subjectInThePhoto: FrameRect? {
-        guard let subject = guidance.subject, guidance.side == .front else { return guidance.subject }
-        return FrameRect(x: 1 - subject.maxX, y: subject.y, width: subject.width, height: subject.height)
     }
 
     /// Follows the way the phone is held until the calling task is cancelled.
@@ -210,15 +178,8 @@ public final class GuideModel {
             guard next != guidance else { continue }
             record(next)
             if next.isAligned, !guidance.isAligned, preferences.showsGuidance { countLineUp() }
-            if next.isChosen != guidance.isChosen, preferences.showsGuidance {
-                tell(next.isChosen ? "Following" : "Following ended")
-            }
+            noteChoice(in: next)
             guidance = next
-            if !next.isChosen {
-                chosenPlace = nil
-            } else if let place = next.subject?.centre {
-                chosenPlace = hold.toScreen(place)
-            }
         }
         startOver()
     }
@@ -305,7 +266,7 @@ public final class GuideModel {
     /// Forget the subject, for example after switching cameras.
     public func startOver() {
         engine.reset()
-        if guidance.isChosen { tell("Following ended") }
+        if guidance.isChosen, !isResuming { tell("Following ended") }
         chosenPlace = nil
         guidance = .nothing
         nothingSince = nil
@@ -313,10 +274,11 @@ public final class GuideModel {
     }
 
     /// Makes whoever or whatever is at this place on the portrait screen the subject.
-    /// - Parameter isAnything: Also follows something Reframe does not know. Without it, a tap on the sky is about the
-    ///   light and nothing else.
+    /// - Parameter isAnything: Also follows something Reframe does not know, or one friend out of a group. Without it,
+    ///   a tap on the sky or on somebody in the photo is about the light and nothing else.
     public func choose(at place: FramePoint, isAnything: Bool = false) {
-        guard preferences.showsGuidance else { return }
+        // Whoever was handed the phone taps faces for the light. The photo is about where everybody stands.
+        guard preferences.showsGuidance, !isHandedOver else { return }
         engine.choose(at: hold.fromScreen(place), isAnything: isAnything)
     }
 
@@ -327,6 +289,7 @@ public final class GuideModel {
         let chosen = chosenPlace
         self.hold = hold
         // Everything the engine remembers is about the picture the other way up.
+        isResuming = chosen != nil
         startOver()
         await scene.follow(.stop)
         await scene.setHold(hold)
@@ -344,11 +307,68 @@ public final class GuideModel {
     }
 }
 
+// MARK: - The photo
+
+extension GuideModel {
+    /// What to do with a photo that is taken now.
+    func finish(at date: Date = .now) -> PhotoFinish {
+        let product = preferences.isShootingProducts ? preferences.product : nil
+        var finish = PhotoFinish(
+            look: preferences.currentLook,
+            shape: product?.shape ?? .original,
+            border: preferences.border,
+            // Nobody buys a lamp with a date on it.
+            stamp: product == nil ? DateStamp.text(for: date, style: preferences.stamp) : nil,
+            subject: subjectInThePhoto,
+            product: product
+        )
+        finish.isForTheAlbum = product != nil && preferences.usesTheAlbum
+        return finish
+    }
+
+    /// The part of the picture that a product photo keeps, as the person sees it.
+    var keptPart: FrameRect? {
+        guard preferences.isShootingProducts else { return nil }
+        let ratio = hold.isLandscape ? 4.0 / 3 : 3.0 / 4
+        // Lined up, it closes in on the product, which is exactly what the photo will show.
+        let exact =
+            guidance.isAligned
+            ? guidance.subject.flatMap {
+                preferences.product.cut(ofRatio: ratio, around: $0)
+            } : nil
+        return exact ?? preferences.product.shape.crop(ofRatio: ratio)
+    }
+
+    /// The front camera shows a mirror picture and saves the real one.
+    private var subjectInThePhoto: FrameRect? {
+        guard let subject = guidance.subject, guidance.side == .front else { return guidance.subject }
+        return FrameRect(x: 1 - subject.maxX, y: subject.y, width: subject.width, height: subject.height)
+    }
+}
+
+// MARK: - What the person picked
+
+extension GuideModel {
+    private func noteChoice(in next: GuidanceState) {
+        if next.isChosen != guidance.isChosen, preferences.showsGuidance {
+            if !next.isChosen || !isResuming { tell(next.isChosen ? "Following" : "Following ended") }
+            isResuming = false
+        }
+        if !next.isChosen {
+            chosenPlace = nil
+        } else if let place = next.subject?.centre {
+            chosenPlace = hold.toScreen(place)
+        }
+    }
+}
+
 // MARK: - Looks
 
 extension GuideModel {
     /// Changes to the next look or back, without leaving the picture.
     func swipeLook(isForward: Bool) {
+        // A stranger's thumb is no reason for black and white.
+        guard !isHandedOver else { return }
         var next = preferences
         next.currentLook = next.currentLook.neighbour(isForward: isForward)
         next.hasSwipedLooks = true
