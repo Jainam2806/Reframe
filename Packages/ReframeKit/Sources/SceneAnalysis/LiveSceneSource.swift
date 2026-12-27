@@ -18,6 +18,8 @@ public final class LiveSceneSource: SceneSource {
         self.camera = camera
     }
 
+    public var isTooHot: Bool { AnalysisPace.interval(at: .now, isSavingPower: false) == nil }
+
     var currentHold: DeviceHold { hold.withLock { $0 } }
 
     public func setHold(_ hold: DeviceHold) {

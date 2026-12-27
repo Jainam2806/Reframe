@@ -19,6 +19,7 @@ public struct CameraScreen<Preview: View>: View {
     @Environment(\.palette) private var palette
     /// When each line of advice was last read out.
     @State private var spoken: [String: ContinuousClock.Instant] = [:]
+    @State private var isTimerBroken = false
 
     /// - Parameters:
     ///   - quickOpen: Where the Action button and Siri leave their wishes.
@@ -81,8 +82,16 @@ public struct CameraScreen<Preview: View>: View {
             model.lensWarningIsShown()
         }
         .onChange(of: isInView && scenePhase != .background && !shooting.isSwitching) { _, canGoOn in
-            if !canGoOn { timer.cancel() }
+            if !canGoOn {
+                isTimerBroken = timer.isRunning
+                timer.cancel()
+            } else if isTimerBroken {
+                // After a call, people stand there and wait for a photo.
+                isTimerBroken = false
+                mention("Timer stopped", spoken: "The timer stopped.")
+            }
         }
+        .modifier(StaysAwake(isNeeded: isInView && scenePhase == .active, guide: guide))
         .task(id: guide.spokenLine) { await announceAdvice() }
         .onChange(of: guide.spokenNotice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice.words).post() }
@@ -97,7 +106,9 @@ public struct CameraScreen<Preview: View>: View {
         .task(id: scenePhase) {
             switch scenePhase {
             case .active: await model.activate()
-            case .background: await model.deactivate()
+            case .background:
+                shooting.leave()
+                await model.deactivate()
             default: break
             }
         }
@@ -112,12 +123,14 @@ public struct CameraScreen<Preview: View>: View {
         .task(id: isLive && scenePhase == .active) {
             // Also after coming back from another app, when the camera counts as live all along.
             guard isLive, scenePhase == .active else { return }
+            shooting.comeBack(to: guide, timer: timer, for: quickOpen)
             await shooting.cameraStarted(for: quickOpen)
             await tips.prepare()
         }
         .onChange(of: quickOpen.asks) {
             // Asked while the camera is on already. Otherwise the start above answers.
             guard isLive, scenePhase == .active else { return }
+            shooting.comeBack(to: guide, timer: timer, for: quickOpen)
             Task { await shooting.answer(quickOpen) }
         }
         .task(id: followsPlaces) {
@@ -195,6 +208,22 @@ public struct CameraScreen<Preview: View>: View {
         case .openSettings:
             if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
         case .tryAgain: Task { await model.retry() }
+        }
+    }
+}
+
+/// Keeps the screen on while somebody frames a photo.
+private struct StaysAwake: ViewModifier {
+    let isNeeded: Bool
+    let guide: GuideModel
+
+    func body(content: Content) -> some View {
+        content.task(id: isNeeded) {
+            while isNeeded, !Task.isCancelled {
+                UIApplication.shared.isIdleTimerDisabled = guide.isInHand()
+                try? await Task.sleep(for: .seconds(10))
+            }
+            UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 }

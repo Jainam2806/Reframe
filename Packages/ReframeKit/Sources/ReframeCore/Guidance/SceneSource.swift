@@ -9,6 +9,12 @@ public protocol SceneSource: Sendable {
     func lookForProducts(_ shape: PhotoShape?) async
     /// Starts or stops following something by its looks. Readings then carry its place in `tracked`.
     func follow(_ order: TrackingOrder) async
+    /// True while the phone is so hot that nothing is looked at. Photos still work.
+    var isTooHot: Bool { get }
+}
+
+extension SceneSource {
+    public var isTooHot: Bool { false }
 }
 
 /// Says when to look for things as well as people, which is the slowest part of reading a scene.

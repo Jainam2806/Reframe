@@ -60,6 +60,17 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A simulator that has just started indexes itself for minutes. In that time it cannot always open or close an app.
+      # So it starts first, and does that while the app is built.
+      - name: Start the simulator
+        run: |
+          sudo mdutil -a -i off || true
+          simulator=$(xcrun simctl list devices available -j | jq -r '
+            first(.devices | to_entries[] | select(.key | endswith("iOS-27-2")) | .value[]
+              | select(.name == "iPhone 18 Pro") | .udid)')
+          test -n "$simulator"
+          xcrun simctl boot "$simulator"
+          echo "SIMULATOR=$simulator" >> "$GITHUB_ENV"
       - name: Install XcodeGen
         run: scripts/install-xcodegen.sh
       - name: Generate the Xcode project
@@ -68,9 +79,10 @@ jobs:
       - name: Test on an iPhone simulator
         run: |
           set -o pipefail
+          xcrun simctl bootstatus "$SIMULATOR"
           xcodebuild test \
             -project Reframe.xcodeproj -scheme Reframe \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR" -parallel-testing-enabled NO \
             -derivedDataPath build -resultBundlePath build/Tests.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
