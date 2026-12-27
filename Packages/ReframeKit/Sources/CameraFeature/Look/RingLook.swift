@@ -61,9 +61,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 allowAlbum: shooting.allowAlbum
             )
         }
-        .task(id: guide.finish().changesNothing) {
-            await shooting.prepare(for: guide.finish())
-        }
+        .onChange(of: guide.finish().changesNothing, initial: true) { shooting.prepare(for: guide.finish()) }
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
         .onChange(of: isShowingLooks) { _, isOpen in if !isOpen { guide.looksClosed() } }

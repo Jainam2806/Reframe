@@ -63,7 +63,10 @@ The simulator has no camera, so passing checks on GitHub do not cover anything h
 - [ ] The first photo asks to add to Photos, and the photo arrives
 - [ ] Say no: Reframe says the photo is waiting. Allow it in Settings, open Reframe, and the photo arrives once.
 - [ ] Photos are upright from all four ways of holding the phone, on both cameras
-- [ ] Photos are 24 megapixels and look finished after a moment in Photos
+- [ ] Photos without a look are 24 megapixels and look finished after a moment in Photos, also right after Photos was allowed for the first time
+- [ ] Photos with a look are 12 megapixels. If one in good light looks soft when zoomed in, try 48 made smaller
+- [ ] Swiping back and forth between Natural and another look does not make the picture stutter
+- [ ] With almost no free space, a photo still ends up in Photos or Reframe says that it could not
 - [ ] The shutter feels instant (target 200 ms), also for five quick presses
 - [ ] The saved photo shows what the view showed, at every zoom
 - [ ] Flash on, off and automatic all do what they say

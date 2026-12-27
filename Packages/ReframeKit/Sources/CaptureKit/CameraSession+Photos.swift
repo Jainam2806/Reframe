@@ -3,20 +3,27 @@ import ReframeCore
 
 /// Taking photos.
 extension CameraSession {
-    public func prepareToFinishPhotos(_ isOn: Bool) {
-        guard finishesPhotos != isOn else { return }
+    public func prepareToFinishPhotos(_ isOn: Bool) async {
+        // Nobody waits for this, so it does not get in the way of a photo.
+        await shotsAreDone()
+        deliverWholePhotos(isOn)
+    }
+
+    private func deliverWholePhotos(_ isOn: Bool) {
         finishesPhotos = isOn
-        guard input != nil else { return }
+        guard input != nil, photoOutput.isAutoDeferredPhotoDeliveryEnabled != canDeferDelivery else { return }
         session.beginConfiguration()
         updateDeferredDelivery()
         session.commitConfiguration()
     }
 
-    public func takePhoto(flash: FlashSetting) async throws(CaptureError) -> CapturedPhoto {
+    public func takePhoto(flash: FlashSetting, whole: Bool) async throws(CaptureError) -> CapturedPhoto {
+        telemetry.shutterPressed()
+        // Without a pause up to the photo, or a stop could slip in between.
+        deliverWholePhotos(whole)
         guard session.isRunning, let connection = photoOutput.connection(with: .video), connection.isActive else {
             throw .notReady
         }
-        telemetry.shutterPressed()
         if let angle = rotation?.videoRotationAngleForHorizonLevelCapture,
             connection.isVideoRotationAngleSupported(angle)
         {

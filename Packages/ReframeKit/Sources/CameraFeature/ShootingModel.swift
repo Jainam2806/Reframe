@@ -10,6 +10,10 @@ public final class ShootingModel {
         /// The shot is safe on the phone, but Photos has to be allowed before it shows up there.
         case photosNotAllowed
         case notSaved
+        /// The photo is in Photos, but its look or border could not be made.
+        case savedPlain
+        /// Neither the phone nor Photos could take it.
+        case lost
         case notTaken
     }
 
@@ -68,12 +72,18 @@ public final class ShootingModel {
     /// Where the Camera Control stands, if it moved last.
     @ObservationIgnored private var dialLook: Int?
     private(set) var blinkWork: Task<Void, Never>?
+    /// What the camera was told last: whether it has to deliver whole photos.
+    @ObservationIgnored private var needsWholePhotos = false
+    @ObservationIgnored private(set) var settling: Task<Void, Never>?
+    @ObservationIgnored private var hasSaved = false
 
     /// More shots than this at once would fill the memory faster than they can be saved.
     private static let mostInFlight = 4
     /// They are kept in memory as they were taken, and the others are in Photos.
     private static let longestRoll = 12
     private static let eyePatience = Duration.seconds(2)
+    /// A swipe through the looks passes some that nobody wants.
+    private static let settleTime = Duration.milliseconds(700)
 
     /// - Parameter beginWork: Asks for time to finish a photo after the app is left, and returns how to give it back.
     public init(
@@ -105,16 +115,28 @@ public final class ShootingModel {
             await camera.focus(at: focus.point, locked: focus.isLocked)
             if brightness != 0 { await camera.brighten(by: brightness) }
         }
-        if await saver.saveWaiting() > 0 { waitsForPhotos = false }
+        let waited = await saver.saveWaiting()
+        if waited.saved > 0 { waitsForPhotos = false }
+        if waited.withoutLook > 0 { problem = .savedPlain }
     }
 
     // MARK: - Shutter
 
     public var canShoot: Bool { inFlight < Self.mostInFlight && !isSwitching }
 
-    /// Call when the look or the frame changes, before the next photo.
-    public func prepare(for finish: PhotoFinish) async {
-        await camera.prepareToFinishPhotos(!finish.changesNothing)
+    /// Call when the look or the frame changes. It waits until that settles, because each change makes the camera
+    /// rebuild its way to the photo.
+    public func prepare(for finish: PhotoFinish) {
+        // Before the camera has started it costs nothing.
+        let isFirst = settling == nil
+        settling?.cancel()
+        settling = Task {
+            if !isFirst { try? await Task.sleep(for: Self.settleTime) }
+            let isNeeded = !finish.changesNothing
+            guard !Task.isCancelled, needsWholePhotos != isNeeded else { return }
+            needsWholePhotos = isNeeded
+            await camera.prepareToFinishPhotos(isNeeded)
+        }
     }
 
     /// - Parameters:
@@ -130,8 +152,10 @@ public final class ShootingModel {
         let number = shotCount
         let looks = (watchesEyes ? eyes : nil).map { eyes in Task { await eyes.eyesInView() } }
         let photo: CapturedPhoto
+        settling?.cancel()
+        needsWholePhotos = !finish.changesNothing
         do {
-            photo = try await camera.takePhoto(flash: abilities.hasFlash ? flash : .off)
+            photo = try await camera.takePhoto(flash: abilities.hasFlash ? flash : .off, whole: needsWholePhotos)
         } catch {
             inFlight -= 1
             looks?.cancel()
@@ -144,11 +168,20 @@ public final class ShootingModel {
         roll.insert(shot, at: roll.firstIndex { $0.id > shot.id } ?? roll.endIndex)
         if roll.count > Self.longestRoll { roll.removeFirst() }
         if let looks { blinkWork = Task { await checkForBlinks(in: shot, looks: looks) } }
+        await save(photo.file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
+    }
+
+    private func save(_ photo: PhotoFile, as finish: PhotoFinish?) async {
         do {
-            try await saver.save(photo.file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
+            try await saver.save(photo, as: finish)
         } catch {
             guard error == .notAllowed else {
-                problem = .notSaved
+                problem =
+                    switch error {
+                    case .withoutLook: .savedPlain
+                    case .lost: .lost
+                    default: .notSaved
+                    }
                 return
             }
             // Explained once each time the app opens. After that a mark on the last photo is enough, or nobody could
@@ -158,6 +191,10 @@ public final class ShootingModel {
             return
         }
         waitsForPhotos = false
+        guard !hasSaved else { return }
+        hasSaved = true
+        // Photos may have been allowed just now, and then it can finish the next ones at full size.
+        await camera.prepareToFinishPhotos(needsWholePhotos)
     }
 
     /// Goes on beside the saving, because a photo is safe before anyone looks at it.
@@ -182,7 +219,11 @@ public final class ShootingModel {
     }
 
     /// Asks for the access that an album needs. Returns whether the person agreed.
-    func allowAlbum() async -> Bool { await saver.allowAlbum() }
+    func allowAlbum() async -> Bool {
+        let isAllowed = await saver.allowAlbum()
+        await camera.prepareToFinishPhotos(needsWholePhotos)
+        return isAllowed
+    }
 
     // MARK: - Zoom
 

@@ -33,6 +33,8 @@ public struct PhotoOutbox: Sendable {
         public var finished: URL?
         /// What still has to be done to it. If the app is closed meanwhile, the next launch does it.
         public var finish: PhotoFinish?
+
+        public var lacksItsLook: Bool { finished == nil && finish?.changesNothing == false }
     }
 
     private let folder: URL
@@ -48,8 +50,13 @@ public struct PhotoOutbox: Sendable {
         let name = "\(time)-\(UUID().uuidString)-\(photo.kind.rawValue).\(photo.fileExtension)"
         let url = folder.appending(path: name)
         // First the note, so there is never a photo that has lost its look.
-        if let finish { try JSONEncoder().encode(finish).write(to: Self.noteURL(for: url), options: .atomic) }
-        try photo.data.write(to: url, options: .atomic)
+        do {
+            if let finish { try JSONEncoder().encode(finish).write(to: Self.noteURL(for: url), options: .atomic) }
+            try photo.data.write(to: url, options: .atomic)
+        } catch {
+            try? FileManager.default.removeItem(at: Self.noteURL(for: url))
+            throw error
+        }
         return Item(url: url, kind: photo.kind, finish: finish)
     }
 
@@ -68,8 +75,10 @@ public struct PhotoOutbox: Sendable {
 
     private static func finishedURL(for original: URL, fileExtension: String) -> URL {
         let name = original.deletingPathExtension().lastPathComponent
-        return original.deletingLastPathComponent().appending(path: "\(name)-finished.\(fileExtension)")
+        return original.deletingLastPathComponent().appending(path: "\(name)\(finishedMark).\(fileExtension)")
     }
+
+    private static let finishedMark = "-finished"
 
     /// What is still waiting, oldest first.
     public func waiting() -> [Item] {
@@ -89,6 +98,19 @@ public struct PhotoOutbox: Sendable {
             .sorted { $0.url.lastPathComponent < $1.url.lastPathComponent }
     }
 
+    /// Removes everything that belongs to no photo, such as notes and finished versions whose photo is gone. A crash
+    /// at the wrong moment leaves them behind, and they take up space for nothing.
+    public func tidy() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        func name(of url: URL) -> String { url.deletingPathExtension().lastPathComponent }
+        let photos = Set(waiting().map { name(of: $0.url) })
+        for file in files {
+            let name = name(of: file)
+            let photo = name.hasSuffix(Self.finishedMark) ? String(name.dropLast(Self.finishedMark.count)) : name
+            if !photos.contains(photo) { try? FileManager.default.removeItem(at: file) }
+        }
+    }
+
     public func remove(_ item: Item) {
         try? FileManager.default.removeItem(at: item.url)
         try? FileManager.default.removeItem(at: Self.noteURL(for: item.url))
@@ -99,16 +121,29 @@ public struct PhotoOutbox: Sendable {
 public enum PhotoSaveError: Error, Equatable, Sendable {
     /// The person has not allowed adding to Photos. The shot is kept and saved once they do.
     case notAllowed
+    /// The photo is saved, but its look could not be made.
+    case withoutLook
+    /// Neither the phone nor Photos could take it, so nothing is kept.
+    case lost
     case failed
+}
+
+/// How the shots fared that could not be saved before.
+public struct WaitingShots: Equatable, Sendable {
+    public var saved = 0
+    /// These are saved too, but their look could not be made.
+    public var withoutLook = 0
+
+    public init() {}
 }
 
 public protocol PhotoSaver: Sendable {
     /// - Parameter finish: The look and border to add, or nil to save the photo as it is.
     ///   The original is safe on disk before that starts.
     func save(_ photo: PhotoFile, as finish: PhotoFinish?) async throws(PhotoSaveError)
-    /// Tries again with shots that could not be saved before. Returns how many made it.
+    /// Tries again with shots that could not be saved before.
     @discardableResult
-    func saveWaiting() async -> Int
+    func saveWaiting() async -> WaitingShots
     /// Asks for the access that an album of its own needs. Returns whether the person agreed.
     func allowAlbum() async -> Bool
 }

@@ -82,9 +82,11 @@ public protocol PhotoCamera: CameraService {
     func focus(at point: FramePoint?, locked: Bool) async
     /// Makes the picture brighter above 0 and darker below, in stops. Focusing starts over at 0.
     func brighten(by stops: Double) async
-    /// Photos with a look are finished right away, so the camera has to deliver the whole photo at once.
+    /// Photos with a look are finished right away, so the camera has to deliver the whole photo at once. Call it again
+    /// when Photos was allowed, because that decides what is possible.
     func prepareToFinishPhotos(_ isOn: Bool) async
-    func takePhoto(flash: FlashSetting) async throws(CaptureError) -> CapturedPhoto
+    /// - Parameter whole: The same as `prepareToFinishPhotos`, for a look that was changed just before the press.
+    func takePhoto(flash: FlashSetting, whole: Bool) async throws(CaptureError) -> CapturedPhoto
 }
 
 /// How far a finger has to move to change the brightness.
