@@ -23,6 +23,13 @@ You need the iPhone, its cable and about 15 minutes the first time. After that i
 5. Open **Settings > Privacy & Security > Developer Mode**, switch it on and let the iPhone restart. After the restart, unlock it, tap **Turn On** and enter your passcode. The switch only appears once an app has been installed this way.
 6. Open Reframe.
 
+## Open it with one press
+
+- **Action button:** open **Settings > Action Button**, swipe to **Shortcut**, tap **Choose a Shortcut** and pick **Open the camera** or **Take a selfie** under Reframe.
+- **Siri:** say "Take a photo with Reframe" or "Take a selfie with Reframe".
+
+Both are also in Spotlight and in the Shortcuts app.
+
 ## Every 7 days
 
 A free Apple ID signs an app for 7 days. After that it does not open until it is signed again. Your settings stay as long as you use the same Apple ID and leave the bundle ID alone.

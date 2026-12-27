@@ -180,6 +180,15 @@ final class ShootingTests: AppTestCase {
         XCTAssertFalse(app.buttons["flash"].exists)
     }
 
+    func testAShortcutOpensTheFrontCamera() {
+        let app = launch("--open=selfie")
+
+        let button = app.buttons["switch"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        waitForValue("Front camera", of: button)
+        XCTAssertFalse(app.buttons["flash"].exists)
+    }
+
     func testProductMode() {
         let app = launch("--scene=product")
 

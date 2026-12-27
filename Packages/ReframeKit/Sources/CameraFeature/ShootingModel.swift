@@ -32,11 +32,12 @@ public final class ShootingModel {
         }
     }
     public var flash: FlashSetting = .auto
+    /// Goes up when a button or Siri opened the camera, so sheets make way for it.
+    var quickOpens = 0
     /// Goes up with every press of the shutter, so the picture can blink.
     public private(set) var shotCount = 0
     /// The newest photos since the app was opened, the last one at the end.
     public private(set) var roll: [TakenPhoto] = []
-    public var lastShot: TakenPhoto? { roll.last }
     /// Goes up each time somebody had their eyes closed in the last photo.
     public private(set) var blinks = 0
     public var problem: Problem?
@@ -104,7 +105,7 @@ public final class ShootingModel {
     }
 
     /// Call whenever the camera has started.
-    public func cameraStarted() async {
+    public func cameraStarted(for quickOpen: QuickOpen? = nil) async {
         let abilities = await camera.abilities()
         if abilities != self.abilities {
             self.abilities = abilities
@@ -118,6 +119,8 @@ public final class ShootingModel {
             await camera.focus(at: focus.point, locked: focus.isLocked)
             if brightness != 0 { await camera.brighten(by: brightness) }
         }
+        // Photos that wait can take a while.
+        if let quickOpen { await answer(quickOpen) }
         let waited = await saver.saveWaiting()
         if waited.saved > 0 { waitsForPhotos = false }
         if waited.withoutLook > 0 { problem = .savedPlain }
@@ -223,13 +226,6 @@ public final class ShootingModel {
             BlinkCheck.count(in: isSelfie ? photo.map(\.mirrored) : photo, after: later) > 0
         else { return }
         blinks += 1
-    }
-
-    /// Asks for the access that an album needs. Returns whether the person agreed.
-    func allowAlbum() async -> Bool {
-        let isAllowed = await saver.allowAlbum()
-        await camera.prepareToFinishPhotos(needsWholePhotos)
-        return isAllowed
     }
 
     // MARK: - Zoom
@@ -345,6 +341,19 @@ public final class ShootingModel {
         await camera.focus(at: nil, locked: false)
         // Connecting a camera can reset the zoom that was set just before.
         await camera.zoom(toFactor: factor, smoothly: false)
+    }
+}
+
+extension ShootingModel {
+    public var lastShot: TakenPhoto? { roll.last }
+}
+
+extension ShootingModel {
+    /// Asks for the access that an album needs. Returns whether the person agreed.
+    func allowAlbum() async -> Bool {
+        let isAllowed = await saver.allowAlbum()
+        await camera.prepareToFinishPhotos(needsWholePhotos)
+        return isAllowed
     }
 }
 

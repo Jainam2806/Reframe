@@ -63,18 +63,11 @@ struct RingLook<Picture: View, Notice: View>: View {
             )
         }
         .onChange(of: guide.finish().changesNothing, initial: true) { shooting.prepare(for: guide.finish()) }
+        .onChange(of: shooting.quickOpens) { clearTheWay() }
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
         .onChange(of: isShowingLooks) { _, isOpen in if !isOpen { guide.looksClosed() } }
         .onChange(of: isShowingSettings || openedRoll != nil) { _, isCovered in shooting.isCovered = isCovered }
-    }
-
-    private func openLastShot() {
-        if let shot = shelf.resting?.shot ?? shooting.lastShot {
-            openedRoll = OpenedRoll(id: shot.id, shots: shooting.roll)
-        } else if let photos = URL(string: "photos-redirect://") {
-            openURL(photos)
-        }
     }
 
     // MARK: - Picture
@@ -277,6 +270,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             IconButton(title: "Switch camera", symbol: "arrow.triangle.2.circlepath", hold: guide.hold) {
                 Task { await shooting.switchSide() }
             }
+            .accessibilityValue(shooting.abilities.side == .front ? "Front camera" : "Main camera")
             .disabled(!isLive || shooting.isSwitching)
             .accessibilityIdentifier("switch")
             .frame(maxWidth: .infinity)
@@ -287,6 +281,24 @@ struct RingLook<Picture: View, Notice: View>: View {
     }
 
     private func shoot() { Task { await shooting.shoot(as: guide.finish(), watchesEyes: guide.watchesEyes) } }
+}
+
+extension RingLook {
+    fileprivate func openLastShot() {
+        if let shot = shelf.resting?.shot ?? shooting.lastShot {
+            openedRoll = OpenedRoll(id: shot.id, shots: shooting.roll)
+        } else if let photos = URL(string: "photos-redirect://") {
+            openURL(photos)
+        }
+    }
+
+    /// The Action button or Siri asked for the camera, not for what lies over it.
+    fileprivate func clearTheWay() {
+        openedRoll = nil
+        isShowingSettings = false
+        isShowingLooks = false
+        tips.dismiss()
+    }
 }
 
 /// What a tip was about. When any of this changes, the tip is old.

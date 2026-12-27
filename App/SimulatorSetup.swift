@@ -13,6 +13,13 @@
         }
     }
 
+    extension QuickOpen {
+        /// `--open=selfie` acts as if the Action button had asked for the front camera.
+        func follow(launchArguments: [String]) {
+            if launchArguments.contains("--open=selfie") { ask(for: .front) }
+        }
+    }
+
     extension SimulatedCamera {
         /// `--camera=not-asked`, `--camera=denied` or `--camera=broken`.
         init(launchArguments: [String]) {

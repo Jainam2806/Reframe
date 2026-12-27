@@ -16,6 +16,7 @@ struct ReframeApp: App {
     @State private var guide: GuideModel
     @State private var shooting: ShootingModel
     @State private var tips: TipModel
+    private let quickOpen = QuickOpen.shared
     private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
 
     #if targetEnvironment(simulator)
@@ -23,6 +24,7 @@ struct ReframeApp: App {
         init() {
             let arguments = CommandLine.arguments
             Self.clearChoices(launchArguments: arguments)
+            quickOpen.follow(launchArguments: arguments)
             let camera = SimulatedCamera(launchArguments: arguments)
             _model = State(initialValue: CameraModel(camera: camera))
             _tips = State(initialValue: TipModel(giver: SimulatedTipGiver(launchArguments: arguments)))
@@ -82,7 +84,16 @@ struct ReframeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CameraScreen(model: model, guide: guide, shooting: shooting, tips: tips, version: version) { picture }
+            CameraScreen(
+                model: model,
+                guide: guide,
+                shooting: shooting,
+                tips: tips,
+                quickOpen: quickOpen,
+                version: version
+            ) {
+                picture
+            }
         }
     }
 }
