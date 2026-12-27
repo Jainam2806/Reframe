@@ -30,6 +30,32 @@ public final class QuickOpen {
 }
 
 extension ShootingModel {
+    /// After this long, nobody remembers how they left the camera.
+    private static let memory = Duration.seconds(600)
+
+    /// Call when the app leaves the screen.
+    func leave(at time: ContinuousClock.Instant = .now) { leftAt = time }
+
+    /// Call when the app is back, before the camera is told anything.
+    ///
+    /// Whoever asks for the camera with a button, or comes back after a while, gets the plain one: people, the main
+    /// camera, no timer and nothing locked.
+    func comeBack(
+        to guide: GuideModel,
+        timer: SelfTimer,
+        for quickOpen: QuickOpen,
+        at time: ContinuousClock.Instant = .now
+    ) {
+        let isLongAgo = leftAt.map { $0.duration(to: time) > Self.memory } ?? false
+        leftAt = nil
+        guard isLongAgo || quickOpen.wish(at: time) != nil else { return }
+        guide.startFresh()
+        timer.startFresh()
+        forgetSettings()
+        // A button says which camera it means.
+        needsMainCamera = isLongAgo && quickOpen.wish(at: time) == nil
+    }
+
     /// Shows the live picture of the camera that was asked for. Call while the camera runs.
     func answer(_ quickOpen: QuickOpen) async {
         guard quickOpen.wish() != nil else { return }
@@ -41,7 +67,7 @@ extension ShootingModel {
         }
         // Somebody may have asked for something else meanwhile, or it is done already.
         guard let side = quickOpen.wish() else { return }
-        if abilities.side != side { await switchSide() }
+        if abilities.side != side { await switchSide() } else { await sendSettings() }
         // When the camera could not turn around, the next start tries again.
         if abilities.side == side { quickOpen.fulfil() }
     }

@@ -158,9 +158,10 @@ struct CopyingTests {
         #expect(await guide.copyFraming { SimulatedPhotoReader.photo })
         #expect(guide.preferences.showsGuidance)
         #expect(!guide.preferences.isShootingProducts)
-        guide.forgetOldCopy(after: .seconds(60))
+        // The last picture was looked at long before.
+        guide.forgetOldCopy(at: .now + .seconds(60))
         #expect(guide.target != nil)
-        guide.forgetOldCopy(after: .seconds(1_000))
+        guide.forgetOldCopy(at: .now + .seconds(1_000))
         #expect(guide.target == nil)
     }
 }

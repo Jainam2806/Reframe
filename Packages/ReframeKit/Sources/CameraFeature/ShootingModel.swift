@@ -80,6 +80,8 @@ public final class ShootingModel {
     @ObservationIgnored var needsWholePhotos = false
     @ObservationIgnored var settling: Task<Void, Never>?
     @ObservationIgnored var hasSaved = false
+    @ObservationIgnored var leftAt: ContinuousClock.Instant?
+    @ObservationIgnored var needsMainCamera = false
 
     /// More shots than this at once would fill the memory faster than they can be saved.
     static let mostInFlight = 4
@@ -115,17 +117,29 @@ public final class ShootingModel {
         }
         // The Camera Control cannot say goodbye when the camera stops under it.
         isDialOpen = false
-        // A camera that was interrupted may have forgotten its zoom.
-        await camera.zoom(toFactor: factor, smoothly: false)
-        if let focus {
-            await camera.focus(at: focus.point, locked: focus.isLocked)
-            if brightness != 0 { await camera.brighten(by: brightness) }
+        await sendSettings()
+        if needsMainCamera {
+            needsMainCamera = false
+            if self.abilities.side == .front { await switchSide() }
         }
         // Photos that wait can take a while.
         if let quickOpen { await answer(quickOpen) }
         let waited = await saver.saveWaiting()
         if waited.saved > 0 { waitsForPhotos = false }
         if waited.withoutLook > 0 { problem = .savedPlain }
+    }
+
+    /// A camera that was interrupted may have forgotten its zoom.
+    func sendSettings() async {
+        await camera.zoom(toFactor: factor, smoothly: false)
+        await camera.focus(at: focus?.point, locked: focus?.isLocked ?? false)
+        if focus != nil, brightness != 0 { await camera.brighten(by: brightness) }
+    }
+
+    func forgetSettings() {
+        factor = abilities.mainLensFactor
+        focus = nil
+        brightness = 0
     }
 
     // MARK: - Shutter

@@ -8,7 +8,7 @@ public struct CameraPreferences: Equatable, Sendable {
     public var look: FilmLook
     public var border: PhotoBorder
     public var stamp: DateStamp.Style
-    /// On while products are photographed.
+    /// On while products are photographed. Not kept, because the next photo is probably of a friend.
     public var isShootingProducts: Bool
     public var product: ProductStyle
     /// The shop's own look, so switching back and forth never mixes up a feed.
@@ -68,7 +68,6 @@ public struct PreferencesStore {
         static let look = "photo.look"
         static let border = "photo.border"
         static let stamp = "photo.stamp"
-        static let isShootingProducts = "product.isOn"
         static let product = "product.style"
         static let shopLook = "product.look"
         static let usesTheAlbum = "product.usesTheAlbum"
@@ -105,7 +104,6 @@ public struct PreferencesStore {
         if let look = FilmLook.all.first(where: { $0.id == defaults.string(forKey: Key.shopLook) }) {
             preferences.shopLook = look
         }
-        preferences.isShootingProducts = defaults.bool(forKey: Key.isShootingProducts)
         preferences.usesTheAlbum = defaults.bool(forKey: Key.usesTheAlbum)
         if let data = defaults.data(forKey: Key.product),
             let product = try? JSONDecoder().decode(ProductStyle.self, from: data)
@@ -128,7 +126,6 @@ public struct PreferencesStore {
         defaults.set(preferences.border.rawValue, forKey: Key.border)
         defaults.set(preferences.stamp.rawValue, forKey: Key.stamp)
         defaults.set(preferences.shopLook.id, forKey: Key.shopLook)
-        defaults.set(preferences.isShootingProducts, forKey: Key.isShootingProducts)
         defaults.set(preferences.usesTheAlbum, forKey: Key.usesTheAlbum)
         defaults.set(try? JSONEncoder().encode(preferences.product), forKey: Key.product)
         defaults.set(preferences.savesPlaces, forKey: Key.savesPlaces)

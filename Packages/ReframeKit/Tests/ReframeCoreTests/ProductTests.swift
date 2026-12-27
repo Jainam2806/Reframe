@@ -206,6 +206,8 @@ struct ProductTests {
         preferences.usesTheAlbum = true
         preferences.product = ProductStyle(shape: .portrait, margin: 0.2, placement: .third)
         store.save(preferences)
+        #expect(!store.load().isShootingProducts, "the next photo is probably of a friend")
+        preferences.isShootingProducts = false
         #expect(store.load() == preferences)
 
         var finish = PhotoFinish(shape: .portrait, product: preferences.product)

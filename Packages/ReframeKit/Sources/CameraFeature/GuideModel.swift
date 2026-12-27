@@ -49,12 +49,14 @@ public final class GuideModel {
     /// The one line of words to show now.
     var caption: String? {
         guard preferences.showsGuidance else { return notice }
+        if isTooHot { return notice ?? "Too warm for advice" }
         return notice ?? shownReason ?? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
 
     /// The same for VoiceOver, which reads button changes by itself.
     var spokenLine: String? {
         guard preferences.showsGuidance else { return nil }
+        if isTooHot { return "The phone is too warm for advice. Photos still work." }
         return GuidanceWords.spoken(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
 
@@ -90,7 +92,7 @@ public final class GuideModel {
     public private(set) var lineUps = 0
 
     /// What a button just did, in the place where people already look for words.
-    public private(set) var notice: String?
+    public internal(set) var notice: String?
 
     /// Another photo to frame like. Product mode does not listen to it.
     var copied: CopiedPhoto?
@@ -113,11 +115,15 @@ public final class GuideModel {
     @ObservationIgnored private var elevation: Double?
     private let gravity: any GravitySource
     private var tracker = LevelTracker()
-    private var lastReading = ContinuousClock.now
+    @ObservationIgnored private(set) var lastReading = ContinuousClock.now
+    /// When the phone moved last. In a hand it always does.
+    @ObservationIgnored private var lastMove = ContinuousClock.now
+    /// The phone is too hot to look at the picture.
+    private var isTooHot = false
     private var lastLineUp: ContinuousClock.Instant?
     @ObservationIgnored private var noticeEnd: Task<Void, Never>?
     /// The last words about a look since the app was opened.
-    @ObservationIgnored private var lookNotice: String?
+    @ObservationIgnored var lookNotice: String?
 
     /// Advice about a picture older than this could be wrong.
     private static let longestSilence = Duration.seconds(1)
@@ -150,7 +156,7 @@ public final class GuideModel {
             let next = Self.steadied(tracker.update(reading))
             elevation = tracker.isFlat ? nil : reading.elevation
             // Views only redraw for a change that can be seen.
-            if next != level { level = next }
+            if next != level { (level, lastMove) = (next, .now) }
             if tracker.isLevel != isLevel { isLevel = tracker.isLevel }
             if tracker.isCrooked != isCrooked { isCrooked = tracker.isCrooked }
             if tracker.hold != hold { await turn(to: tracker.hold) }
@@ -159,7 +165,7 @@ public final class GuideModel {
 
     /// Follows what the camera sees until the calling task is cancelled, then clears the guidance.
     public func followScene() async {
-        forgetOldCopy(after: lastReading.duration(to: .now))
+        forgetOldCopy()
         await scene.setHold(hold)
         await scene.follow(.stop)
         await changeWhatToLookFor()
@@ -168,6 +174,7 @@ public final class GuideModel {
         defer { watch.cancel() }
         for await reading in scene.readings() {
             lastReading = .now
+            if isTooHot { isTooHot = false }
             // A picture from before the phone was turned would put everything in the wrong place.
             if let seen = reading.hold, seen != hold { continue }
             if zoom != reading.zoom { zoom = reading.zoom }
@@ -205,7 +212,9 @@ public final class GuideModel {
     private func clearAfterSilence() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: Self.longestSilence / 2)
-            if !Task.isCancelled, guidance != .nothing, lastReading.duration(to: .now) > Self.longestSilence {
+            guard !Task.isCancelled, lastReading.duration(to: .now) > Self.longestSilence else { continue }
+            if scene.isTooHot != isTooHot { isTooHot = scene.isTooHot }
+            if guidance != .nothing {
                 startOver()
                 await scene.follow(.stop)
             }
@@ -234,7 +243,7 @@ public final class GuideModel {
     var watchesEyes: Bool { preferences.showsGuidance && !preferences.isShootingProducts }
 
     /// The last swipe to another look.
-    public private(set) var lookSwipe: LookSwipe?
+    public internal(set) var lookSwipe: LookSwipe?
 
     public struct LookSwipe: Equatable, Sendable {
         public let isForward: Bool
@@ -346,6 +355,20 @@ extension GuideModel {
     }
 }
 
+// MARK: - Coming and going
+
+extension GuideModel {
+    /// Back to people, and to whoever is in view.
+    func startFresh() {
+        if preferences.isShootingProducts { preferences.isShootingProducts = false }
+        letGo()
+    }
+
+    /// People frame without touching the screen, so it has to stay on while the phone is in a hand. On a table it may
+    /// go dark after a while.
+    func isInHand(at time: ContinuousClock.Instant = .now) -> Bool { lastMove.duration(to: time) < .seconds(120) }
+}
+
 // MARK: - What the person picked
 
 extension GuideModel {
@@ -359,36 +382,5 @@ extension GuideModel {
         } else if let place = next.subject?.centre {
             chosenPlace = hold.toScreen(place)
         }
-    }
-}
-
-// MARK: - Looks
-
-extension GuideModel {
-    /// Changes to the next look or back, without leaving the picture.
-    func swipeLook(isForward: Bool) {
-        // A stranger's thumb is no reason for black and white.
-        guard !isHandedOver else { return }
-        var next = preferences
-        next.currentLook = next.currentLook.neighbour(isForward: isForward)
-        next.hasSwipedLooks = true
-        preferences = next
-        // Words about a look are out of date now. Anything else may stay.
-        if let notice, notice == lookNotice { self.notice = nil }
-        lookSwipe = LookSwipe(isForward: isForward, number: (lookSwipe?.number ?? 0) + 1)
-    }
-
-    func pickLook(_ look: FilmLook) {
-        preferences.currentLook = look
-        lookNotice = look.name
-        tell(look.name)
-    }
-
-    /// The row of looks was closed. Until the first swipe, that is the moment to mention the quicker way.
-    func looksClosed() {
-        guard lookNotice != nil, !preferences.hasSwipedLooks else { return }
-        let words = "Swipe the picture to change it"
-        lookNotice = words
-        tell(words, for: .seconds(2.5))
     }
 }

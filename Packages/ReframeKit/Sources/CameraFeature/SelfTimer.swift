@@ -59,6 +59,12 @@ public final class SelfTimer {
         said = nil
     }
 
+    /// A timer from yesterday would only surprise people.
+    func startFresh() {
+        cancel()
+        setting = .off
+    }
+
     private func count(from seconds: Int, _ job: Job) async {
         let start = ContinuousClock.now
         var before: CallOut?

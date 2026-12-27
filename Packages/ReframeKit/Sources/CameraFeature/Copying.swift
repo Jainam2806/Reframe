@@ -9,6 +9,7 @@ struct CopiedPhoto: Equatable {
     let number: Int
     /// Somebody else has the phone, so that the photographer can be in the photo.
     var isHandOver = false
+    var start = ContinuousClock.now
 
     static func == (first: CopiedPhoto, second: CopiedPhoto) -> Bool { first.number == second.number }
 }
@@ -86,8 +87,10 @@ extension GuideModel {
     }
 
     /// Nobody remembers after a night what they wanted to copy.
-    func forgetOldCopy(after pause: Duration) {
-        if copied != nil, pause > .seconds(900) { stopCopying() }
+    func forgetOldCopy(at time: ContinuousClock.Instant = .now) {
+        // The guidance may have been off when the copy was made.
+        guard let copied, max(copied.start, lastReading).duration(to: time) > .seconds(900) else { return }
+        stopCopying()
     }
 
     /// What to point at while there is nothing in view to copy the photo with.
