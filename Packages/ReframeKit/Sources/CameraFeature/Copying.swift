@@ -83,6 +83,14 @@ extension GuideModel {
     }
 }
 
+extension GuideModel {
+    /// Shows something for a moment and has VoiceOver say it, because no button does.
+    func tellAloud(_ words: String, for time: Duration) {
+        tell(words, for: time)
+        spokenNotice = SpokenNotice(words: words, number: (spokenNotice?.number ?? 0) + 1)
+    }
+}
+
 /// Finds one person in every photo, a little to the right.
 public struct SimulatedPhotoReader: PhotoReader {
     public init() {}

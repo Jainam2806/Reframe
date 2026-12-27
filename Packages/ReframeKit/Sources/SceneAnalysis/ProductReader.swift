@@ -99,6 +99,13 @@ enum SmallPicture {
         ) ?? Symmetry(axis: 0.5, strength: 0)
     }
 
+    static func horizons(in pixels: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> [HorizonLine]? {
+        let size = size(isLandscape: isLandscape(pixels, orientation: orientation))
+        return brightness(of: pixels, orientation: orientation, size: size).map {
+            HorizonLine.find(brightness: $0, width: size.width, height: size.height)
+        }
+    }
+
     /// What seems to grow out of somebody's head, and the top of what stands complete above everybody.
     static func aboveHeads(
         in pixels: CVPixelBuffer,

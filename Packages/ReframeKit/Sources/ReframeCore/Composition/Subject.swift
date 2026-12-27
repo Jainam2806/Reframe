@@ -132,6 +132,8 @@ public struct SceneReading: Equatable, Sendable {
     public var turns: [FaceTurn]?
     /// Something large above everybody's heads. Nil in the frames where nobody looked.
     public var viewAbove: ViewAbove?
+    /// Long straight edges across a place without people. Nil in the frames where nobody looked.
+    public var horizons: [HorizonLine]?
     /// What seems to grow out of heads. Nil in the frames where nobody looked.
     public var mergers: [Merger.Finding]?
     /// The zoom this frame was taken with, 1 for the main lens.

@@ -75,4 +75,7 @@ public struct Gravity: Equatable, Sendable {
         self.y = y
         self.z = z
     }
+
+    /// How far up the camera on the back points, in degrees. Straight down is -90.
+    public var elevation: Double { asin(min(1, max(-1, z))) * 180 / .pi }
 }

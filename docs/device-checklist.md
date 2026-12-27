@@ -133,6 +133,12 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The corners keep up with someone walking past, without a visible lag
 - [ ] Turning the phone on its side keeps the choice
 
+## Views without people
+
+- [ ] The sea or a plain with the horizon in the middle: "More sky" with clouds, "Less sky" without, once
+- [ ] The same held sideways, and zoomed in to 2x and 4x
+- [ ] A table, a shelf, a street, mountains and a lake that mirrors them: not a word about sky
+
 ## The timer
 
 - [ ] Ten seconds, phone on a wall, three friends: everybody hears the count and sees the light blink from ten steps away
