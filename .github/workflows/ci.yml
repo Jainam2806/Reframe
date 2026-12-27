@@ -72,7 +72,13 @@ jobs:
             -project Reframe.xcodeproj -scheme Reframe \
             -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
             -derivedDataPath build -resultBundlePath build/Tests.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+      - name: Say what failed
+        if: failure()
+        run: |
+          xcrun xcresulttool get test-results summary --path build/Tests.xcresult \
+            | jq -r '.testFailures[]? | "\(.testIdentifierString // .testName): \(.failureText)"'
       - name: Collect screenshots
         if: always()
         run: |

@@ -55,6 +55,64 @@ struct PhotoFinisherTests {
         if let ratio = shape.ratio { #expect(abs(width / height - ratio) < 0.01) }
     }
 
+    /// An upright picture with a sun near one corner that is four times as bright as white paper.
+    private static let sun = CGPoint(x: 240, y: 320)
+
+    private static func brightPicture() throws -> CIImage {
+        let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3))
+        let glare = try #require(CIColor(red: 4, green: 4, blue: 4, colorSpace: space))
+        let ground = CIImage(color: CIColor(red: 0.4, green: 0.4, blue: 0.4))
+        return CIImage(color: glare)
+            .cropped(to: CGRect(x: sun.x - 40, y: sun.y - 40, width: 80, height: 80))
+            .composited(over: ground.cropped(to: CGRect(x: 0, y: 0, width: 600, height: 800)))
+            .settingContentHeadroom(4)
+    }
+
+    /// The brightness at a place, 1 for white paper.
+    private func light(at place: CGPoint, in image: CIImage) throws -> Float {
+        let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3))
+        var pixel = [Float](repeating: 0, count: 4)
+        CIContext().render(
+            image,
+            toBitmap: &pixel,
+            rowBytes: 16,
+            bounds: CGRect(origin: place, size: CGSize(width: 1, height: 1)),
+            format: .RGBAf,
+            colorSpace: space
+        )
+        return pixel[1]
+    }
+
+    /// Whether a file holds the map that tells a bright screen where to glow.
+    private func glows(_ data: Data) throws -> Bool {
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        return CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
+    }
+
+    @Test("a border keeps the extra brightness in its place, and the paper does not glow")
+    func brightness() throws {
+        let finish = PhotoFinish(border: .white)
+        let framed = PhotoFinisher().compose(try Self.brightPicture(), as: finish, seed: 0)
+        let layout = finish.layout(width: 600, height: 800)
+        let sun = CGPoint(
+            x: layout.photo.x + Self.sun.x,
+            y: layout.canvasHeight - layout.photo.maxY + Self.sun.y
+        )
+        #expect(try light(at: sun, in: framed) > 3.5)
+        #expect(try light(at: CGPoint(x: framed.extent.width - sun.x, y: sun.y), in: framed) < 0.5)
+        #expect(try light(at: CGPoint(x: 2, y: 2), in: framed) < 1.1)
+    }
+
+    @Test("a bright photo stays one file with both, except with a film look or for the screen")
+    func brightFile() throws {
+        let finisher = PhotoFinisher(isInBackground: { false }, readBright: { _ in try? Self.brightPicture() })
+        let photo = try original()
+        #expect(try glows(try finisher.finish(photo, as: PhotoFinish(border: .white))))
+        #expect(try !glows(try finisher.finish(photo, as: PhotoFinish(look: FilmLook.all[1], border: .white))))
+        #expect(try !glows(try finisher.finish(photo, as: PhotoFinish(border: .white), longestSide: 400)))
+        #expect(try !glows(try PhotoFinisher().finish(photo, as: PhotoFinish(border: .white))), "nothing to keep")
+    }
+
     @Test("a small version is small, and nonsense is refused")
     func small() throws {
         let data = try PhotoFinisher().finish(try original(), as: PhotoFinish(), longestSide: 400)

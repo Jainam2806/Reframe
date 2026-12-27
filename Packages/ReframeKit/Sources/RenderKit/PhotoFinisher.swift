@@ -15,9 +15,18 @@ public struct PhotoFinisher: PhotoFinishing {
     private static let colors = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
 
     private let isInBackground: @Sendable () async -> Bool
+    /// Reads a photo with its extra brightness. A simulator cannot do that, so tests bring their own.
+    private let readBright: @Sendable (Data) -> CIImage?
 
     public init(isInBackground: @escaping @Sendable () async -> Bool = { false }) {
+        self.init(isInBackground: isInBackground) { data in
+            CIImage(data: data, options: [.applyOrientationProperty: true, .expandToHDR: true])
+        }
+    }
+
+    init(isInBackground: @escaping @Sendable () async -> Bool, readBright: @escaping @Sendable (Data) -> CIImage?) {
         self.isInBackground = isInBackground
+        self.readBright = readBright
     }
 
     /// - Parameters:
@@ -55,9 +64,22 @@ public struct PhotoFinisher: PhotoFinishing {
             tiff[kCGImagePropertyTIFFOrientation as String] = 1
             kept[kCGImagePropertyTIFFDictionary as String] = tiff
         }
-        let options = [
+        let options: [CIImageRepresentationOption: Any] = [
             CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.92
         ]
+        if longestSide == nil, let bright = brightVersion(of: original, as: finish, seed: seed) {
+            // Both together make one file that glows on a bright screen and looks right on every other.
+            var both = options
+            both[.hdrImage] = bright
+            // Apple's own note says how bright the old file was, and this one says it in its own way.
+            var notes = kept
+            notes[kCGImagePropertyMakerAppleDictionary as String] = nil
+            let plain = result.settingProperties(notes)
+            if let data = try? context.heif10Representation(of: plain, colorSpace: Self.colors, options: both) {
+                return data
+            }
+        }
+        // A photo without the glow is better than one without its border.
         let finished = result.settingProperties(kept)
         if let data = try? context.heif10Representation(of: finished, colorSpace: Self.colors, options: options) {
             return data
@@ -67,6 +89,14 @@ public struct PhotoFinisher: PhotoFinishing {
             throw .notWritten
         }
         return data
+    }
+
+    /// The same photo with the extra brightness that an iPhone saves next to it. A film look is made for ordinary
+    /// brightness, so it goes without.
+    private func brightVersion(of original: Data, as finish: PhotoFinish, seed: Int) -> CIImage? {
+        guard finish.look == .natural, let image = readBright(original), image.contentHeadroom > 1 else { return nil }
+        // Putting pictures together makes Core Image forget how bright they can be.
+        return compose(image, as: finish, seed: seed).settingContentHeadroom(image.contentHeadroom)
     }
 
     public func version(of original: Data, as finish: PhotoFinish, longestSide: Double?) async -> Data? {
