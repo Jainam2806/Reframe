@@ -70,6 +70,23 @@ struct ViewTests {
         #expect(Skyline.find(brightness: [], width: 96, height: 128) == nil)
     }
 
+    @Test("knows a blue sky from a white one")
+    func skyColour() {
+        func isBlue(_ sky: [UInt8], ground: [UInt8] = [90, 80, 60], above end: Double = 0.5) -> Bool {
+            let half = 16 * 24
+            let colours = Array(repeating: sky + [255], count: half) + Array(repeating: ground + [255], count: half)
+            return Skyline.isBlue(colours: Array(colours.joined()), width: 24, above: end)
+        }
+        #expect(isBlue([110, 160, 220]))
+        #expect(isBlue([170, 195, 225]), "pale")
+        #expect(!isBlue([222, 226, 230]), "a white day, with snow or without")
+        #expect(!isBlue([150, 152, 158]), "grey clouds")
+        #expect(!isBlue([230, 170, 120]), "evening")
+        #expect(!isBlue([222, 226, 230], ground: [40, 90, 200]), "the sea is not the sky")
+        #expect(isBlue([110, 160, 220], above: 0), "one row is enough")
+        #expect(!Skyline.isBlue(colours: [], width: 24, above: 0.5))
+    }
+
     // MARK: - Guidance
 
     /// Somebody who stands still, holds the phone and does what it says.
@@ -137,6 +154,26 @@ struct ViewTests {
         // One steep peak in the middle of flat land.
         var tower = Visitor(elevation: 22, peak: 43, ridge: 0)
         #expect(tower.watch(seconds: 4) { $1.skyline = $0.skyline }.allSatisfy { $0.advice == nil })
+    }
+
+    @Test("nobody loses a snowy summit to less sky: under a white sky it may be there unseen")
+    func whiteDay() {
+        for isBlue in [true, false] {
+            var visitor = Visitor(elevation: 22, peak: 6, ridge: 2)
+            let mountains = visitor.watch(seconds: 6) {
+                $1.skyline = $0.skyline
+                $1.skyline?.isBlue = isBlue
+            }
+            #expect(mountains.contains { $0.advice != nil } == isBlue)
+            // A lake in front of the mountains.
+            var walker = Visitor(elevation: 22)
+            let lake = walker.watch(seconds: 4) { visitor, scene in
+                let row = visitor.row(0)
+                scene.horizons = [HorizonLine(row: row)]
+                scene.skyline = Skyline(row: row, top: row - 0.02, isBlue: isBlue)
+            }
+            #expect(lake.contains { $0.advice != nil } == isBlue)
+        }
     }
 
     @Test("a sunset over the sea in the middle asks for more sky once, and the light follows")
