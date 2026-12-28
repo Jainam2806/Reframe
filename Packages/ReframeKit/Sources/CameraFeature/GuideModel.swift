@@ -86,7 +86,7 @@ public final class GuideModel {
 
     enum Straightening { case turnLeft, turnRight }
 
-    private var asksToStraighten: Bool { isCrooked && preferences.showsLevel }
+    var asksToStraighten: Bool { isCrooked && preferences.showsLevel }
 
     /// Goes up when a shot lines up, at most once in a while, so a hand at the limit does not make the phone buzz.
     public private(set) var lineUps = 0
@@ -127,7 +127,7 @@ public final class GuideModel {
     /// When the phone moved last. In a hand it always does.
     @ObservationIgnored private(set) var lastMove = ContinuousClock.now
     /// The phone is too hot to look at the picture.
-    private var isTooHot = false
+    private(set) var isTooHot = false
     private var lastLineUp: ContinuousClock.Instant?
     @ObservationIgnored private var noticeEnd: Task<Void, Never>?
     /// The last words about a look since the app was opened.
