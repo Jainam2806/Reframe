@@ -289,6 +289,7 @@ extension RingLook {
             start: roll.id,
             startTime: roll.startTime,
             finisher: shooting.finisher,
+            hold: guide.hold,
             waitsForPhotos: shooting.waitsForPhotos,
             spares: shooting.spares,
             undecided: shooting.undecided,

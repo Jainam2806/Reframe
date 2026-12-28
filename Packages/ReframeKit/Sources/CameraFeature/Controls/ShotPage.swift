@@ -11,6 +11,10 @@ struct ShotPage: View {
     let label: String
     /// Whether this is the page in view, right beside it, or far away.
     let distance: Int
+    /// The photo turns with the phone, like in Photos.
+    let hold: DeviceHold
+    /// Goes on by so many photos.
+    let turnPage: (Int) -> Void
     @Binding var isZoomed: Bool
     /// How long to show the picture from before the advice, before it turns into the photo by itself. Nil to not begin
     /// with it.
@@ -38,32 +42,16 @@ struct ShotPage: View {
     }
 
     var body: some View {
-        ZStack {
-            if let picture = before ?? original ?? image ?? quick {
-                ZoomablePhoto(
-                    image: picture,
-                    label: label,
-                    canCompare: !finish.changesNothing && before == nil,
-                    isInView: distance == 0,
-                    isZoomed: $isZoomed
-                ) { wantsOriginal = $0 }
-            } else {
-                Color.clear
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if original != nil {
-                Text("Original")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background { Ground().clipShape(.capsule) }
-                    .padding(.bottom, 16)
-                    .transition(.opacity)
-            } else if distance == 0, !isZoomed {
-                chips.padding(.bottom, 12).transition(.opacity)
-            }
+        GeometryReader { space in
+            let isTurned = hold.isLandscape
+            page
+                .frame(
+                    width: isTurned ? space.size.height : space.size.width,
+                    height: isTurned ? space.size.width : space.size.height
+                )
+                .rotationEffect(.degrees(hold.contentRotation))
+                .position(x: space.size.width / 2, y: space.size.height / 2)
+                .responds(to: hold)
         }
         .animation(.easeOut(duration: 0.15), value: original != nil)
         .animation(.easeInOut(duration: 0.35), value: before != nil)
@@ -87,6 +75,39 @@ struct ShotPage: View {
             }
             let next = await ScreenImage.decode(shot.photo.file.data, longestSide: 1_600)
             if !Task.isCancelled { original = next }
+        }
+    }
+
+    /// The photo and what is said about it, the right way up for the person.
+    private var page: some View {
+        ZStack {
+            if let picture = before ?? original ?? image ?? quick {
+                ZoomablePhoto(
+                    image: picture,
+                    label: label,
+                    canCompare: !finish.changesNothing && before == nil,
+                    isInView: distance == 0,
+                    hold: hold,
+                    turnPage: turnPage,
+                    isZoomed: $isZoomed
+                ) { wantsOriginal = $0 }
+            } else {
+                Color.clear
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if original != nil {
+                Text("Original")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background { Ground().clipShape(.capsule) }
+                    .padding(.bottom, 16)
+                    .transition(.opacity)
+            } else if distance == 0, !isZoomed {
+                chips.padding(.bottom, 12).transition(.opacity)
+            }
         }
     }
 

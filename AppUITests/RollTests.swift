@@ -53,6 +53,49 @@ final class RollTests: AppTestCase {
         keepScreenshot(of: app, named: "reframed")
     }
 
+    func testAPhotoTurnsWithThePhone() {
+        let app = launch("--tilt=-90")
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        app.buttons["last-shot"].tap()
+        let photo = app.images["photo"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["share"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "turned")
+        // An upright photo lies across the portrait screen for whoever holds the phone sideways.
+        XCTAssertGreaterThan(photo.frame.width, photo.frame.height)
+    }
+
+    func testASwipeGoesOnWhenThePhoneIsHeldSideways() {
+        let app = launch("--tilt=-90")
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        app.buttons["shutter"].tap()
+        // The second one needs a moment to be saved.
+        sleep(2)
+        app.buttons["last-shot"].tap()
+        let (first, second) = (app.buttons["shot-1"], app.buttons["shot-2"])
+        XCTAssertTrue(second.waitForExistence(timeout: 15))
+        XCTAssertTrue(second.isSelected)
+        // With the top of the phone to the left, down on the screen is to the right for the person: the one before.
+        // It is also the swipe that closes an upright photo.
+        swipe(in: app, from: 0.3, to: 0.5)
+        let isOpen = app.buttons["share"].exists
+        XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 5), "still open: \(isOpen)")
+        swipe(in: app, from: 0.5, to: 0.3)
+        XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["share"].exists)
+    }
+
+    /// Up or down in the middle of the screen, in shares of its height.
+    private func swipe(in app: XCUIApplication, from start: Double, to end: Double) {
+        let finger = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
+        let goal = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end))
+        finger.press(forDuration: 0.05, thenDragTo: goal, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
     func testTheSamePhotoWithMe() {
         let app = launch()
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))

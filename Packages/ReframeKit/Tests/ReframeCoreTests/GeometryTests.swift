@@ -36,4 +36,14 @@ struct GeometryTests {
         #expect(abs(moved.across - (end.x - start.x)) < 1e-9)
         #expect(abs(moved.down - (end.y - start.y)) < 1e-9)
     }
+
+    @Test("a swipe to the left goes on to the next photo, however the phone is held")
+    func pages() {
+        #expect(DeviceHold.portrait.pages(across: -80, down: 10) == 1)
+        #expect(DeviceHold.landscapeLeft.pages(across: 5, down: -80) == 1)
+        #expect(DeviceHold.landscapeRight.pages(across: 5, down: 80) == 1)
+        #expect(DeviceHold.landscapeRight.pages(across: 5, down: -80) == -1)
+        #expect(DeviceHold.landscapeLeft.pages(across: 80, down: 10) == 0, "that is up or down for them")
+        #expect(DeviceHold.landscapeLeft.pages(across: 0, down: 30) == 0)
+    }
 }
