@@ -157,10 +157,17 @@ final class ShootingTests: AppTestCase {
         app.buttons["shutter"].tap()
         XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
         app.buttons["last-shot"].tap()
-        XCTAssertTrue(app.buttons["1:1"].waitForExistence(timeout: 10))
-        app.buttons["1:1"].tap()
+        XCTAssertTrue(app.buttons["Square"].waitForExistence(timeout: 10))
+        app.buttons["Square"].tap()
         XCTAssertTrue(app.buttons["share"].waitForExistence(timeout: 10))
         keepScreenshot(of: app, named: "share")
+        // A choice stays with the photo.
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["share"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(isInReach(app.buttons["last-shot"]))
+        app.buttons["last-shot"].tap()
+        XCTAssertTrue(app.buttons["Square"].wait(for: \.isSelected, toEqual: true, timeout: 10))
+        XCTAssertTrue(app.buttons["save-version"].exists)
         app.buttons["Close"].tap()
 
         // Leave the simulator the way it was.

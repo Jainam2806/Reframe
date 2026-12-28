@@ -19,9 +19,15 @@ extension ShootingModel {
         }
         var file = PhotoFile(data: data)
         file.place = shot.place
+        // It is finished already, and only has to land in the same place.
+        var album: PhotoFinish?
+        if finish.isForTheAlbum {
+            album = PhotoFinish()
+            album?.isForTheAlbum = true
+        }
         var isSaved = false
         await report { () async throws(PhotoSaveError) in
-            try await saver.save(file, as: nil)
+            try await saver.save(file, as: album)
             isSaved = true
         }
         return isSaved
