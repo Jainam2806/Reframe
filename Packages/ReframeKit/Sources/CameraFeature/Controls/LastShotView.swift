@@ -20,6 +20,14 @@ struct LastShotView: View {
     @State private var isZoomed = false
     /// The picture for the share sheet, once it is ready.
     @State private var finished: (id: Int, image: UIImage)?
+    /// What was found to be better, by photo.
+    @State private var recuts: [Int: Recut] = [:]
+    /// The versions that are in Photos, too.
+    @State private var savedVersions: [Int: PhotoFinish] = [:]
+    let findRecut: (TakenPhoto) async -> Recut?
+    /// Returns whether it worked.
+    let saveVersion: (TakenPhoto, PhotoFinish) async -> Bool
+    @State private var isSaving = false
     /// Takes the same photo again, for somebody who was behind the camera.
     let takeAgain: (TakenPhoto) -> Void
     /// Saves one that was not the best of its three.
@@ -34,10 +42,14 @@ struct LastShotView: View {
         finisher: (any PhotoFinishing)?,
         waitsForPhotos: Bool = false,
         spares: Set<Int> = [],
+        findRecut: @escaping (TakenPhoto) async -> Recut?,
+        saveVersion: @escaping (TakenPhoto, PhotoFinish) async -> Bool,
         takeAgain: @escaping (TakenPhoto) -> Void,
         keep: @escaping (TakenPhoto) -> Void
     ) {
         self.keep = keep
+        self.findRecut = findRecut
+        self.saveVersion = saveVersion
         self.spares = spares
         self.takeAgain = takeAgain
         self.shots = shots
@@ -56,6 +68,16 @@ struct LastShotView: View {
                 KeepButton { keep(shot) }
             } else if waitsForPhotos {
                 photosAccess
+            } else if let shot, finish(of: shot).recut != nil {
+                let version = finish(of: shot)
+                SaveVersionButton(isSaved: savedVersions[shot.id] == version) {
+                    isSaving = true
+                    Task {
+                        if await saveVersion(shot, version) { savedVersions[shot.id] = version }
+                        isSaving = false
+                    }
+                }
+                .disabled(isSaving)
             }
             if shots.count > 1 { ShotRow(shots: shots, current: $current) }
             if finisher != nil, let shot { tray(for: shot) }
@@ -65,11 +87,22 @@ struct LastShotView: View {
                 .animation(.easeOut(duration: 0.3), value: current)
         }
         .accessibilityAction(.escape) { dismiss() }
+        .task(id: current) {
+            guard finisher != nil, let shot, recuts[shot.id] == nil else { return }
+            let recut = await findRecut(shot)
+            if !Task.isCancelled, let recut { recuts[shot.id] = recut }
+        }
     }
 
     private var shot: TakenPhoto? { shots.first { $0.id == current } ?? shots.last }
 
     private var place: Int { shots.firstIndex { $0.id == shot?.id } ?? 0 }
+
+    private func change(_ shot: TakenPhoto, to recut: Recut?) {
+        var next = finish(of: shot)
+        next.recut = recut
+        changes[shot.id] = next
+    }
 
     private func finish(of shot: TakenPhoto) -> PhotoFinish { changes[shot.id] ?? shot.finish }
 
@@ -84,8 +117,11 @@ struct LastShotView: View {
                         finisher: finisher,
                         label: String(localized: "Photo \(index + 1) of \(shots.count)"),
                         distance: abs(index - place),
-                        isZoomed: $isZoomed
-                    ) { finished = (shot.id, $0) }
+                        isZoomed: $isZoomed,
+                        recut: recuts[shot.id],
+                        reframe: { change(shot, to: $0) },
+                        onFinish: { finished = (shot.id, $0) }
+                    )
                     .containerRelativeFrame([.horizontal, .vertical])
                     .accessibilityHidden(index != place)
                 }

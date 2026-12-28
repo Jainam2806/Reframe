@@ -46,6 +46,7 @@ extension ShootingModel {
             // The first one goes to the corner at once. Another one may take its place in a moment.
             shot.isSpare = !shots.isEmpty
             shot.isUndecided = true
+            shot.place = photo.file.place
             shot.before = await before?.value
             shots.append(shot)
             keepInRoll(shot)

@@ -74,6 +74,18 @@ extension GuideModel {
     /// The phone is back, and its owner looks at the photos.
     func endHandOver() { if isHandedOver { stopCopying() } }
 
+    /// What could still be done about a photo that was taken in a hurry.
+    func recut(of shot: TakenPhoto) async -> Recut? {
+        // Products have a cut of their own.
+        guard shot.finish.product == nil else { return nil }
+        // The front camera looks the other way, so it was turned the other way.
+        let tilt = shot.finish.tilt.map { shot.side == .front ? -$0 : $0 }
+        guard let framing = await reader?.framing(of: shot.quickData) else {
+            return Recut.suggest(for: nil, tilt: tilt, ratio: 3.0 / 4)
+        }
+        return framing.target.recut(tilt: tilt, side: shot.side)
+    }
+
     private func start(_ copy: CopiedPhoto) {
         copied = copy
         // Without these nobody would be guided.

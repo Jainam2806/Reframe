@@ -48,19 +48,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         // Two fingers, two taps: a photo from anywhere on the screen with VoiceOver.
         .accessibilityAction(.magicTap) { shoot() }
         .fullScreenCover(item: $openedRoll) { roll in
-            LastShotView(
-                shots: roll.shots,
-                start: roll.id,
-                finisher: shooting.finisher,
-                waitsForPhotos: shooting.waitsForPhotos,
-                spares: shooting.spares
-            ) { shot in
-                openedRoll = nil
-                Task { await guide.handOver(shot) }
-            } keep: { shot in
-                Task { await shooting.keep(shot) }
-            }
-            .navigationTransition(.zoom(sourceID: ShotShelf.corner, in: shots))
+            opened(roll).navigationTransition(.zoom(sourceID: ShotShelf.corner, in: shots))
         }
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(
@@ -288,6 +276,23 @@ struct RingLook<Picture: View, Notice: View>: View {
 }
 
 extension RingLook {
+    fileprivate func opened(_ roll: OpenedRoll) -> some View {
+        LastShotView(
+            shots: roll.shots,
+            start: roll.id,
+            finisher: shooting.finisher,
+            waitsForPhotos: shooting.waitsForPhotos,
+            spares: shooting.spares,
+            findRecut: guide.recut(of:),
+            saveVersion: { shot, finish in await shooting.save(shot, as: finish) },
+            takeAgain: { shot in
+                openedRoll = nil
+                Task { await guide.handOver(shot) }
+            },
+            keep: { shot in Task { await shooting.keep(shot) } }
+        )
+    }
+
     /// Everybody is on their way into the picture, and nobody holds the phone.
     fileprivate var isPosing: Bool { timer.isRunning && timer.setting == .long }
 

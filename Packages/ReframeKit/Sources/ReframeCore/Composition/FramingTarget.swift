@@ -6,6 +6,8 @@ public struct FramingTarget: Equatable, Sendable {
     public let ratio: Double
     /// Who the photo is about for each camera. In a selfie a friend further back counts too.
     private var subjects: [CameraSide: Subject]
+    /// Everybody and everything that stands out in the photo.
+    private let boxes: [FrameRect]
 
     public var kind: Subject.Kind { subject(for: .back).kind }
 
@@ -19,6 +21,9 @@ public struct FramingTarget: Equatable, Sendable {
         guard ratio > 0, !subjects.isEmpty else { return nil }
         self.ratio = ratio
         self.subjects = subjects
+        boxes =
+            photo.people.map(\.box)
+            + photo.objects.filter { $0.confidence >= 0.5 && (0.01...0.5).contains($0.box.area) }.map(\.box)
     }
 
     /// The same for both cameras, when it is known which one took the photo.
@@ -39,6 +44,11 @@ public struct FramingTarget: Equatable, Sendable {
             result = tracker.update(photo)
         }
         return result?.subject
+    }
+
+    /// A better framing from inside this photo, if there is one.
+    public func recut(tilt: Double?, side: CameraSide) -> Recut? {
+        Recut.suggest(for: subject(for: side), beside: boxes, tilt: tilt, ratio: ratio)
     }
 
     /// Which way to hold the phone, or nil when a square photo leaves the choice.
@@ -66,7 +76,7 @@ public struct FramingTarget: Equatable, Sendable {
 }
 
 extension Subject {
-    fileprivate func moved(_ move: (FrameRect) -> FrameRect) -> Subject {
+    func moved(_ move: (FrameRect) -> FrameRect) -> Subject {
         guard kind == .people else { return Subject(object: move(box), confidence: confidence) }
         return Subject(people: people.map { Person(box: move($0.box), face: $0.face.map(move)) })
     }

@@ -1,6 +1,12 @@
 import ReframeCore
 
 extension GuideModel {
+    public struct LookSwipe: Equatable, Sendable {
+        public let isForward: Bool
+        /// Tells two swipes in the same direction apart.
+        let number: Int
+    }
+
     /// Changes to the next look or back, without leaving the picture.
     func swipeLook(isForward: Bool) {
         // A stranger's thumb is no reason for black and white.

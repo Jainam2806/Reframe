@@ -259,12 +259,6 @@ public final class GuideModel {
     /// The last swipe to another look.
     public internal(set) var lookSwipe: LookSwipe?
 
-    public struct LookSwipe: Equatable, Sendable {
-        public let isForward: Bool
-        /// Tells two swipes in the same direction apart.
-        let number: Int
-    }
-
     /// Shows something for a moment, for example what a button did.
     func tell(_ words: String, for time: Duration = .seconds(1.2)) {
         notice = words
@@ -335,12 +329,18 @@ public final class GuideModel {
 
 extension GuideModel {
     /// True when the original can be used as it is. It does not depend on what is in view.
-    var changesNothing: Bool { finish(around: nil).changesNothing }
+    /// The screen asks for this each time it is drawn, so it must not read anything that trembles, like the level.
+    var changesNothing: Bool { recipe(for: .now, around: nil).changesNothing }
 
     /// What to do with a photo that is taken now.
-    func finish(at date: Date = .now) -> PhotoFinish { finish(at: date, around: subjectInThePhoto) }
+    func finish(at date: Date = .now) -> PhotoFinish {
+        var finish = recipe(for: date, around: subjectInThePhoto)
+        // Pointing far down, a little turn of the hand reads as a lot.
+        if case .horizon(let tilt) = level, abs(elevation ?? 0) < 45 { finish.tilt = tilt }
+        return finish
+    }
 
-    private func finish(at date: Date = .now, around subject: FrameRect?) -> PhotoFinish {
+    private func recipe(for date: Date, around subject: FrameRect?) -> PhotoFinish {
         let product = preferences.isShootingProducts ? preferences.product : nil
         var finish = PhotoFinish(
             look: preferences.currentLook,

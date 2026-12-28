@@ -89,6 +89,36 @@ struct PhotoFinisherTests {
         return CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
     }
 
+    @Test("a better framing makes a crooked horizon straight and keeps the right part")
+    func recut() throws {
+        let page = CGRect(x: 0, y: 0, width: 300, height: 400)
+        let sea = CIImage(color: .black).cropped(to: CGRect(x: -500, y: -500, width: 1_300, height: 700))
+        let view = sea.composited(over: CIImage(color: .white).cropped(to: page.insetBy(dx: -500, dy: -500)))
+        // The phone was turned clockwise, so the horizon climbs to the right.
+        let crooked = view.transformed(
+            by: CGAffineTransform(translationX: 150, y: 200).rotated(by: 4 * .pi / 180).translatedBy(x: -150, y: -200)
+        ).cropped(to: page)
+        #expect(try light(at: CGPoint(x: 5, y: 197), in: crooked) > 0.9)
+        #expect(try light(at: CGPoint(x: 295, y: 203), in: crooked) < 0.1)
+
+        let straight = PhotoFinisher.apply(Recut(turn: 4), to: crooked)
+        #expect(straight.extent == page)
+        for x in [2.0, 150, 297] {
+            #expect(try light(at: CGPoint(x: x, y: 204), in: straight) > 0.9)
+            #expect(try light(at: CGPoint(x: x, y: 195), in: straight) < 0.1)
+        }
+        // The upper two thirds: what was in the middle is now a quarter of the way up.
+        let part = PhotoFinisher.apply(
+            Recut(frame: FrameRect(x: 0.2, y: 0, width: 2 / 3, height: 2 / 3)),
+            to: view.cropped(to: page)
+        )
+        #expect(part.extent == CGRect(x: 0, y: 0, width: 200, height: 266))
+        #expect(try light(at: CGPoint(x: 100, y: 70), in: part) > 0.9)
+        #expect(try light(at: CGPoint(x: 100, y: 62), in: part) < 0.1)
+        let finished = PhotoFinisher().compose(part, as: PhotoFinish(shape: .square), seed: 0)
+        #expect(finished.extent.width == finished.extent.height)
+    }
+
     @Test("a border keeps the extra brightness in its place, and the paper does not glow")
     func brightness() throws {
         let finish = PhotoFinish(border: .white)

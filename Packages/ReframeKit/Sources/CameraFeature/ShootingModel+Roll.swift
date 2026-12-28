@@ -11,6 +11,22 @@ extension ShootingModel {
         if roll.count > Self.longestRoll { roll.removeFirst() }
     }
 
+    /// Saves another version of a photo that is in Photos already. The original is there, so this one goes alone.
+    /// - Returns: False when it could not be made or saved.
+    func save(_ shot: TakenPhoto, as finish: PhotoFinish) async -> Bool {
+        guard let data = await finisher?.version(of: shot.photo.file.data, as: finish, longestSide: nil) else {
+            return false
+        }
+        var file = PhotoFile(data: data)
+        file.place = shot.place
+        var isSaved = false
+        await report { () async throws(PhotoSaveError) in
+            try await saver.save(file, as: nil)
+            isSaved = true
+        }
+        return isSaved
+    }
+
     /// Does the saving and says what went wrong, if anything did.
     func report(_ saving: () async throws(PhotoSaveError) -> Void) async {
         do {

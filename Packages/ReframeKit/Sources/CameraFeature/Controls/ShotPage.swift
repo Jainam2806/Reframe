@@ -12,6 +12,9 @@ struct ShotPage: View {
     /// Whether this is the page in view, right beside it, or far away.
     let distance: Int
     @Binding var isZoomed: Bool
+    /// A better framing from inside the photo, if there is one.
+    let recut: Recut?
+    let reframe: (Recut?) -> Void
     /// Hands over the finished picture, for the share sheet.
     let onFinish: (UIImage) -> Void
 
@@ -52,10 +55,8 @@ struct ShotPage: View {
                     .background { Ground().clipShape(.capsule) }
                     .padding(.bottom, 16)
                     .transition(.opacity)
-            } else if shot.before != nil, distance == 0, !isZoomed {
-                BeforeButton(isShowing: before != nil) { wantsBefore.toggle() }
-                    .padding(.bottom, 12)
-                    .transition(.opacity)
+            } else if distance == 0, !isZoomed {
+                chips.padding(.bottom, 12).transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.15), value: original != nil)
@@ -82,6 +83,29 @@ struct ShotPage: View {
         }
     }
 
+    private var chips: some View {
+        HStack(spacing: 8) {
+            if shot.before != nil {
+                PhotoChip(
+                    title: before == nil ? "Before" : "Where you started",
+                    symbol: before == nil ? "arrow.uturn.backward" : "arrow.uturn.forward"
+                ) {
+                    wantsBefore.toggle()
+                }
+                .accessibilityHint("Shows the picture when the advice began, or your photo again")
+                .accessibilityIdentifier("before")
+            }
+            if let recut, before == nil {
+                let isOn = finish.recut != nil
+                PhotoChip(title: isOn ? "Reframed" : "Reframe", symbol: isOn ? "checkmark" : "crop.rotate") {
+                    reframe(isOn ? nil : recut)
+                }
+                .accessibilityHint(isOn ? "Goes back to the whole photo" : "Straightens it and cuts it better")
+                .accessibilityIdentifier("reframe")
+            }
+        }
+    }
+
     /// The version for the screen: large enough to zoom in, small enough to be quick.
     private func develop() async {
         // Twelve of them would not fit in memory.
@@ -101,32 +125,6 @@ struct ShotPage: View {
         guard !Task.isCancelled, let next else { return }
         image = next
         onFinish(next)
-    }
-}
-
-/// Shows the way from the first look to the photo, there and back.
-private struct BeforeButton: View {
-    let isShowing: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(
-                isShowing ? "Where you started" : "Before",
-                systemImage: isShowing ? "arrow.uturn.forward" : "arrow.uturn.backward"
-            )
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .frame(height: 36)
-            .background { Ground().clipShape(.capsule) }
-            .frame(minHeight: Metrics.target)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityHint(isShowing ? "Shows your photo again" : "Shows the picture when the advice began")
-        .accessibilityIdentifier("before")
     }
 }
 
