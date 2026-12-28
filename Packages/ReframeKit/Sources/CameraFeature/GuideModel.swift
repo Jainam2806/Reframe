@@ -72,7 +72,7 @@ public final class GuideModel {
     }
 
     /// True after a while with nothing to guide.
-    private var isSearching = false
+    private(set) var isSearching = false
     @ObservationIgnored private var nothingSince: ContinuousClock.Instant?
 
     /// True while straightening the phone is the thing to do.

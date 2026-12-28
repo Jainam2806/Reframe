@@ -26,3 +26,17 @@ struct TipMoment: Equatable {
         brightness = shooting.brightness
     }
 }
+
+/// A small mark on the button for the looks.
+struct LookIsOn: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Circle()
+            .fill(Color(palette.ink))
+            .stroke(.black.opacity(Metrics.shade), lineWidth: 1.5)
+            .frame(width: 9, height: 9)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}

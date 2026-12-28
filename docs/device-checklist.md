@@ -190,7 +190,9 @@ Switched off until this list says that it is quick enough.
 - [ ] The saved photo looks like the live picture did
 - [ ] In Photos, Revert brings the original back
 - [ ] A full-size photo with a look is saved within 2 seconds
-- [ ] The share sheet opens within a second, and Instagram takes the photo in 4:5, 1:1 and 9:16
+- [ ] A border picked on a photo is still there after closing it, and "Save this version too" puts it in Photos
+- [ ] The very first photo flies to the corner before Photos asks for access
+- [ ] The share sheet opens within a second, and Instagram takes the photo as Post, Square and Story
 - [ ] The looks suit your friends' skin, in sun and in the shade
 
 ## v0.4 Product photos

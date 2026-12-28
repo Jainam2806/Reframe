@@ -121,7 +121,7 @@ struct SettingsView: View {
             if guide.preferences.isShootingProducts {
                 Picker("Shape", selection: $guide.preferences.product.shape) {
                     Text("Square").tag(PhotoShape.square)
-                    Text("4:5").tag(PhotoShape.portrait)
+                    Text("Post").tag(PhotoShape.portrait)
                 }
                 Picker("Place", selection: $guide.preferences.product.placement) {
                     Text("Middle").tag(ProductStyle.Placement.centre)

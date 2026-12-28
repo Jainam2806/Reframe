@@ -15,48 +15,48 @@ struct LastShotView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.palette) private var palette
     @State private var current: Int?
-    /// What was changed here, by photo. Everything else stays as it was taken.
-    @State private var changes: [Int: PhotoFinish] = [:]
+    @Binding private var edits: ShotEdits
     @State private var isZoomed = false
     /// The picture for the share sheet, once it is ready.
     @State private var finished: (id: Int, image: UIImage)?
-    /// What was found to be better, by photo.
-    @State private var recuts: [Int: Recut] = [:]
-    /// The versions that are in Photos, too.
-    @State private var savedVersions: [Int: PhotoFinish] = [:]
     let findRecut: (TakenPhoto) async -> Recut?
     /// Returns whether it worked.
     let saveVersion: (TakenPhoto, PhotoFinish) async -> Bool
-    @State private var isSaving = false
     /// Takes the same photo again, for somebody who was behind the camera.
     let takeAgain: (TakenPhoto) -> Void
     /// Saves one that was not the best of its three.
-    let keep: (TakenPhoto) -> Void
+    let keep: (TakenPhoto, PhotoFinish) async -> Bool
     /// The photo that begins with the picture from before the advice, until it has.
     @State private var revealed: Int?
     private let startTime: Duration?
     /// Which ones are not saved. It can change while this is open.
     let spares: Set<Int>
+    /// Which ones may still turn out not to be saved.
+    let undecided: Set<Int>
 
     /// - Parameter start: The photo to begin with. The others are a swipe away.
     init(
         shots: [TakenPhoto],
+        edits: Binding<ShotEdits>,
         start: Int,
         startTime: Duration? = nil,
         finisher: (any PhotoFinishing)?,
         waitsForPhotos: Bool = false,
         spares: Set<Int> = [],
+        undecided: Set<Int> = [],
         findRecut: @escaping (TakenPhoto) async -> Recut?,
         saveVersion: @escaping (TakenPhoto, PhotoFinish) async -> Bool,
         takeAgain: @escaping (TakenPhoto) -> Void,
-        keep: @escaping (TakenPhoto) -> Void
+        keep: @escaping (TakenPhoto, PhotoFinish) async -> Bool
     ) {
         self.keep = keep
+        _edits = edits
         self.startTime = startTime
         _revealed = State(initialValue: startTime == nil ? nil : start)
         self.findRecut = findRecut
         self.saveVersion = saveVersion
         self.spares = spares
+        self.undecided = undecided
         self.takeAgain = takeAgain
         self.shots = shots
         self.finisher = finisher
@@ -71,19 +71,15 @@ struct LastShotView: View {
                 topRow
             }
             if let shot, spares.contains(shot.id) {
-                KeepButton { keep(shot) }
+                KeepButton {
+                    let version = finish(of: shot)
+                    Task { if await keep(shot, version) { edits.keep(version, of: shot) } }
+                }
             } else if waitsForPhotos {
                 photosAccess
-            } else if let shot, finish(of: shot).recut != nil {
-                let version = finish(of: shot)
-                SaveVersionButton(isSaved: savedVersions[shot.id] == version) {
-                    isSaving = true
-                    Task {
-                        if await saveVersion(shot, version) { savedVersions[shot.id] = version }
-                        isSaving = false
-                    }
-                }
-                .disabled(isSaving)
+            } else if let shot, let version = edits.version(of: shot), !undecided.contains(shot.id) {
+                SaveVersionButton(isSaved: edits.isSaved(version, of: shot)) { save(version, of: shot) }
+                    .disabled(edits.saving.contains(shot.id))
             }
             if shots.count > 1 { ShotRow(shots: shots, current: $current) }
             if finisher != nil, let shot { tray(for: shot) }
@@ -94,9 +90,9 @@ struct LastShotView: View {
         }
         .accessibilityAction(.escape) { dismiss() }
         .task(id: current) {
-            guard finisher != nil, let shot, recuts[shot.id] == nil else { return }
+            guard finisher != nil, let shot, edits.recuts[shot.id] == nil else { return }
             let recut = await findRecut(shot)
-            if !Task.isCancelled, let recut { recuts[shot.id] = recut }
+            if !Task.isCancelled, let recut { edits.recuts[shot.id] = recut }
         }
     }
 
@@ -104,13 +100,22 @@ struct LastShotView: View {
 
     private var place: Int { shots.firstIndex { $0.id == shot?.id } ?? 0 }
 
+    /// It goes on when this is closed, and must not start twice.
+    private func save(_ version: PhotoFinish, of shot: TakenPhoto) {
+        edits.saving.insert(shot.id)
+        Task {
+            if await saveVersion(shot, version) { edits.note(version, isSavedFor: shot) }
+            edits.saving.remove(shot.id)
+        }
+    }
+
     private func change(_ shot: TakenPhoto, to recut: Recut?) {
         var next = finish(of: shot)
         next.recut = recut
-        changes[shot.id] = next
+        edits.finishes[shot.id] = next
     }
 
-    private func finish(of shot: TakenPhoto) -> PhotoFinish { changes[shot.id] ?? shot.finish }
+    private func finish(of shot: TakenPhoto) -> PhotoFinish { edits.finishes[shot.id] ?? shot.finish }
 
     /// Side by side like in Photos. While one is zoomed in, a drag looks around in it.
     private var pages: some View {
@@ -126,7 +131,7 @@ struct LastShotView: View {
                         isZoomed: $isZoomed,
                         startTime: shot.id == revealed ? startTime : nil,
                         onStart: { revealed = nil },
-                        recut: recuts[shot.id],
+                        recut: edits.recuts[shot.id],
                         reframe: { change(shot, to: $0) },
                         onFinish: { finished = (shot.id, $0) }
                     )
@@ -156,8 +161,7 @@ struct LastShotView: View {
             }
             .accessibilityIdentifier("open-photos")
             Spacer()
-            // Whoever took a selfie is in it.
-            if let shot, shot.finish.product == nil, shot.side == .back {
+            if let shot, shot.canBeTakenAgain {
                 TakeAgainButton { takeAgain(shot) }
                 Spacer()
             }
@@ -187,14 +191,14 @@ struct LastShotView: View {
         let finish = Binding {
             self.finish(of: shot)
         } set: {
-            changes[shot.id] = $0
+            edits.finishes[shot.id] = $0
         }
         return VStack(spacing: 16) {
             Picker("Shape", selection: finish.shape) {
                 Text("Full").tag(PhotoShape.original)
-                Text("4:5").tag(PhotoShape.portrait)
-                Text("1:1").tag(PhotoShape.square)
-                Text("9:16").tag(PhotoShape.story)
+                Text("Post").tag(PhotoShape.portrait)
+                Text("Square").tag(PhotoShape.square)
+                Text("Story").tag(PhotoShape.story)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("shape")
@@ -234,7 +238,7 @@ struct LastShotView: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
-        .sensoryFeedback(.selection, trigger: changes)
+        .sensoryFeedback(.selection, trigger: edits.finishes)
     }
 }
 

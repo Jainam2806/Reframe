@@ -49,7 +49,7 @@ final class RollTests: AppTestCase {
         let save = app.buttons["save-version"]
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         save.tap()
-        XCTAssertTrue(save.wait(for: \.label, toEqual: "Saved next to the first one", timeout: 10))
+        XCTAssertTrue(save.wait(for: \.label, toEqual: "Saved in Photos", timeout: 10))
         keepScreenshot(of: app, named: "reframed")
     }
 

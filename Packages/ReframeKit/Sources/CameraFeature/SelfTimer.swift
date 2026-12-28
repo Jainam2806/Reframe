@@ -132,7 +132,7 @@ extension ShootingModel {
     ) async {
         let isGroup = guide.guidance.readableFaces > 1 && guide.watchesEyes
         let moment = ShotMoment(
-            people: guide.preferences.showsGuidance ? guide.guidance.people : nil,
+            people: guide.peopleInView,
             before: guide.beginning.take(isAligned: guide.guidance.isAligned)
         )
         if canShoot { guide.photoTaken() }

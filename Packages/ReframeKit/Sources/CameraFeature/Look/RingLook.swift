@@ -23,6 +23,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     @State private var shelf = ShotShelf()
     /// Fixed while it is open. A photo that arrives late must not change what Share sends.
     @State private var openedRoll: OpenedRoll?
+    @State private var edits = ShotEdits()
     @State private var isShowingSettings = false
     @State private var isShowingLooks = false
     @State private var desk = PhotoDesk()
@@ -133,6 +134,10 @@ struct RingLook<Picture: View, Notice: View>: View {
                 }
             }
             IconButton(title: "Looks", symbol: "camera.filters", hold: guide.hold) { isShowingLooks.toggle() }
+                .overlay(alignment: .topTrailing) {
+                    // A look that a finger switched on by accident would go unnoticed.
+                    if guide.preferences.currentLook != .natural { LookIsOn().padding(6) }
+                }
                 .accessibilityValue(guide.preferences.currentLook.name)
                 .accessibilityIdentifier("looks")
         }
@@ -280,18 +285,20 @@ extension RingLook {
     fileprivate func opened(_ roll: OpenedRoll) -> some View {
         LastShotView(
             shots: roll.shots,
+            edits: $edits,
             start: roll.id,
             startTime: roll.startTime,
             finisher: shooting.finisher,
             waitsForPhotos: shooting.waitsForPhotos,
             spares: shooting.spares,
+            undecided: shooting.undecided,
             findRecut: guide.recut(of:),
             saveVersion: { shot, finish in await shooting.save(shot, as: finish) },
             takeAgain: { shot in
                 openedRoll = nil
                 Task { await guide.handOver(shot) }
             },
-            keep: { shot in Task { await shooting.keep(shot) } }
+            keep: { shot, finish in await shooting.keep(shot, as: finish) }
         )
     }
 

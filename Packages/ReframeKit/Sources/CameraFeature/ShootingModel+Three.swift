@@ -115,11 +115,23 @@ extension ShootingModel {
     /// The ones that are only in Reframe for now.
     var spares: Set<Int> { Set(roll.filter { $0.isSpare && !$0.isUndecided }.map(\.id)) }
 
-    /// Saves one that was not the best after all.
-    func keep(_ shot: TakenPhoto) async {
-        guard let index = roll.firstIndex(where: { $0.id == shot.id && $0.isSpare && !$0.isUndecided }) else { return }
+    var undecided: Set<Int> { Set(roll.filter(\.isUndecided).map(\.id)) }
+
+    /// Saves one that was not the best after all, as it looks now.
+    /// - Returns: False when it is not in Photos, or not yet.
+    @discardableResult
+    func keep(_ shot: TakenPhoto, as finish: PhotoFinish? = nil) async -> Bool {
+        guard let index = roll.firstIndex(where: { $0.id == shot.id && $0.isSpare && !$0.isUndecided }) else {
+            return false
+        }
         roll[index].isSpare = false
-        let finish = shot.finish.changesNothing && !shot.finish.isForTheAlbum ? nil : shot.finish
-        await report { () async throws(PhotoSaveError) in try await saver.save(shot.photo.file, as: finish) }
+        let finish = finish ?? shot.finish
+        let isPlain = finish.changesNothing && !finish.isForTheAlbum
+        var isSaved = false
+        await report { () async throws(PhotoSaveError) in
+            try await saver.save(shot.photo.file, as: isPlain ? nil : finish)
+            isSaved = true
+        }
+        return isSaved
     }
 }

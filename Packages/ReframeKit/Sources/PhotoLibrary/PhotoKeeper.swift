@@ -83,7 +83,7 @@ public actor PhotoKeeper: PhotoSaver {
     }
 
     private func saveAtOnce(_ photo: PhotoFile, isForTheAlbum: Bool) async throws(PhotoSaveError) {
-        guard await isAllowed(asking: true) else { throw .lost }
+        guard await isAllowed(asking: true, isSafe: false) else { throw .lost }
         let album = isForTheAlbum ? await Self.album() : nil
         do {
             try await PHPhotoLibrary.shared().performChanges { @Sendable in
@@ -136,10 +136,13 @@ public actor PhotoKeeper: PhotoSaver {
         PHPhotoLibrary.authorizationStatus(for: .addOnly) == .authorized
     }
 
-    private func isAllowed(asking: Bool) async -> Bool {
+    /// - Parameter isSafe: The photo is in the outbox already, so the question can wait a moment.
+    private func isAllowed(asking: Bool, isSafe: Bool = true) async -> Bool {
         switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
         case .authorized, .limited: return true
         case .notDetermined where asking:
+            // The first photo is still on its way to the corner, and the question would cover that.
+            if isSafe { try? await Task.sleep(for: .seconds(1)) }
             return await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized
         default: return false
         }

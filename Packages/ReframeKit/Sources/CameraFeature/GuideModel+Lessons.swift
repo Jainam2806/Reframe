@@ -1,6 +1,13 @@
 import ReframeCore
 
 extension GuideModel {
+    /// How many people a photo that is taken now is about. Nil when nobody has looked, or not for long enough.
+    var peopleInView: Int? {
+        guard preferences.showsGuidance else { return nil }
+        let knowsTheView = guidance.subject != nil || guidance.advice != nil || guidance.isAligned || isSearching
+        return knowsTheView ? guidance.people : nil
+    }
+
     /// Offers something after a photo that it fits, at most once each time the app is used.
     /// - Parameters:
     ///   - pause: Whoever took the photo looks at it first, and hears about closed eyes first.

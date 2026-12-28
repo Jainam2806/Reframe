@@ -90,7 +90,7 @@ struct SaveVersionButton: View {
     var body: some View {
         Button(action: action) {
             Label(
-                isSaved ? "Saved next to the first one" : "Save this version too",
+                isSaved ? "Saved in Photos" : "Save this version too",
                 systemImage: isSaved ? "checkmark" : "square.and.arrow.down"
             )
             .font(.subheadline.weight(.semibold))

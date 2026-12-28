@@ -15,6 +15,35 @@ public struct ShotMoment: Sendable {
     }
 }
 
+/// What was done to photos after they were taken. It is kept while the app is open, so closing a photo loses nothing.
+struct ShotEdits: Equatable {
+    /// By photo. Everything else stays as it was taken.
+    var finishes: [Int: PhotoFinish] = [:]
+    /// What was found to be better.
+    var recuts: [Int: Recut] = [:]
+    /// The versions that are in Photos, next to the first one.
+    private(set) var saved: [Int: [PhotoFinish]] = [:]
+    /// Photos with a version on its way there.
+    var saving: Set<Int> = []
+
+    /// What Photos has of a spare that was kept, which may look different from how it was taken.
+    private var kept: [Int: PhotoFinish] = [:]
+
+    /// The version that Photos may not have. Nil when it shows what is there already.
+    func version(of shot: TakenPhoto) -> PhotoFinish? {
+        let version = finishes[shot.id] ?? shot.finish
+        return version == kept[shot.id] ?? shot.finish ? nil : version
+    }
+
+    mutating func keep(_ version: PhotoFinish, of shot: TakenPhoto) { kept[shot.id] = version }
+
+    func isSaved(_ version: PhotoFinish, of shot: TakenPhoto) -> Bool { saved[shot.id, default: []].contains(version) }
+
+    mutating func note(_ version: PhotoFinish, isSavedFor shot: TakenPhoto) {
+        saved[shot.id, default: []].append(version)
+    }
+}
+
 /// The last photo, with what was asked for when it was taken.
 public struct TakenPhoto: Equatable, Sendable, Identifiable {
     public var photo: CapturedPhoto
@@ -36,6 +65,9 @@ public struct TakenPhoto: Equatable, Sendable, Identifiable {
 
     /// The small version if there is one, because it can be shown at once.
     var quickData: Data { (photo.thumbnail ?? photo.file).data }
+
+    /// Whether somebody who was behind the camera may want to be in it too. Whoever took a selfie is.
+    var canBeTakenAgain: Bool { finish.product == nil && side == .back && people != 0 }
 
     mutating func note(_ moment: ShotMoment) async {
         people = moment.people
