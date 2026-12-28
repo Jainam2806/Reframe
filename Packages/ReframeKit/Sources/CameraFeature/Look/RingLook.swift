@@ -263,7 +263,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 guide: guide,
                 shotCount: shooting.shotCount,
                 isCounting: timer.isRunning,
-                isEnabled: takesPresses && shooting.canShoot,
+                isEnabled: takesPresses && (shooting.canShoot || timer.isRunning),
                 action: shoot
             )
             IconButton(title: "Switch camera", symbol: "arrow.triangle.2.circlepath", hold: guide.hold) {
