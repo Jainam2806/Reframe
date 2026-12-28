@@ -33,6 +33,7 @@ public struct GuidanceEngine: Sendable {
     var closeUp = HintWatch<Bool>()
     var horizon = HorizonWatch()
     var viewGuide = ViewGuide()
+    var patience = Patience()
 
     public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil, target: FramingTarget? = nil) {
         self.tuning = tuning
@@ -64,6 +65,7 @@ public struct GuidanceEngine: Sendable {
         // A new group may belong somewhere else, so the old place loses its advantage.
         if result.hasChanged {
             last = nil
+            patience.somebodyNew()
             gaze = GazeWatch()
             jump.land()
         }
@@ -94,8 +96,7 @@ public struct GuidanceEngine: Sendable {
             isStraight: isStraight,
             at: scene.time
         )
-        // Not to one side now and to the other in a second.
-        let clear = isWaiting && move?.isAcross != true ? errors.filter { !$0.move.isAcross } : errors
+        let clear = worthSaying(errors, needsRoom: suggestion.needsRoom, isWaiting: isWaiting, in: scene)
         var state = GuidanceState(
             subject: subject.box,
             frame: suggestion.frame,
@@ -106,9 +107,7 @@ public struct GuidanceEngine: Sendable {
             isBackdropBusy: product != nil && isBackdropBusy
         )
         state.reason = state.advice.map { reason(for: $0.move, suggestion, of: subject) }
-        if state.advice == nil { state.hint = hint(for: subject, at: scene.time) }
-        state.count(subject)
-        state.isHolding = closeSince != nil && !isAligned && state.advice == nil
+        finish(&state, about: subject, at: scene.time)
         return state
     }
 
@@ -145,6 +144,7 @@ public struct GuidanceEngine: Sendable {
         tracker = before.tracker
         horizon = before.horizon
         viewGuide = before.viewGuide
+        if before.patience.isInterrupted { patience = before.patience }
         guard let lastSubject = before.lastSubject, scene.time - lastSubject < tuning.newScene else { return }
         // The place is still the same one.
         self.lastSubject = lastSubject
@@ -154,6 +154,7 @@ public struct GuidanceEngine: Sendable {
         room = before.room
         merger = before.merger
         closeUp = before.closeUp
+        patience = before.patience
     }
 
     func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
@@ -286,6 +287,33 @@ public struct GuidanceEngine: Sendable {
 }
 
 extension GuidanceEngine {
+    private mutating func worthSaying(
+        _ errors: [MoveError],
+        needsRoom: Bool,
+        isWaiting: Bool,
+        in scene: SceneReading
+    ) -> [MoveError] {
+        patience.note(isAligned: isAligned, on: scene.side, at: scene.time)
+        // Aiming cannot fix a subject that does not fit, and somebody has decided that it does not have to.
+        if needsRoom, patience.accepts(.stepBack) { return [] }
+        return errors.filter { error in
+            // Not to one side now and to the other in a second.
+            if isWaiting, move?.isAcross != true, error.move.isAcross { return false }
+            return !patience.accepts(error.move)
+        }
+    }
+
+    private mutating func finish(_ state: inout GuidanceState, about subject: Subject, at time: Double) {
+        if state.advice == nil { state.hint = hint(for: subject, at: time) }
+        state.count(subject)
+        state.isHolding = closeSince != nil && !isAligned && state.advice == nil
+        state.isStuck = patience.isStuck(on: state.advice, at: time)
+        guard state.advice == nil, !state.isAligned, !state.isHolding, patience.isDecided else { return }
+        state.isDecided = true
+        // A frame that nobody asks for any more is only in the way.
+        state.frame = nil
+    }
+
     /// A tap overrules what the photo was about.
     fileprivate func isLikeTheTarget(_ subject: Subject) -> Bool {
         guard let target else { return true }
@@ -322,6 +350,8 @@ extension GuidanceEngine {
     /// Whether to leave a picture alone in which nobody has been told to move yet.
     fileprivate func isGoodEnough(_ suggestion: FrameSuggestion, of subject: Subject, errors: [MoveError]) -> Bool {
         let choices = suggestion.choices
+        // What somebody was told to change is not suddenly right because they did not.
+        guard !patience.isDecided else { return false }
         guard product == nil, target == nil, move == nil, !choices.losesPeople, !choices.lacksFeet else { return false }
         // Somebody on the mirror line of a doorway is on it or is not.
         let across = subject.isOnAxis ? tuning.arrive : tuning.goodEnough

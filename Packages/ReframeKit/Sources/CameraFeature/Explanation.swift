@@ -7,6 +7,14 @@ struct Explanation: Equatable {
 }
 
 extension GuideModel {
+    /// What could be better still while the light is on.
+    var smallHint: String? {
+        if caption == GuidanceWords.aligned { return GuidanceWords.beside(guidance) }
+        // Products have their own button in that place, and the reason needs no company.
+        let isInTheWay = notice != nil || shownReason != nil || preferences.isShootingProducts
+        return guidance.isStuck && preferences.showsGuidance && !isInTheWay ? besideAdvice : nil
+    }
+
     /// Why the advice on the screen is what it is. Nil when there is none, or when something else is said.
     var reason: Reason? {
         guard preferences.showsGuidance, notice == nil else { return nil }
@@ -27,6 +35,8 @@ extension GuideModel {
         explanationEnd?.cancel()
         explanation = nil
         guard !isShown, let reason else { return nil }
+        learn(.why)
+        if besideAdvice != nil { besideAdvice = GuidanceWords.anyway }
         let words = GuidanceWords.why(reason)
         explanation = Explanation(words: words, move: guidance.advice?.move)
         explanationEnd = Task {

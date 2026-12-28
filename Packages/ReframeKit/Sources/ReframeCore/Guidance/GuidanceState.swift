@@ -65,6 +65,10 @@ public struct GuidanceState: Equatable, Sendable {
     /// How many people the photo is about, also those who are far away or look at the view. Nil when somebody is in it
     /// and it is about something else.
     public var people: Int? = 0
+    /// The same advice has stood for a while, and nobody follows it.
+    public var isStuck = false
+    /// Somebody took the photo against the advice, so nothing is said about it for a while.
+    public var isDecided = false
 
     public init(
         subject: FrameRect? = nil,

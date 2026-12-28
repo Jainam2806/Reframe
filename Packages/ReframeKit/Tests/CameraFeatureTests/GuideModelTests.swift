@@ -186,7 +186,7 @@ struct GuideModelTests {
         while model.caption == nil { await Task.yield() }
         #expect(model.caption == "Point at a person or a view")
         model.preferences.hasLinedUp = true
-        #expect(model.caption == nil)
+        #expect(model.caption == GuidanceWords.nothingToSay)
         watching.cancel()
         await watching.value
     }

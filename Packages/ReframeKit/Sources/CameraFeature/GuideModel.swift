@@ -53,11 +53,6 @@ public final class GuideModel {
         return notice ?? shownReason ?? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
 
-    /// What could be better still while the light is on.
-    var smallHint: String? {
-        caption == GuidanceWords.aligned ? GuidanceWords.beside(guidance) : nil
-    }
-
     /// The same for VoiceOver, which reads button changes by itself.
     var spokenLine: String? {
         guard preferences.showsGuidance else { return nil }
@@ -72,8 +67,8 @@ public final class GuideModel {
     var hint: String? {
         guard isSearching else { return nil }
         if let copyHint, !preferences.isShootingProducts { return copyHint }
-        guard !preferences.hasLinedUp else { return nil }
-        return preferences.isShootingProducts ? "Point at a product" : "Point at a person or a view"
+        if preferences.isShootingProducts { return preferences.hasLinedUp ? nil : "Point at a product" }
+        return preferences.hasLinedUp ? GuidanceWords.nothingToSay : "Point at a person or a view"
     }
 
     /// True after a while with nothing to guide.
@@ -107,6 +102,7 @@ public final class GuideModel {
     @ObservationIgnored var hasTaught = false
     /// What is offered under the picture for a few seconds.
     var lesson: Lesson?
+    var besideAdvice: String?
     /// Longer in screen tests, where a slow Mac needs a moment.
     @ObservationIgnored public var lessonTime = Duration.seconds(5)
     /// The last words that VoiceOver has to say as well, because no button says them.
@@ -140,7 +136,8 @@ public final class GuideModel {
     /// Advice about a picture older than this could be wrong.
     private static let longestSilence = Duration.seconds(1)
     /// Seconds with nothing found before saying what to point at.
-    private static let searchTime = Duration.seconds(2)
+    /// A view without people needs a few seconds to be understood, and only newcomers need words before that.
+    private var searchTime: Duration { preferences.hasLinedUp ? .seconds(5) : .seconds(2) }
 
     public init(
         gravity: any GravitySource,
@@ -186,7 +183,7 @@ public final class GuideModel {
         await scene.setHold(hold)
         await scene.follow(.stop)
         await changeWhatToLookFor()
-        startOver()
+        startOver(isPause: true)
         let watch = Task { await clearAfterSilence() }
         defer { watch.cancel() }
         for await reading in scene.readings() {
@@ -204,9 +201,10 @@ public final class GuideModel {
             if preferences.showsGuidance { beginning.note(next) }
             if next.isAligned, !guidance.isAligned, preferences.showsGuidance { countLineUp() }
             noteChoice(in: next)
+            if next.isStuck != guidance.isStuck { noteStuck(next.isStuck) }
             guidance = next
         }
-        startOver()
+        startOver(isPause: true)
     }
 
     /// Products and people follow different rules, so changing between them starts over.
@@ -233,7 +231,7 @@ public final class GuideModel {
             guard !Task.isCancelled, lastReading.duration(to: .now) > Self.longestSilence else { continue }
             if scene.isTooHot != isTooHot { isTooHot = scene.isTooHot }
             if guidance != .nothing {
-                startOver()
+                startOver(isPause: true)
                 await scene.follow(.stop)
             }
         }
@@ -247,7 +245,7 @@ public final class GuideModel {
         }
         let since = nothingSince ?? .now
         nothingSince = since
-        guard !isSearching, since.duration(to: .now) > Self.searchTime else { return }
+        guard !isSearching, since.duration(to: .now) > searchTime else { return }
         isSearching = true
         beginning.forget()
     }
@@ -287,8 +285,9 @@ public final class GuideModel {
     }
 
     /// Forget the subject, for example after switching cameras.
-    public func startOver() {
-        engine.reset()
+    /// - Parameter isPause: The picture is only covered for a while.
+    public func startOver(isPause: Bool = false) {
+        if isPause { engine.pause() } else { engine.reset() }
         beginning.forget()
         if guidance.isChosen, !isResuming { tell("Following ended") }
         chosenPlace = nil
@@ -307,6 +306,8 @@ public final class GuideModel {
         engine.choose(at: hold.fromScreen(place), isAnything: isAnything)
     }
 
+    func photoTaken() { engine.photoTaken() }
+
     /// Lets Reframe pick the subject again.
     public func letGo() { engine.letGo() }
 
@@ -315,7 +316,7 @@ public final class GuideModel {
         self.hold = hold
         // Everything the engine remembers is about the picture the other way up.
         isResuming = chosen != nil
-        startOver()
+        startOver(isPause: true)
         await scene.follow(.stop)
         await scene.setHold(hold)
         // Except for what the person picked, which is still in the same place on the screen.

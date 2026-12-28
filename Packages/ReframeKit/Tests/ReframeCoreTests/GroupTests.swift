@@ -50,7 +50,7 @@ struct GroupTests {
         let state = Play.walk(friends, side: .front, seconds: 1).states.last
         #expect(state?.isAligned == false)
         #expect(state?.advice?.move == .stepBack)
-        #expect(state?.advice.map { GuidanceWords.caption(for: $0, side: .front) } == "Phone further")
+        #expect(state?.advice.map { GuidanceWords.caption(for: $0, side: .front) } == "Phone further away")
     }
 
     @Test("two friends close together may lose a shoulder")

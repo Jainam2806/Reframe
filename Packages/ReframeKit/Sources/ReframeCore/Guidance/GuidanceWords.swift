@@ -3,13 +3,19 @@ public enum GuidanceWords {
     public static let aligned = "Now"
     public static let straighten = "Straighten"
     public static let hold = "Hold still"
+    /// Beside advice that somebody cannot or would rather not follow.
+    public static let anyway = "Or just shoot"
+    /// In the place of advice that somebody has decided against.
+    public static let decided = "Your choice"
+    /// Nothing in view that the rules know about.
+    public static let nothingToSay = "No advice here. Just shoot"
 
     public static func caption(for advice: GuidanceState.Advice, side: CameraSide = .back) -> String {
         if side == .front, let direction = direction(of: advice.move) {
             // Turning the phone moves a mirrored picture the other way, and sliding it moves it the right way.
             return advice.isSmall ? "Phone a bit \(direction)" : "Phone \(direction)"
         }
-        if side == .front, advice.move == .stepBack { return "Phone further" }
+        if side == .front, advice.move == .stepBack { return "Phone further away" }
         return switch (advice.move, advice.isSmall) {
         case (.turnLeft, false): "Aim left"
         case (.turnLeft, true): "A bit left"
@@ -60,7 +66,7 @@ public enum GuidanceWords {
         // The light and the words say the same, always. What could be better still is said beside them.
         if state.isAligned { return aligned }
         if let hint = state.hint { return caption(for: hint) }
-        return state.isHolding ? hold : nil
+        return state.isHolding ? hold : state.isDecided ? decided : nil
     }
 
     /// With nobody in the picture, what to aim at is worth a word.
@@ -82,7 +88,7 @@ public enum GuidanceWords {
         if let advice = state.advice { return spoken(for: advice.move, side: state.side) }
         if isCrooked { return "Straighten the phone" }
         if state.isAligned { return "Lined up. Take the photo." + (state.hint.map { " " + spoken(for: $0) } ?? "") }
-        return state.hint.map(spoken(for:)) ?? (state.isHolding ? hold : nil)
+        return state.hint.map(spoken(for:)) ?? (state.isHolding ? hold : state.isDecided ? decided : nil)
     }
 
     public static func spoken(for move: Move, side: CameraSide = .back) -> String {

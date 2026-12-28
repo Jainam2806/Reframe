@@ -30,6 +30,18 @@ extension GuideModel {
         }
     }
 
+    /// Advice has stood for a while. The reason helps some people, and others only need to know that they may shoot.
+    func noteStuck(_ isStuck: Bool) {
+        // What nobody could see was not said.
+        let isFree = notice == nil && lesson == nil && !isHandedOver && preferences.showsGuidance
+        guard isStuck, isFree, preferences.lessons.teachesWhy else {
+            besideAdvice = isStuck ? GuidanceWords.anyway : nil
+            return
+        }
+        preferences.lessons.say(.why)
+        besideAdvice = Lesson.why.words
+    }
+
     func endLesson() {
         teaching?.cancel()
         teaching = nil

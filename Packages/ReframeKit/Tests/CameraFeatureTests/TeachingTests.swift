@@ -75,4 +75,17 @@ struct TeachingTests {
         other.choose(at: .centre)
         #expect(other.preferences.lessons == Lessons())
     }
+
+    @Test("advice that stands for a while mentions the reasons twice, and then only that it is fine to shoot")
+    func besideTheAdvice() throws {
+        let guide = try guide()
+        var said: [String?] = []
+        for _ in 0..<3 {
+            guide.noteStuck(true)
+            said.append(guide.besideAdvice)
+            guide.noteStuck(false)
+            #expect(guide.besideAdvice == nil)
+        }
+        #expect(said == [Lesson.why.words, Lesson.why.words, GuidanceWords.anyway])
+    }
 }
