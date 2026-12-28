@@ -33,7 +33,7 @@ struct SubjectTracker: Sendable {
     private var zoom: Double?
     private var choice: Choice?
     /// What the camera should follow by its looks, because no detector knows it.
-    private(set) var order: TrackingOrder?
+    var order: TrackingOrder?
     private var follower: PeopleFollower
     private var members: Set<Int> = []
     private var thing: Thing?

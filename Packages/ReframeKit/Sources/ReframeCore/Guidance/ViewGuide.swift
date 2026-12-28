@@ -98,6 +98,9 @@ struct ViewGuide: Sendable {
         }
     }
 
+    /// The picture is covered. What was asked already is not asked again.
+    mutating func cover() { forget() }
+
     private mutating func forget() {
         sight = nil
         candidate = nil

@@ -20,10 +20,10 @@ public struct GuidanceEngine: Sendable {
     private var isBackdropBusy = false
     private var jump = JumpWatch()
     /// When turning the phone was first suggested. It is said once and not again for the same scene.
-    private var turnSince: Double?
-    private var lastSubject: Double?
-    private var axis = AxisWatch()
-    private var room = RoomWatch()
+    var turnSince: Double?
+    var lastSubject: Double?
+    var axis = AxisWatch()
+    var room = RoomWatch()
     var view = ViewWatch()
     var viewTop = ViewTopWatch()
     var gaze = GazeWatch()
@@ -34,6 +34,7 @@ public struct GuidanceEngine: Sendable {
     var horizon = HorizonWatch()
     var viewGuide = ViewGuide()
     var patience = Patience()
+    var time = EngineTime()
 
     public init(tuning: Tuning = Tuning(), product: ProductStyle? = nil, target: FramingTarget? = nil) {
         self.tuning = tuning
@@ -56,7 +57,7 @@ public struct GuidanceEngine: Sendable {
         isStraight: Bool = true,
         elevation: Double? = nil
     ) -> GuidanceState {
-        let scene = aboutTheSubject(scene)
+        let scene = aboutTheSubject(resume(with: scene))
         if scene.zoom != zoom { jump.land() }
         zoom = scene.zoom
         guard let result = tracker.update(scene), isLikeTheTarget(result.subject) else {
@@ -136,27 +137,6 @@ public struct GuidanceEngine: Sendable {
         return state
     }
 
-    /// Nobody is in view.
-    private mutating func forgetScene(in scene: SceneReading) {
-        // The tracker keeps its memory, because someone who is covered comes back.
-        let before = self
-        reset()
-        tracker = before.tracker
-        horizon = before.horizon
-        viewGuide = before.viewGuide
-        if before.patience.isInterrupted { patience = before.patience }
-        guard let lastSubject = before.lastSubject, scene.time - lastSubject < tuning.newScene else { return }
-        // The place is still the same one.
-        self.lastSubject = lastSubject
-        turnSince = before.turnSince
-        axis = before.axis
-        if let symmetry = scene.symmetry { axis.note(symmetry, tuning: tuning) }
-        room = before.room
-        merger = before.merger
-        closeUp = before.closeUp
-        patience = before.patience
-    }
-
     func suggestion(for subject: Subject, in scene: SceneReading) -> FrameSuggestion {
         if let target {
             var how = Composer.Matching(target: target, side: scene.side, pictureRatio: scene.pictureRatio)
@@ -201,9 +181,12 @@ public struct GuidanceEngine: Sendable {
     /// What the camera has to start or stop following since the last call.
     public mutating func takeOrder() -> TrackingOrder? { tracker.takeOrder() }
 
-    /// Forget everything, for example when the person turns the phone or switches cameras.
+    /// Forget everything. The camera hears that it has nothing to follow any more.
     public mutating func reset() {
+        var old = tracker
+        old.letGo()
         self = GuidanceEngine(tuning: tuning, product: product, target: target)
+        tracker.order = old.order
     }
 
     // MARK: - Moments
