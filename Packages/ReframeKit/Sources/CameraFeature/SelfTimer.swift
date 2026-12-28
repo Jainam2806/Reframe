@@ -135,6 +135,7 @@ extension ShootingModel {
             people: guide.preferences.showsGuidance ? guide.guidance.people : nil,
             before: guide.beginning.take(isAligned: guide.guidance.isAligned)
         )
+        if canShoot { guide.photoTaken() }
         if isGroup, isPosed || guide.preferences.takesThree {
             return await shootThree(as: guide.finish(), moment: moment, tell: tell)
         }

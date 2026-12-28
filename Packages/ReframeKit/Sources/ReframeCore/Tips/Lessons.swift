@@ -4,6 +4,8 @@ import Foundation
 public enum Lesson: String, CaseIterable, Codable, Sendable {
     // What fits a certain photo comes before what always fits.
     case difference, withMe, groupTimer, twoTaps, swipe
+    /// Said beside advice, not after a photo.
+    case why
 
     /// Short, because it is read in passing.
     public var words: String {
@@ -13,6 +15,7 @@ public enum Lesson: String, CaseIterable, Codable, Sendable {
         case .groupTimer: "The timer gets you in too"
         case .twoTaps: "Two taps follow one friend"
         case .swipe: "Swipe the picture for colours"
+        case .why: "Tap the words to see why"
         }
     }
 
@@ -23,6 +26,7 @@ public enum Lesson: String, CaseIterable, Codable, Sendable {
         case .groupTimer: "timer"
         case .twoTaps: "hand.tap"
         case .swipe: "hand.draw"
+        case .why: "questionmark"
         }
     }
 }
@@ -75,8 +79,12 @@ public struct Lessons: Codable, Equatable, Sendable {
         .min { said[$0, default: 0] < said[$1, default: 0] }
     }
 
+    /// Somebody hears advice for a while and does nothing. Perhaps it makes no sense to them.
+    public var teachesWhy: Bool { !learned.contains(.why) && said[.why, default: 0] < Self.mostTimes }
+
     public mutating func say(_ lesson: Lesson) {
         said[lesson, default: 0] += 1
+        guard lesson != .why else { return }
         lastSaid = photos
         // One look is enough to believe it.
         if lesson == .difference { learn(lesson) }
@@ -84,7 +92,7 @@ public struct Lessons: Codable, Equatable, Sendable {
 
     private func fits(_ lesson: Lesson, _ moment: Moment) -> Bool {
         switch lesson {
-        case .difference: false
+        case .difference, .why: false
         case .withMe: moment.side == .back && (1...2).contains(moment.people)
         case .groupTimer: moment.side == .back && moment.people >= 3
         case .twoTaps: moment.side == .back && moment.people >= 2

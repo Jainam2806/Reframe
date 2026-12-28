@@ -192,7 +192,7 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     private var captionStyle: Color {
         if caption == GuidanceWords.aligned { return Color(palette.signal) }
-        return Color(caption == guide.hint ? palette.quietInk : palette.ink)
+        return Color(caption == guide.hint || caption == GuidanceWords.decided ? palette.quietInk : palette.ink)
     }
 
     private var words: some View {
@@ -339,7 +339,7 @@ extension RingLook {
             timer.setting = .long
             guide.tell(timer.setting.words)
         case .swipe: isShowingLooks = true
-        case .twoTaps: break
+        case .twoTaps, .why: break
         }
     }
 
