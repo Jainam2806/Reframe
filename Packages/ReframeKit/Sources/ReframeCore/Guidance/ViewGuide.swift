@@ -118,7 +118,7 @@ struct ViewGuide: Sendable {
         // Without an answer the horizon counts all the same, because it has to be at the right height.
         if isOutdoors != false, let line = HorizonWatch.match(lines, in: scene, elevation: elevation) {
             sight.row = line.row - horizon
-            if let skyline = scene.skyline, line.row > Self.mostSky, !skyline.isBacklit { return (sight, .lessSky) }
+            if let skyline = scene.skyline, line.row > Self.mostSky, skyline.isPlainSky { return (sight, .lessSky) }
             guard Self.halves.contains(line.row), !line.isMirrored else { return (sight, nil) }
             return (sight, line.richer.map { $0 == .sky ? .sky : .ground })
         }
@@ -129,7 +129,7 @@ struct ViewGuide: Sendable {
             sight.top = skyline.top - horizon
             if skyline.top < Self.leastRoomAbove / 2 { return (sight, .top) }
             // Less sky must not cost the peak.
-            let isPlain = skyline.row > Self.mostSky && !skyline.isBacklit
+            let isPlain = skyline.row > Self.mostSky && skyline.isPlainSky
             let roomLeft = skyline.top - (skyline.row - Self.row(of: .lessSky))
             return (sight, isPlain && roomLeft >= Self.leastRoomAbove ? .lessSky : nil)
         }

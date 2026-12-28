@@ -10,11 +10,34 @@ public struct Skyline: Codable, Equatable, Sendable {
     public var top: Double
     /// The light is behind the land, as at sunset. The sky is the photo then, however plain it is.
     public var isBacklit: Bool
+    /// The sky is blue. Snow under a white sky is as bright as the sky, so only the rocks far below its summit are
+    /// found, and what looks like empty sky may be a mountain.
+    public var isBlue: Bool
 
-    public init(row: Double, top: Double, isBacklit: Bool = false) {
+    public init(row: Double, top: Double, isBacklit: Bool = false, isBlue: Bool = true) {
         self.row = row
         self.top = top
         self.isBacklit = isBacklit
+        self.isBlue = isBlue
+    }
+
+    /// Whether it is worth asking for less of this sky.
+    var isPlainSky: Bool { isBlue && !isBacklit }
+
+    /// - Parameters:
+    ///   - colours: Red, green, blue and one more byte for each dot, row by row from the top left.
+    ///   - end: Where the sky ends, from 0 at the top to 1. The part right above it is left out, because it is hazy.
+    public static func isBlue(colours: [UInt8], width: Int, above end: Double) -> Bool {
+        guard width > 0, colours.count >= width * 4 else { return false }
+        let rows = min(max(1, Int(end * 0.7 * Double(colours.count / width / 4))), colours.count / width / 4)
+        var blue = 0.0
+        for dot in stride(from: 0, to: rows * width * 4, by: 4) {
+            let (red, green) = (Double(colours[dot]), Double(colours[dot + 1]))
+            let grey = 0.299 * red + 0.587 * green + 0.114 * Double(colours[dot + 2])
+            blue += Double(colours[dot + 2]) - grey
+        }
+        // Clear skies measured 16 to 46, and white ones up to 7.
+        return blue / Double(rows * width) > 12
     }
 
     /// How much brighter or darker the ground is than the sky right above it.

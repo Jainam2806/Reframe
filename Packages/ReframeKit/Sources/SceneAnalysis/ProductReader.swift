@@ -56,6 +56,7 @@ enum SmallPicture {
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
     private static let grey = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)
+    private static let colour = CGColorSpace(name: CGColorSpace.sRGB)
 
     static func size(isLandscape: Bool) -> Size {
         isLandscape ? Size(width: 128, height: 96) : Size(width: 96, height: 128)
@@ -116,12 +117,13 @@ enum SmallPicture {
         orientation: CGImagePropertyOrientation
     ) -> (horizons: [HorizonLine], skyline: Skyline?)? {
         let size = size(isLandscape: isLandscape(pixels, orientation: orientation))
-        return brightness(of: pixels, orientation: orientation, size: size).map {
-            (
-                HorizonLine.find(brightness: $0, width: size.width, height: size.height),
-                Skyline.find(brightness: $0, width: size.width, height: size.height)
-            )
+        guard let grey = brightness(of: pixels, orientation: orientation, size: size) else { return nil }
+        var skyline = Skyline.find(brightness: grey, width: size.width, height: size.height)
+        if let end = skyline?.row {
+            let colours = dots(of: pixels, orientation: orientation, size: size, format: .RGBA8)
+            skyline?.isBlue = Skyline.isBlue(colours: colours ?? [], width: size.width, above: end)
         }
+        return (HorizonLine.find(brightness: grey, width: size.width, height: size.height), skyline)
     }
 
     /// What seems to grow out of somebody's head, and the top of what stands complete above everybody.
@@ -169,6 +171,14 @@ enum SmallPicture {
         of pixels: CVPixelBuffer,
         orientation: CGImagePropertyOrientation,
         size: Size
+    ) -> [UInt8]? { dots(of: pixels, orientation: orientation, size: size, format: .L8) }
+
+    /// - Parameter format: Grey with one byte for each dot, or `RGBA8` with four.
+    private static func dots(
+        of pixels: CVPixelBuffer,
+        orientation: CGImagePropertyOrientation,
+        size: Size,
+        format: CIFormat
     ) -> [UInt8]? {
         let picture = CIImage(cvPixelBuffer: pixels).oriented(orientation)
         guard picture.extent.width > 0, picture.extent.height > 0 else { return nil }
@@ -180,14 +190,15 @@ enum SmallPicture {
             picture
             .transformed(by: CGAffineTransform(translationX: -picture.extent.minX, y: -picture.extent.minY))
             .transformed(by: scale, highQualityDownsample: true)
-        var values = [UInt8](repeating: 0, count: size.width * size.height)
+        let bytes = format == .L8 ? 1 : 4
+        var values = [UInt8](repeating: 0, count: size.width * size.height * bytes)
         context.render(
             small.clampedToExtent(),
             toBitmap: &values,
-            rowBytes: size.width,
+            rowBytes: size.width * bytes,
             bounds: CGRect(x: 0, y: 0, width: size.width, height: size.height),
-            format: .L8,
-            colorSpace: grey
+            format: format,
+            colorSpace: format == .L8 ? grey : colour
         )
         return values
     }
