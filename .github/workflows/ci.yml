@@ -69,6 +69,49 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "tested=$(scripts/was-tested.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
 
+  # Whoever installs the app takes it from the newest run on main, so that one always has to hold it.
+  app:
+    name: App file
+    needs: [lint, core, known]
+    if: needs.known.outputs.tested == 'yes'
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the one that the pull request built from the same files
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          app=$(scripts/find-app.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")
+          read -r id run <<< "$app"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.find.outputs.id }}
+          run-id: ${{ steps.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: app
+          skip-decompress: true
+      - name: Check that it is an app
+        id: check
+        run: |
+          ipa=$(find app -name '*.ipa' -type f)
+          test -f "$ipa"
+          unzip -l "$ipa" | grep -q 'Payload/Reframe.app/Info.plist'
+          echo "ipa=$ipa" >> "$GITHUB_OUTPUT"
+          echo "**$(basename "$ipa")**: for iPhone, unsigned" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.check.outputs.ipa }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
   # One job for everything that needs a Mac. GitHub is short of Macs with Xcode 27, and two jobs wait twice.
   iphone:
     name: iPhone build and tests
@@ -99,12 +142,14 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
       - uses: ./.github/actions/build-ipa
+      # The release build, because that is the one that goes on a phone. The tests look inside, which it only allows here.
       - name: Test on an iPhone simulator
         run: |
           set -o pipefail
           xcrun simctl bootstatus "$SIMULATOR"
           xcodebuild test \
-            -project Reframe.xcodeproj -scheme Reframe \
+            -project Reframe.xcodeproj -scheme Reframe -configuration Release \
+            ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES \
             -destination "platform=iOS Simulator,id=$SIMULATOR" -parallel-testing-enabled NO \
             -derivedDataPath build -resultBundlePath build/Tests.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \

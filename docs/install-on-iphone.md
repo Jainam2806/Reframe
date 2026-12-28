@@ -18,9 +18,9 @@ You need the iPhone, its cable and about 15 minutes the first time. After that i
 
 1. Open Sideloadly and check that it shows your iPhone.
 2. Drag the `.ipa` file into the window.
-3. Type your Apple ID and press **Start**. Enter the password and the code from your iPhone when asked. Some people use a second Apple ID only for this.
-4. On the iPhone, open **Settings > General > VPN & Device Management**, tap your Apple ID and tap **Trust**.
-5. Open **Settings > Privacy & Security > Developer Mode**, switch it on and let the iPhone restart. After the restart, unlock it, tap **Turn On** and enter your passcode. The switch only appears once an app has been installed this way.
+3. Type your Apple ID and press **Start**. Enter your normal Apple ID password, not an app-specific one, and the code from your iPhone when asked. Some people use a second Apple ID only for this.
+4. On the iPhone, open **Settings > General > VPN & Device Management**, tap your Apple ID and tap **Trust** or **Allow & Restart**. The iPhone has to be online for this, and it may restart.
+5. Open **Settings > Privacy & Security > Developer Mode**, switch it on and let the iPhone restart. After the restart, unlock it, tap **Enable** or **Turn On** and enter your passcode. The switch only appears once an app has been installed this way.
 6. Open Reframe.
 
 ## Open it with one press
@@ -34,7 +34,7 @@ Both are also in Spotlight and in the Shortcuts app.
 
 A free Apple ID signs an app for 7 days. After that it does not open until it is signed again. Your settings stay as long as you use the same Apple ID and leave the bundle ID alone.
 
-- **By itself:** turn on auto refresh for Reframe in Sideloadly. Leave the laptop on and the iPhone on the same Wi-Fi, or plug it in. Wi-Fi needs **Sync with this iPhone over Wi-Fi** switched on in iTunes.
+- **By itself:** turn on auto refresh for Reframe in Sideloadly. Leave the laptop on and the iPhone on the same Wi-Fi, or plug it in. Wi-Fi needs **Sync with this iPhone over Wi-Fi** switched on in iTunes, and Sideloadly only finds an iPhone whose screen is on. So look on day 5 or 6 whether it worked.
 - **By hand:** install the newest `.ipa` again the same way. Do not delete the app first.
 
 ## After the first install
@@ -49,4 +49,6 @@ Take a friend along and do [the first ten minutes](device-checklist.md#the-first
 | "Untrusted Developer" | Step 4 above |
 | "Developer Mode required" | Step 5 above |
 | Limit of apps reached | A free Apple ID allows 3 apps installed this way. Delete one. |
+| "Not Verified" | The iPhone was offline. Connect it to the internet and tap **Verify App** in the same place as step 4. |
+| Reframe opens and closes at once | In **Settings > Privacy & Security > Analytics & Improvements > Analytics Data**, share the newest entry that starts with "Reframe", and note the build number of the `.ipa`. |
 | Error `0xe8008024` | Apple refused the signature, for reasons it does not explain. Another Apple ID works for some people. |
