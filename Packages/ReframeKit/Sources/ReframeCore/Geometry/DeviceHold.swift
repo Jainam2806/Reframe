@@ -31,6 +31,14 @@ public enum DeviceHold: Equatable, Sendable, CaseIterable {
         }
     }
 
+    /// Which way a swipe turns the page: 1 to the next photo, -1 back, 0 when it was no swipe.
+    /// - Parameters: Where the finger went on the portrait screen, in points.
+    public func pages(across: Double, down: Double) -> Int {
+        let seen = movement(across: across, down: down)
+        guard abs(seen.across) > 50, abs(seen.across) > abs(seen.down) * 1.5 else { return 0 }
+        return seen.across < 0 ? 1 : -1
+    }
+
     /// Moves a point from the picture as the person sees it to the portrait screen.
     public func toScreen(_ point: FramePoint) -> FramePoint {
         switch self {

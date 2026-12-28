@@ -53,6 +53,45 @@ final class RollTests: AppTestCase {
         keepScreenshot(of: app, named: "reframed")
     }
 
+    func testAPhotoTurnsWithThePhone() {
+        let app = launch("--tilt=-90")
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        app.buttons["last-shot"].tap()
+        let photo = app.images["photo"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["share"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "turned")
+        // An upright photo lies across the portrait screen for whoever holds the phone sideways.
+        XCTAssertGreaterThan(photo.frame.width, photo.frame.height)
+    }
+
+    func testASwipeGoesOnWhenThePhoneIsHeldSideways() {
+        let app = launch("--tilt=-90")
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        app.buttons["shutter"].tap()
+        // The second one needs a moment to be saved.
+        sleep(2)
+        app.buttons["last-shot"].tap()
+        let (first, second) = (app.buttons["shot-1"], app.buttons["shot-2"])
+        XCTAssertTrue(second.waitForExistence(timeout: 15))
+        XCTAssertTrue(second.isSelected)
+        // One of the two is the swipe down that closes an upright photo.
+        let picture = app.images["photo"].firstMatch
+        picture.swipeDown()
+        let wentDown = first.wait(for: \.isSelected, toEqual: true, timeout: 5)
+        if !wentDown {
+            picture.swipeUp()
+            XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        }
+        wentDown ? app.swipeUp() : app.swipeDown()
+        XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["share"].exists)
+    }
+
     func testTheSamePhotoWithMe() {
         let app = launch()
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))

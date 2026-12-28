@@ -10,10 +10,12 @@ struct LastShotView: View {
     let shots: [TakenPhoto]
     let finisher: (any PhotoFinishing)?
     var waitsForPhotos = false
+    let hold: DeviceHold
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: Int?
     @Binding private var edits: ShotEdits
     @State private var isZoomed = false
@@ -41,6 +43,7 @@ struct LastShotView: View {
         start: Int,
         startTime: Duration? = nil,
         finisher: (any PhotoFinishing)?,
+        hold: DeviceHold = .portrait,
         waitsForPhotos: Bool = false,
         spares: Set<Int> = [],
         undecided: Set<Int> = [],
@@ -60,6 +63,8 @@ struct LastShotView: View {
         self.takeAgain = takeAgain
         self.shots = shots
         self.finisher = finisher
+        // The pages cannot run the other way, and nobody looks at photos like that for long.
+        self.hold = hold == .upsideDown ? .portrait : hold
         self.waitsForPhotos = waitsForPhotos
         _current = State(initialValue: start)
     }
@@ -89,6 +94,8 @@ struct LastShotView: View {
                 .animation(.easeOut(duration: 0.3), value: current)
         }
         .accessibilityAction(.escape) { dismiss() }
+        // Held sideways, the swipe down that closes this is the swipe to the photo before or after.
+        .interactiveDismissDisabled(hold.isLandscape)
         .task(id: current) {
             guard finisher != nil, let shot, edits.recuts[shot.id] == nil else { return }
             let recut = await findRecut(shot)
@@ -128,6 +135,8 @@ struct LastShotView: View {
                         finisher: finisher,
                         label: String(localized: "Photo \(index + 1) of \(shots.count)"),
                         distance: abs(index - place),
+                        hold: hold,
+                        turnPage: turnPage,
                         isZoomed: $isZoomed,
                         startTime: shot.id == revealed ? startTime : nil,
                         onStart: { revealed = nil },
@@ -148,6 +157,11 @@ struct LastShotView: View {
         .onChange(of: current) { isZoomed = false }
     }
 
+    private func turnPage(by pages: Int) {
+        guard pages != 0, shots.indices.contains(place + pages) else { return }
+        withAnimation(reduceMotion ? nil : .respond) { current = shots[place + pages].id }
+    }
+
     private func preview(of shot: TakenPhoto) -> Image {
         if let finished, finished.id == shot.id { return Image(uiImage: finished.image) }
         return Image(systemName: "photo")
@@ -156,7 +170,7 @@ struct LastShotView: View {
     private var topRow: some View {
         HStack {
             // Older ones are there.
-            IconButton(title: "Open Photos", symbol: "photo.stack") {
+            IconButton(title: "Open Photos", symbol: "photo.stack", hold: hold) {
                 if let photos = URL(string: "photos-redirect://") { openURL(photos) }
             }
             .accessibilityIdentifier("open-photos")
@@ -165,7 +179,7 @@ struct LastShotView: View {
                 TakeAgainButton { takeAgain(shot) }
                 Spacer()
             }
-            IconButton(title: "Close", symbol: "xmark") { dismiss() }
+            IconButton(title: "Close", symbol: "xmark", hold: hold) { dismiss() }
         }
         .environment(\.isOverPicture, true)
         .padding(8)

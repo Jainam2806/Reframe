@@ -98,11 +98,14 @@ final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         if bounds.size != laidOutSize, let image = picture.image, bounds.width > 0, image.size.height > 0 {
+            let old = laidOutSize
             laidOutSize = bounds.size
             let zoom = zoomScale
+            // The middle of what was on the screen before, which had another shape when the phone was turned.
+            let before = old == .zero ? bounds.size : old
             let place = CGPoint(
-                x: (contentOffset.x + bounds.width / 2) / max(contentSize.width, 1),
-                y: (contentOffset.y + bounds.height / 2) / max(contentSize.height, 1)
+                x: (contentOffset.x + before.width / 2) / max(contentSize.width, 1),
+                y: (contentOffset.y + before.height / 2) / max(contentSize.height, 1)
             )
             zoomScale = 1
             let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
@@ -130,6 +133,9 @@ final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) { centre() }
+
+    /// Two fingers are no swipe to the next photo.
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { onZoom(true) }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         onZoom(scale > minimumZoomScale * 1.01)
