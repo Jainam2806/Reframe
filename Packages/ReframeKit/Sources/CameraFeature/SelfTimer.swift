@@ -14,6 +14,8 @@ public final class SelfTimer {
         var callOut: @MainActor () -> CallOut? = { nil }
         /// A sign that can be seen from the front.
         var signal: @MainActor () async -> Void = {}
+        /// False while the camera is still busy with the photos from just before.
+        var isReady: @MainActor () -> Bool = { true }
         /// Takes the photo, and says how it turned out as soon as anybody knows.
         let fire: @MainActor () async -> ShotVerdict
     }
@@ -22,6 +24,8 @@ public final class SelfTimer {
     public private(set) var secondsLeft: Int?
     /// Said once in each countdown at most. More would be a stream of orders.
     private(set) var said: CallOut?
+    /// The count is over, and the camera is not ready yet.
+    private var isHeld = false
     /// The photo is taken, and nobody knows yet whether it has to be taken again.
     @ObservationIgnored private var isWaiting = false
 
@@ -41,7 +45,8 @@ public final class SelfTimer {
         self.second = second
     }
 
-    public var isRunning: Bool { secondsLeft != nil }
+    /// Until the photo is taken, it can be stopped.
+    public var isRunning: Bool { secondsLeft != nil || isHeld }
 
     /// The shutter was pressed. A second press stops the countdown.
     func press(_ job: Job) {
@@ -62,6 +67,7 @@ public final class SelfTimer {
         work?.cancel()
         voice?.hush()
         isWaiting = false
+        isHeld = false
         secondsLeft = nil
         said = nil
     }
@@ -115,8 +121,15 @@ public final class SelfTimer {
             try? await Task.sleep(until: start + second * (seconds - left + 1), tolerance: .zero)
         }
         guard !Task.isCancelled else { return false }
+        isHeld = !job.isReady()
         secondsLeft = nil
         said = nil
+        // It takes a few seconds at most.
+        for _ in 0..<300 where !job.isReady() && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard !Task.isCancelled else { return false }
+        isHeld = false
         return true
     }
 }
@@ -159,13 +172,10 @@ extension ShootingModel {
             } signal: { [self] in
                 // Whoever switched the flash off has a reason, such as a temple or a sleeping child.
                 if abilities.hasFlash, flash != .off { await camera.signal() }
+            } isReady: { [self] in
+                canShoot
             } fire: { [self] in
-                // Photos from just before may still be on their way. They take a few seconds at most.
-                for _ in 0..<300 where !canShoot && !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(50))
-                }
-                guard !Task.isCancelled else { return .failed }
-                return await withCheckedContinuation { answer in
+                await withCheckedContinuation { answer in
                     Task { await shoot(for: guide, isPosed: true) { answer.resume(returning: $0) } }
                 }
             }

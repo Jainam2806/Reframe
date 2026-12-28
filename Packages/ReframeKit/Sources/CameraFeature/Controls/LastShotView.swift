@@ -19,8 +19,6 @@ struct LastShotView: View {
     @State private var current: Int?
     @Binding private var edits: ShotEdits
     @State private var isZoomed = false
-    /// The picture for the share sheet, once it is ready.
-    @State private var finished: (id: Int, image: UIImage)?
     let findRecut: (TakenPhoto) async -> Recut?
     /// Returns whether it worked.
     let saveVersion: (TakenPhoto, PhotoFinish) async -> Bool
@@ -141,8 +139,7 @@ struct LastShotView: View {
                         startTime: shot.id == revealed ? startTime : nil,
                         onStart: { revealed = nil },
                         recut: edits.recuts[shot.id],
-                        reframe: { change(shot, to: $0) },
-                        onFinish: { finished = (shot.id, $0) }
+                        reframe: { change(shot, to: $0) }
                     )
                     .containerRelativeFrame([.horizontal, .vertical])
                     .accessibilityHidden(index != place)
@@ -160,11 +157,6 @@ struct LastShotView: View {
     private func turnPage(by pages: Int) {
         guard pages != 0, shots.indices.contains(place + pages) else { return }
         withAnimation(reduceMotion ? nil : .respond) { current = shots[place + pages].id }
-    }
-
-    private func preview(of shot: TakenPhoto) -> Image {
-        if let finished, finished.id == shot.id { return Image(uiImage: finished.image) }
-        return Image(systemName: "photo")
     }
 
     private var topRow: some View {

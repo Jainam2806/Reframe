@@ -24,8 +24,6 @@ struct ShotPage: View {
     /// A better framing from inside the photo, if there is one.
     let recut: Recut?
     let reframe: (Recut?) -> Void
-    /// Hands over the finished picture, for the share sheet.
-    let onFinish: (UIImage) -> Void
 
     @State private var quick: UIImage?
     @State private var image: UIImage?
@@ -164,7 +162,6 @@ struct ShotPage: View {
         let next = await ScreenImage.decode(data, longestSide: 2_800)
         guard !Task.isCancelled, let next else { return }
         image = next
-        onFinish(next)
     }
 }
 

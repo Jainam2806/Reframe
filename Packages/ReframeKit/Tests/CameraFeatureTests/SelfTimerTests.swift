@@ -12,6 +12,7 @@ struct SelfTimerTests {
         var words: [String] = []
         var photos = 0
         var signals = 0
+        var isReady = true
         nonisolated init() {}
         func say(_ words: String) { self.words.append(words) }
         func hush() {}
@@ -93,6 +94,31 @@ struct SelfTimerTests {
             #expect(log.signals == signals)
             #expect(!timer.isRunning)
         }
+    }
+
+    @Test("while it waits for a busy camera, a press stops it", arguments: [TimerSetting.short, .long])
+    func busyCamera(setting: TimerSetting) async throws {
+        let timer = timer(setting)
+        log.isReady = false
+        var waiting = job()
+        waiting.isReady = { log.isReady }
+        timer.press(waiting)
+        while timer.secondsLeft != nil { await Task.yield() }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(timer.isRunning && log.photos == 0)
+        let work = timer.work
+        timer.press(waiting)
+        #expect(!timer.isRunning)
+        log.isReady = true
+        await work?.value
+        #expect(log.photos == 0)
+
+        log.isReady = false
+        timer.press(waiting)
+        while timer.secondsLeft != nil { await Task.yield() }
+        log.isReady = true
+        await timer.work?.value
+        #expect(log.photos == 1 && !timer.isRunning)
     }
 
     @Test("without a timer the photo is taken at once")
