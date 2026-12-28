@@ -103,12 +103,13 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlay { Watching { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) } }
         .overlay {
             Watching { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
+                .calm(while: isPosing)
         }
-        .overlay(alignment: .top) { topControls.calm(while: shooting.isDialOpen) }
+        .overlay(alignment: .top) { topControls.calm(while: shooting.isDialOpen || timer.isRunning) }
         .overlay(alignment: .bottomLeading) { measurements }
-        .overlay(alignment: .bottomLeading) { copiedPhoto.calm(while: shooting.isDialOpen) }
+        .overlay(alignment: .bottomLeading) { copiedPhoto.calm(while: shooting.isDialOpen || isPosing) }
         .overlay(alignment: .bottom) { Watching { shopControls }.calm(while: shooting.isDialOpen) }
-        .overlay(alignment: .bottomTrailing) { tipButton.calm(while: shooting.isDialOpen) }
+        .overlay(alignment: .bottomTrailing) { tipButton.calm(while: shooting.isDialOpen || isPosing) }
         .overlay(alignment: .bottom) { Watching { smallHint } }
         .overlay { TipCard(model: tips, hold: guide.hold) }
         .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
@@ -287,6 +288,9 @@ struct RingLook<Picture: View, Notice: View>: View {
 }
 
 extension RingLook {
+    /// Everybody is on their way into the picture, and nobody holds the phone.
+    fileprivate var isPosing: Bool { timer.isRunning && timer.setting == .long }
+
     /// Held sideways, it stands with the words.
     @ViewBuilder fileprivate var smallHint: some View {
         if isLive, let hint = guide.smallHint, !guide.hold.isLandscape, !tips.isShowing, !isShowingLooks {

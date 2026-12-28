@@ -124,6 +124,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 
 - [ ] At a railing, tap the magnifier next to "Step closer": the photo gets the size that the words asked for
 - [ ] With a pole behind a head, "Now" and the small words below in the picture can be told apart at a glance
+- [ ] Put the phone up, set 10 seconds and join the others: the digits are above your heads, and afterwards it says "Got it", loud enough to hear from ten steps away. Close your eyes for the photo: it says so and takes one more
 - [ ] Tap the words a few times on a walk: the reason is true each time, and can be read before it goes away
 - [ ] The same with VoiceOver: a double tap reads the reason once
 - [ ] Tap one of two friends twice: the corners stay on that one while both walk around

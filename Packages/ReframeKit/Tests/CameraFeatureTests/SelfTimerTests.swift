@@ -25,8 +25,57 @@ struct SelfTimerTests {
         return timer
     }
 
-    private func job(_ callOut: @escaping @MainActor () -> CallOut? = { nil }) -> SelfTimer.Job {
-        SelfTimer.Job(callOut: callOut, signal: { log.signals += 1 }, fire: { log.photos += 1 })
+    private func job(
+        verdicts: [ShotVerdict] = [],
+        _ callOut: @escaping @MainActor () -> CallOut? = { nil }
+    ) -> SelfTimer.Job {
+        SelfTimer.Job(
+            callOut: callOut,
+            signal: { log.signals += 1 },
+            fire: {
+                log.photos += 1
+                return verdicts.indices.contains(log.photos - 1) ? verdicts[log.photos - 1] : .good
+            }
+        )
+    }
+
+    @Test("people far away hear how it went, and get one more try after a blink")
+    func verdicts() async {
+        let ends: [(verdicts: [ShotVerdict], words: [String])] = [
+            ([.good], ["Got it"]),
+            ([.failed], ["That didn't work"]),
+            ([.blinked, .good], ["Someone blinked. One more", "3", "2", "1", "Got it"]),
+            ([.blinked, .blinked], ["Someone blinked. One more", "3", "2", "1", "Done"]),
+        ]
+        for end in ends {
+            (log.words, log.photos) = ([], 0)
+            let timer = timer(.long)
+            timer.press(job(verdicts: end.verdicts))
+            await timer.work?.value
+            #expect(log.words == ["3", "2", "1"] + end.words)
+            #expect(log.photos == end.verdicts.count)
+            #expect(!timer.isRunning)
+        }
+    }
+
+    @Test("whoever is back at the phone before the verdict is not told to pose again")
+    func backAtThePhone() async {
+        let timer = timer(.long)
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        timer.press(
+            SelfTimer.Job {
+                log.photos += 1
+                for await _ in gate { break }
+                return .blinked
+            }
+        )
+        while log.photos == 0 { await Task.yield() }
+        let work = timer.work
+        timer.cancel()
+        open.yield()
+        await work?.value
+        #expect(log.words == ["3", "2", "1"])
+        #expect(!timer.isRunning && log.photos == 1)
     }
 
     @Test("counts the last three seconds aloud and takes one photo")
@@ -39,7 +88,7 @@ struct SelfTimerTests {
             timer.press(job())
             #expect(timer.secondsLeft == setting.rawValue)
             await timer.work?.value
-            #expect(log.words == ["3", "2", "1"])
+            #expect(log.words == ["3", "2", "1"] + (setting == .long ? ["Got it"] : []))
             #expect(log.photos == 1)
             #expect(log.signals == signals)
             #expect(!timer.isRunning)
@@ -75,7 +124,7 @@ struct SelfTimerTests {
         let timer = timer(.long)
         timer.press(job { .closerTogether })
         await timer.work?.value
-        #expect(log.words == ["Closer together", "3", "2", "1"])
+        #expect(log.words == ["Closer together", "3", "2", "1", "Got it"])
         #expect(log.photos == 1)
     }
 
@@ -90,7 +139,7 @@ struct SelfTimerTests {
             }
         )
         await timer.work?.value
-        #expect(log.words == ["3", "2", "1"])
+        #expect(log.words == ["3", "2", "1", "Got it"])
         let short = self.timer(.short)
         log.words = []
         short.press(job { .closerTogether })

@@ -30,6 +30,20 @@ public enum CallOut: Equatable, Sendable {
     }
 }
 
+/// How a photo turned out, for people who stand too far away to look at it.
+public enum ShotVerdict: Equatable, Sendable {
+    case good, blinked, failed
+
+    /// - Parameter isLast: No other try follows.
+    public func words(isLast: Bool) -> String {
+        switch self {
+        case .good: "Got it"
+        case .blinked: isLast ? "Done" : "Someone blinked. One more"
+        case .failed: "That didn't work"
+        }
+    }
+}
+
 extension Subject {
     /// How many faces are large enough to see their eyes.
     var readableFaces: Int { people.filter { ($0.face?.width ?? 0) >= BlinkCheck.smallestFace }.count }
