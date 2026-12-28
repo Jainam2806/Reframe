@@ -54,6 +54,7 @@ extension GuideModel {
         let target = framing.target.taken(with: shot.side)
         start(CopiedPhoto(target: target, picture: framing.picture, number: number, isHandOver: true))
         tellAloud("Now hand over the phone", for: .seconds(3))
+        learn(.withMe)
         telemetry.log("hands over")
         return true
     }

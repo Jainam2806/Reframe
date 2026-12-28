@@ -166,12 +166,11 @@ public final class ShootingModel {
     /// - Parameters:
     ///   - finish: What to do with the photo besides keeping the original.
     ///   - watchesEyes: Whether to notice when somebody blinks.
-    ///   - before: How the picture looked when the advice began, if that is worth showing.
     ///   - tell: Called once with how it turned out, before the photo is saved.
     public func shoot(
         as finish: PhotoFinish = PhotoFinish(),
         watchesEyes: Bool = true,
-        before: Task<Data?, Never>? = nil,
+        moment: ShotMoment = ShotMoment(),
         tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
     ) async {
         guard canShoot else { return tell(.failed) }
@@ -199,7 +198,7 @@ public final class ShootingModel {
         let place = takenAt ?? places.here
         var shot = TakenPhoto(photo: photo, finish: finish, number: number, side: side)
         shot.place = place
-        shot.before = await before?.value
+        await shot.note(moment)
         keepInRoll(shot)
         if let looks {
             blinkWork = Task { tell(await checkForBlinks(in: shot, looks: looks) ? .blinked : .good) }

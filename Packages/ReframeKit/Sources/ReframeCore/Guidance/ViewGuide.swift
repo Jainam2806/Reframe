@@ -53,6 +53,11 @@ struct ViewGuide: Sendable {
     private var calmSince: Double?
     private var isAligned = false
 
+    /// People who are too small or too many to be what the photo is about.
+    private var somebodySeen: Double?
+
+    func sawSomebody(at time: Double) -> Bool { somebodySeen.map { time - $0 < 2 } ?? false }
+
     /// Something in front of a horizon is where it is. Nobody can zoom in on the sun.
     func hasHorizon(at time: Double) -> Bool {
         sight.map { $0.row != nil && $0.top == nil && time - $0.time <= Self.lasting } ?? false
@@ -64,6 +69,7 @@ struct ViewGuide: Sendable {
 
     /// Call with every reading, also while something else has the guidance.
     mutating func note(_ scene: SceneReading, elevation: Double?) {
+        if !scene.bodies.isEmpty || !scene.faces.isEmpty { somebodySeen = scene.time }
         if let isOutdoors = scene.isOutdoors { outdoors = (isOutdoors, scene.time) }
         if let sight, scene.time - sight.time > Self.lasting || sight.zoom != scene.zoom || scene.time < sight.time {
             forget()

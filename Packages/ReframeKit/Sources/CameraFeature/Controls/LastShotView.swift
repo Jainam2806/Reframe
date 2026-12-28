@@ -32,6 +32,9 @@ struct LastShotView: View {
     let takeAgain: (TakenPhoto) -> Void
     /// Saves one that was not the best of its three.
     let keep: (TakenPhoto) -> Void
+    /// The photo that begins with the picture from before the advice, until it has.
+    @State private var revealed: Int?
+    private let startTime: Duration?
     /// Which ones are not saved. It can change while this is open.
     let spares: Set<Int>
 
@@ -39,6 +42,7 @@ struct LastShotView: View {
     init(
         shots: [TakenPhoto],
         start: Int,
+        startTime: Duration? = nil,
         finisher: (any PhotoFinishing)?,
         waitsForPhotos: Bool = false,
         spares: Set<Int> = [],
@@ -48,6 +52,8 @@ struct LastShotView: View {
         keep: @escaping (TakenPhoto) -> Void
     ) {
         self.keep = keep
+        self.startTime = startTime
+        _revealed = State(initialValue: startTime == nil ? nil : start)
         self.findRecut = findRecut
         self.saveVersion = saveVersion
         self.spares = spares
@@ -118,6 +124,8 @@ struct LastShotView: View {
                         label: String(localized: "Photo \(index + 1) of \(shots.count)"),
                         distance: abs(index - place),
                         isZoomed: $isZoomed,
+                        startTime: shot.id == revealed ? startTime : nil,
+                        onStart: { revealed = nil },
                         recut: recuts[shot.id],
                         reframe: { change(shot, to: $0) },
                         onFinish: { finished = (shot.id, $0) }

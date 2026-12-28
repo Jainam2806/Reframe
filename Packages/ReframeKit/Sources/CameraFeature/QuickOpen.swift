@@ -79,6 +79,8 @@ extension GuideModel {
         if preferences.isShootingProducts { preferences.isShootingProducts = false }
         letGo()
         endHandOver()
+        endLesson()
+        hasTaught = false
     }
 
     /// People frame without touching the screen, so it has to stay on while the phone is in a hand. On a table it may

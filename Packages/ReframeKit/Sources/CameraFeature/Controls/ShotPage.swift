@@ -12,6 +12,11 @@ struct ShotPage: View {
     /// Whether this is the page in view, right beside it, or far away.
     let distance: Int
     @Binding var isZoomed: Bool
+    /// How long to show the picture from before the advice, before it turns into the photo by itself. Nil to not begin
+    /// with it.
+    let startTime: Duration?
+    /// Called when that has begun, because once is enough.
+    let onStart: () -> Void
     /// A better framing from inside the photo, if there is one.
     let recut: Recut?
     let reframe: (Recut?) -> Void
@@ -25,6 +30,7 @@ struct ShotPage: View {
     /// Where the advice began, while it is shown.
     @State private var before: UIImage?
     @State private var wantsBefore = false
+    @State private var isRevealing = false
 
     private struct Work: Equatable {
         let finish: PhotoFinish
@@ -62,6 +68,7 @@ struct ShotPage: View {
         .animation(.easeOut(duration: 0.15), value: original != nil)
         .animation(.easeInOut(duration: 0.35), value: before != nil)
         .onChange(of: distance) { wantsBefore = false }
+        .task { await reveal() }
         .task(id: wantsBefore) {
             guard wantsBefore, let data = shot.before else {
                 before = nil
@@ -90,6 +97,7 @@ struct ShotPage: View {
                     title: before == nil ? "Before" : "Where you started",
                     symbol: before == nil ? "arrow.uturn.backward" : "arrow.uturn.forward"
                 ) {
+                    isRevealing = false
                     wantsBefore.toggle()
                 }
                 .accessibilityHint("Shows the picture when the advice began, or your photo again")
@@ -104,6 +112,17 @@ struct ShotPage: View {
                 .accessibilityIdentifier("reframe")
             }
         }
+    }
+
+    private func reveal() async {
+        guard let startTime, shot.before != nil else { return }
+        onStart()
+        isRevealing = true
+        wantsBefore = true
+        try? await Task.sleep(for: startTime)
+        // A finger may have been faster.
+        if isRevealing { wantsBefore = false }
+        isRevealing = false
     }
 
     /// The version for the screen: large enough to zoom in, small enough to be quick.

@@ -62,6 +62,9 @@ public struct GuidanceState: Equatable, Sendable {
     public var callOut: CallOut?
     /// How many faces are large enough to see whether their eyes are open.
     public var readableFaces = 0
+    /// How many people the photo is about, also those who are far away or look at the view. Nil when somebody is in it
+    /// and it is about something else.
+    public var people: Int? = 0
 
     public init(
         subject: FrameRect? = nil,

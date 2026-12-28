@@ -14,6 +14,7 @@ extension GuideModel {
         var next = preferences
         next.currentLook = next.currentLook.neighbour(isForward: isForward)
         next.hasSwipedLooks = true
+        next.lessons.learn(.swipe)
         preferences = next
         // Words about a look are out of date now. Anything else may stay.
         if let notice, notice == lookNotice { self.notice = nil }

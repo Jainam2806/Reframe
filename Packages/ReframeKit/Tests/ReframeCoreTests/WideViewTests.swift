@@ -27,7 +27,7 @@ struct WideViewTests {
                 bodies: (0...0.97).contains(place) ? [Play.shaken(stranger, by: 0.002, &random)] : []
             )
         }
-        #expect(states.allSatisfy { $0 == .nothing })
+        #expect(states.allSatisfy { $0.saysNothing })
     }
 
     @Test("a landmark keeps the guidance when tiny people stand near it")
@@ -52,7 +52,7 @@ struct WideViewTests {
                 bodies: crowd.filter { _ in Double.random(in: 0...1, using: &random) > 0.3 }
             )
         }
-        #expect(states.allSatisfy { $0 == .nothing })
+        #expect(states.allSatisfy { $0.saysNothing })
     }
 
     @Test("a tiny friend keeps the guidance while somebody walks by in the distance")
@@ -105,7 +105,7 @@ struct WideViewTests {
     @Test("something as wide as the picture gets no advice, until it is tapped")
     func widerThanThePicture() {
         let range = Subject(object: FrameRect(x: 0.02, y: 0.3, width: 0.95, height: 0.3), confidence: 0.9)
-        #expect(Play.walk([], objects: [range]).states.allSatisfy { $0 == .nothing })
+        #expect(Play.walk([], objects: [range]).states.allSatisfy { $0.saysNothing })
 
         var engine = GuidanceEngine()
         engine.choose(at: FramePoint(x: 0.5, y: 0.4))

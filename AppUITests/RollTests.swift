@@ -19,6 +19,23 @@ final class RollTests: AppTestCase {
         XCTAssertTrue(before.wait(for: \.label, toEqual: "Before", timeout: 10))
     }
 
+    func testTheFirstGuidedPhotoOffersToShowTheDifference() {
+        let app = launch("--scene=arriving", "--marks=stay")
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        waitForCaption("Now", in: app)
+        app.buttons["shutter"].tap()
+        let offer = app.buttons["lesson"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 15))
+        XCTAssertEqual(offer.label, "See the difference")
+        keepScreenshot(of: app, named: "difference")
+        offer.tap()
+        // It begins with the picture from before, and turns into the photo by itself.
+        let before = app.buttons["before"]
+        XCTAssertTrue(before.waitForExistence(timeout: 15))
+        XCTAssertTrue(before.wait(for: \.label, toEqual: "Where you started", timeout: 10))
+        XCTAssertTrue(before.wait(for: \.label, toEqual: "Before", timeout: 30))
+    }
+
     func testACrookedPhotoCanBeReframed() {
         let app = launch("--tilt=4", "--scene=empty")
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))

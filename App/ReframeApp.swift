@@ -42,9 +42,10 @@ struct ReframeApp: App {
                 finisher: PhotoFinisher(),
                 eyes: SimulatedEyeReader(launchArguments: arguments)
             )
-            // `--marks=stay` keeps the mark of a tap on the screen.
+            // `--marks=stay` keeps the mark of a tap on the screen, and what is offered after a photo.
             if arguments.contains("--marks=stay") {
                 (shooting.markTime, shooting.tapTime) = (.seconds(60), .seconds(3))
+                guide.lessonTime = .seconds(40)
             }
             _shooting = State(initialValue: shooting)
         }

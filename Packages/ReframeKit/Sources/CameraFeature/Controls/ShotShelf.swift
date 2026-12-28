@@ -75,6 +75,8 @@ extension ShotShelf.Place {
 struct OpenedRoll: Identifiable {
     let id: Int
     let shots: [TakenPhoto]
+    /// How long to show the picture from before the advice first, if at all.
+    var startTime: Duration?
 }
 
 /// Where the flight starts and where it ends.

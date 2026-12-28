@@ -25,6 +25,8 @@ public struct CameraPreferences: Equatable, Sendable {
     public var hasLinedUp = false
     /// Set after the first swipe to another look.
     public var hasSwipedLooks = false
+    /// What was taught already.
+    public var lessons = Lessons()
 
     public init(
         grid: GridStyle = .off,
@@ -76,6 +78,7 @@ public struct PreferencesStore {
         static let showsDebug = "camera.showsDebug"
         static let hasLinedUp = "guide.hasLinedUp"
         static let hasSwipedLooks = "guide.hasSwipedLooks"
+        static let lessons = "guide.lessons"
     }
 
     private let defaults: UserDefaults
@@ -115,6 +118,11 @@ public struct PreferencesStore {
         preferences.showsDebug = defaults.bool(forKey: Key.showsDebug)
         preferences.hasLinedUp = defaults.bool(forKey: Key.hasLinedUp)
         preferences.hasSwipedLooks = defaults.bool(forKey: Key.hasSwipedLooks)
+        if let data = defaults.data(forKey: Key.lessons),
+            let lessons = try? JSONDecoder().decode(Lessons.self, from: data)
+        {
+            preferences.lessons = lessons
+        }
         return preferences
     }
 
@@ -133,5 +141,6 @@ public struct PreferencesStore {
         defaults.set(preferences.showsDebug, forKey: Key.showsDebug)
         defaults.set(preferences.hasLinedUp, forKey: Key.hasLinedUp)
         defaults.set(preferences.hasSwipedLooks, forKey: Key.hasSwipedLooks)
+        defaults.set(try? JSONEncoder().encode(preferences.lessons), forKey: Key.lessons)
     }
 }

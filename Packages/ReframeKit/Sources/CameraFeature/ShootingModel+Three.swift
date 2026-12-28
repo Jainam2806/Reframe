@@ -10,15 +10,14 @@ extension ShootingModel {
 
     /// - Parameters:
     ///   - pause: Between two of them, so that a blink is not in all three. It takes about a third of a second.
-    ///   - before: How the picture looked when the advice began, if that is worth showing.
     ///   - tell: Called once with how they turned out, before the best one is saved.
     func shootThree(
         as finish: PhotoFinish,
         pause: Duration = .milliseconds(180),
-        before: Task<Data?, Never>? = nil,
+        moment: ShotMoment = ShotMoment(),
         tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
     ) async {
-        guard canShootThree else { return await shoot(as: finish, before: before, tell: tell) }
+        guard canShootThree else { return await shoot(as: finish, moment: moment, tell: tell) }
         let endWork = beginWork()
         defer { endWork() }
         settling?.cancel()
@@ -47,7 +46,7 @@ extension ShootingModel {
             shot.isSpare = !shots.isEmpty
             shot.isUndecided = true
             shot.place = photo.file.place
-            shot.before = await before?.value
+            await shot.note(moment)
             shots.append(shot)
             keepInRoll(shot)
         }

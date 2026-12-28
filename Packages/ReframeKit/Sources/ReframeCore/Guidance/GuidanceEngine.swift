@@ -107,8 +107,7 @@ public struct GuidanceEngine: Sendable {
         )
         state.reason = state.advice.map { reason(for: $0.move, suggestion, of: subject) }
         if state.advice == nil { state.hint = hint(for: subject, at: scene.time) }
-        state.callOut = subject.callOut
-        state.readableFaces = subject.readableFaces
+        state.count(subject)
         state.isHolding = closeSince != nil && !isAligned && state.advice == nil
         return state
     }
@@ -129,10 +128,13 @@ public struct GuidanceEngine: Sendable {
     private mutating func nobody(in scene: SceneReading, isStraight: Bool, elevation: Double?) -> GuidanceState {
         forgetScene(in: scene)
         viewGuide.note(scene, elevation: elevation)
-        let nothing = GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
+        var nothing = GuidanceState(side: scene.side, isChosen: tracker.isFollowingAChoice)
+        if viewGuide.sawSomebody(at: scene.time) { nothing.people = nil }
         let isAlone = lastSubject.map { scene.time - $0 > ViewGuide.afterSomebody } ?? true
         guard product == nil, target == nil, isAlone, !tracker.isFollowingAChoice else { return nothing }
-        return viewGuide.guide(scene, elevation: elevation, isStraight: isStraight, tuning: tuning) ?? nothing
+        var state = viewGuide.guide(scene, elevation: elevation, isStraight: isStraight, tuning: tuning) ?? nothing
+        state.people = nothing.people
+        return state
     }
 
     /// Nobody is in view.
@@ -313,8 +315,7 @@ extension GuidanceEngine {
             isChosen: tracker.isFollowingAChoice
         )
         state.reason = target == nil ? .wideGroup : .likeThePhoto
-        state.callOut = subject.callOut
-        state.readableFaces = subject.readableFaces
+        state.count(subject)
         return state
     }
 

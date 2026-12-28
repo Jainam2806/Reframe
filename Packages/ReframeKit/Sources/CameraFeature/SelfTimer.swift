@@ -131,11 +131,14 @@ extension ShootingModel {
         tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
     ) async {
         let isGroup = guide.guidance.readableFaces > 1 && guide.watchesEyes
-        let before = guide.beginning.take(isAligned: guide.guidance.isAligned)
+        let moment = ShotMoment(
+            people: guide.preferences.showsGuidance ? guide.guidance.people : nil,
+            before: guide.beginning.take(isAligned: guide.guidance.isAligned)
+        )
         if isGroup, isPosed || guide.preferences.takesThree {
-            return await shootThree(as: guide.finish(), before: before, tell: tell)
+            return await shootThree(as: guide.finish(), moment: moment, tell: tell)
         }
-        await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes, before: before, tell: tell)
+        await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes, moment: moment, tell: tell)
     }
 
     /// The shutter, the volume buttons, the Camera Control and VoiceOver all end here.
@@ -144,6 +147,7 @@ extension ShootingModel {
             Task { await shoot(for: guide) }
             return
         }
+        if timer.setting == .long { guide.learn(.groupTimer) }
         timer.press(
             SelfTimer.Job {
                 guide.guidance.callOut
