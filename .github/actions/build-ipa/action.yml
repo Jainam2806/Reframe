@@ -24,3 +24,11 @@ runs:
         archive: false
         if-no-files-found: error
         retention-days: 30
+    # Without them a crash report from a phone is only a list of numbers.
+    - name: Upload the names behind a crash report
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: symbols-${{ github.run_number }}
+        path: build/device/Build/Products/Release-iphoneos/Reframe.app.dSYM
+        if-no-files-found: error
+        retention-days: 90

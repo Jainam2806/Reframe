@@ -208,6 +208,8 @@ Switched off until this list says that it is quick enough.
 
 ## v0.5 Smarter suggestions
 
+The button for tips only shows when Apple Intelligence is switched on in Settings and its model has been downloaded.
+
 - [ ] A tip shows within 2 seconds of a tap, also the first one after opening the app
 - [ ] A friend in front of a bright window: the tip is about the light behind them
 - [ ] Ten different scenes: at least seven tips make sense, and none is plainly wrong

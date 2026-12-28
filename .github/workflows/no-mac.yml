@@ -3,7 +3,7 @@ name: No free Mac
 # GitHub drops a job when no Mac is free for 15 minutes. This starts it again, and nothing else.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, iOS build, Release]
     types: [completed]
 
 permissions:
