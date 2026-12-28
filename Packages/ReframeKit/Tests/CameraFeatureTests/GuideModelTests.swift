@@ -1,5 +1,7 @@
 import Foundation
+import Observation
 import ReframeCore
+import Synchronization
 import Testing
 
 @testable import CameraFeature
@@ -215,6 +217,23 @@ struct GuideModelTests {
         model.swipeLook(isForward: true)
         #expect(model.notice == "Someone blinked")
         #expect(GuideModel(gravity: Playlist(), scene: Playlist(), store: store).preferences.hasSwipedLooks)
+    }
+
+    @Test("a hand that trembles does not redraw the screen")
+    func calmWhileTheLevelMoves() async throws {
+        let model = GuideModel(gravity: SimulatedGravity(), scene: Playlist(), store: try store())
+        let isStale = Mutex(false)
+        withObservationTracking {
+            _ = model.changesNothing
+        } onChange: {
+            isStale.withLock { $0 = true }
+        }
+        let work = Task { await model.followGravity() }
+        while model.level == nil { await Task.yield() }
+        work.cancel()
+        #expect(!isStale.withLock { $0 })
+        model.preferences.border = .white
+        #expect(isStale.withLock { $0 })
     }
 
     @Test("remembers choices")

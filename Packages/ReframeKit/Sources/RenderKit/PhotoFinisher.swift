@@ -116,7 +116,36 @@ public struct PhotoFinisher: PhotoFinishing {
         }
     }
 
+    /// The part of the photo that a better framing keeps, straight, with its corner at zero.
+    static func apply(_ recut: Recut, to image: CIImage) -> CIImage {
+        let whole = image.extent
+        guard whole.width > 0, whole.height > 0 else { return image }
+        let growth = Recut.growth(turn: recut.turn, ratio: whole.width / whole.height)
+        // Core Image counts upward, so clockwise is negative.
+        // The corners fit exactly, and a hair more keeps them from fading out.
+        let turned = image.clampedToExtent().transformed(
+            by: CGAffineTransform(translationX: whole.midX, y: whole.midY)
+                .rotated(by: -recut.turn * .pi / 180)
+                .scaledBy(x: growth, y: growth)
+                .translatedBy(x: -whole.midX, y: -whole.midY)
+        )
+        let part = CGRect(
+            x: (whole.minX + recut.frame.x * whole.width).rounded(),
+            y: (whole.minY + (1 - recut.frame.maxY) * whole.height).rounded(),
+            width: (recut.frame.width * whole.width).rounded(.down),
+            height: (recut.frame.height * whole.height).rounded(.down)
+        )
+        return turned.cropped(to: part).transformed(by: CGAffineTransform(translationX: -part.minX, y: -part.minY))
+    }
+
     func compose(_ image: CIImage, as finish: PhotoFinish, seed: Int) -> CIImage {
+        if let recut = finish.recut, image.extent.height > 0 {
+            var rest = finish
+            rest.recut = nil
+            let ratio = image.extent.width / image.extent.height
+            rest.subject = finish.subject.map { recut.place(of: $0, ratio: ratio) }
+            return compose(Self.apply(recut, to: image), as: rest, seed: seed)
+        }
         let source = image.transformed(
             by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY)
         )

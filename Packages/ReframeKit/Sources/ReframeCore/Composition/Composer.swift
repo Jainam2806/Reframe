@@ -187,7 +187,7 @@ public enum Composer {
     }
 
     /// How well a column suits the subject: thirds for someone small, the middle for a large or close one.
-    private static func placement(
+    static func placement(
         of subject: Subject,
         in column: FrameSuggestion.Column,
         side: CameraSide,

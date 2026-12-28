@@ -11,6 +11,10 @@ public struct PhotoFinish: Equatable, Sendable {
     public var subject: FrameRect?
     /// Set for a product, which is cut to the same size and place every time.
     public var product: ProductStyle?
+    /// A better framing from inside the photo. Everything else then sees that part as the whole photo.
+    public var recut: Recut?
+    /// How crooked the phone was held, in degrees clockwise. Only known while the app runs.
+    public var tilt: Double?
     /// Also put the photo into the album for the shop.
     public var isForTheAlbum = false
 
@@ -32,7 +36,7 @@ public struct PhotoFinish: Equatable, Sendable {
 
     /// True when the original can be used as it is.
     public var changesNothing: Bool {
-        look == .natural && shape == .original && border == .none && stamp == nil
+        look == .natural && shape == .original && border == .none && stamp == nil && recut == nil
     }
 
     /// Where everything goes for a photo of this size, in whole pixels.
@@ -81,7 +85,7 @@ public struct PhotoFinish: Equatable, Sendable {
 
 /// Written next to a photo until it is developed. The look goes by its name, because its numbers may get better.
 extension PhotoFinish: Codable {
-    private enum Key: String, CodingKey { case look, shape, border, stamp, subject, product, isForTheAlbum }
+    private enum Key: String, CodingKey { case look, shape, border, stamp, subject, product, isForTheAlbum, recut }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
@@ -94,6 +98,7 @@ extension PhotoFinish: Codable {
             subject: try values.decodeIfPresent(FrameRect.self, forKey: .subject),
             product: try values.decodeIfPresent(ProductStyle.self, forKey: .product)
         )
+        recut = try values.decodeIfPresent(Recut.self, forKey: .recut)
         isForTheAlbum = try values.decodeIfPresent(Bool.self, forKey: .isForTheAlbum) ?? false
     }
 
@@ -106,6 +111,7 @@ extension PhotoFinish: Codable {
         try values.encodeIfPresent(subject, forKey: .subject)
         try values.encodeIfPresent(product, forKey: .product)
         try values.encode(isForTheAlbum, forKey: .isForTheAlbum)
+        try values.encodeIfPresent(recut, forKey: .recut)
     }
 }
 

@@ -104,6 +104,30 @@ struct CopyingTests {
         await watching.value
     }
 
+    @Test("a crooked photo can be made straight, also a view without anybody, and a product keeps its own cut")
+    func recut() async throws {
+        let camera = SimulatedCamera()
+        try await camera.start()
+        let shooting = ShootingModel(camera: camera, saver: SimulatedPhotoSaver())
+        var finish = PhotoFinish()
+        finish.tilt = 4
+        await shooting.shoot(as: finish)
+        let shot = try #require(shooting.lastShot)
+        let guide = try guide()
+        #expect(await guide.recut(of: shot)?.turn == 4)
+        let alone = GuideModel(gravity: SimulatedGravity(), scene: SimulatedSceneSource(), reader: nil)
+        #expect(await alone.recut(of: shot) == Recut(turn: 4))
+        await shooting.switchSide()
+        await shooting.shoot(as: finish)
+        let selfie = try #require(shooting.lastShot)
+        #expect(await alone.recut(of: selfie) == Recut(turn: -4), "it looks the other way")
+        await shooting.shoot()
+        #expect(await alone.recut(of: try #require(shooting.lastShot)) == nil)
+        finish.product = ProductStyle()
+        await shooting.shoot(as: finish)
+        #expect(await guide.recut(of: try #require(shooting.lastShot)) == nil)
+    }
+
     @Test("a photo that says nothing leaves everything as it was")
     func unclear() async throws {
         let guide = try guide()

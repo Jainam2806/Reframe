@@ -82,6 +82,51 @@ struct KeepButton: View {
     }
 }
 
+/// The better framing was made here, and Photos does not know it yet.
+struct SaveVersionButton: View {
+    let isSaved: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(
+                isSaved ? "Saved next to the first one" : "Save this version too",
+                systemImage: isSaved ? "checkmark" : "square.and.arrow.down"
+            )
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(minHeight: Metrics.target)
+            .background { Ground().clipShape(.capsule) }
+        }
+        .buttonStyle(.plain)
+        .disabled(isSaved)
+        .accessibilityIdentifier("save-version")
+    }
+}
+
+/// A button on an opened photo.
+struct PhotoChip: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background { Ground().clipShape(.capsule) }
+                .frame(minHeight: Metrics.target)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
 /// The borders as small pictures of themselves.
 struct BorderRow: View {
     @Binding var selection: PhotoBorder

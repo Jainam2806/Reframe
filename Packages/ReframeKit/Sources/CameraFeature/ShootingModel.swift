@@ -195,7 +195,10 @@ public final class ShootingModel {
             return tell(.failed)
         }
         inFlight -= 1
+        // The first photo after opening the app is often faster than the phone's idea of where it is.
+        let place = takenAt ?? places.here
         var shot = TakenPhoto(photo: photo, finish: finish, number: number, side: side)
+        shot.place = place
         shot.before = await before?.value
         keepInRoll(shot)
         if let looks {
@@ -204,8 +207,7 @@ public final class ShootingModel {
             tell(.good)
         }
         var file = photo.file
-        // The first photo after opening the app is often faster than the phone's idea of where it is.
-        file.place = takenAt ?? places.here
+        file.place = place
         await save(file, as: finish.changesNothing && !finish.isForTheAlbum ? nil : finish)
     }
 

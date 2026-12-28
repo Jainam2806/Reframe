@@ -126,6 +126,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] With a pole behind a head, "Now" and the small words below in the picture can be told apart at a glance
 - [ ] Put the phone up, set 10 seconds and join the others: the digits are above your heads, and afterwards it says "Got it", loud enough to hear from ten steps away. Close your eyes for the photo: it says so and takes one more
 - [ ] Follow the advice to "Now", take the photo and open it: "Before" shows how it looked when the advice began, upright and not mirrored, also in a selfie
+- [ ] Take a photo with the phone a few degrees crooked, open it and tap "Reframe": the horizon is straight, also in a selfie and held sideways. "Save this version too" puts a second photo into Photos, and Revert there shows the whole one
+- [ ] A photo that was right already has no "Reframe" button
 - [ ] Tap the words a few times on a walk: the reason is true each time, and can be read before it goes away
 - [ ] The same with VoiceOver: a double tap reads the reason once
 - [ ] Tap one of two friends twice: the corners stay on that one while both walk around
