@@ -14,13 +14,16 @@ public final class SelfTimer {
         var callOut: @MainActor () -> CallOut? = { nil }
         /// A sign that can be seen from the front.
         var signal: @MainActor () async -> Void = {}
-        let fire: @MainActor () async -> Void
+        /// Takes the photo, and says how it turned out as soon as anybody knows.
+        let fire: @MainActor () async -> ShotVerdict
     }
 
     public var setting = TimerSetting.off
     public private(set) var secondsLeft: Int?
     /// Said once in each countdown at most. More would be a stream of orders.
     private(set) var said: CallOut?
+    /// The photo is taken, and nobody knows yet whether it has to be taken again.
+    @ObservationIgnored private var isWaiting = false
 
     private let voice: (any CountdownVoice)?
     private let second: Duration
@@ -29,6 +32,8 @@ public final class SelfTimer {
     /// The words come early enough to do something about it, and are over before the count.
     private static let timeForWords = 5...8
     private static let countedAloud = 3
+    /// Seconds to the second try. The words about the first one need two of them.
+    private static let again = 5
 
     /// - Parameter second: Shorter in tests.
     public init(voice: (any CountdownVoice)? = nil, second: Duration = .seconds(1)) {
@@ -41,20 +46,22 @@ public final class SelfTimer {
     /// The shutter was pressed. A second press stops the countdown.
     func press(_ job: Job) {
         if isRunning { return cancel() }
+        cancel()
         guard setting != .off else {
-            work = Task { await job.fire() }
+            work = Task { _ = await job.fire() }
             return
         }
-        said = nil
         secondsLeft = setting.rawValue
-        work = Task { await count(from: setting.rawValue, job) }
+        // Whoever holds the phone sees how it went. The others can only hear it.
+        work = Task { [isFar = setting == .long] in await isFar ? pose(for: job) : takeOne(job) }
     }
 
     /// Call when nobody can see the picture any more, or when the camera is turned around.
     public func cancel() {
-        guard isRunning else { return }
+        guard isRunning || isWaiting else { return }
         work?.cancel()
         voice?.hush()
+        isWaiting = false
         secondsLeft = nil
         said = nil
     }
@@ -65,14 +72,35 @@ public final class SelfTimer {
         setting = .off
     }
 
-    private func count(from seconds: Int, _ job: Job) async {
+    private func takeOne(_ job: Job) async {
+        guard await count(from: setting.rawValue, job) else { return }
+        _ = await job.fire()
+    }
+
+    /// Takes the photo, and once more when somebody blinked, so that nobody has to walk to the phone and back.
+    private func pose(for job: Job) async {
+        for (isLast, seconds) in [(false, setting.rawValue), (true, Self.again)] {
+            guard await count(from: seconds, job) else { return }
+            isWaiting = true
+            let verdict = await job.fire()
+            guard !Task.isCancelled else { return }
+            isWaiting = false
+            voice?.say(verdict.words(isLast: isLast))
+            guard verdict == .blinked, !isLast else { return }
+        }
+    }
+
+    /// - Returns: False when it was stopped.
+    private func count(from seconds: Int, _ job: Job) async -> Bool {
+        said = nil
         let start = ContinuousClock.now
         var before: CallOut?
         for left in stride(from: seconds, to: 0, by: -1) {
             // It can be stopped before it has begun.
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return false }
             secondsLeft = left
-            let callOut = Self.timeForWords.contains(left) ? job.callOut() : nil
+            // Before the second try, everybody stands where they stood.
+            let callOut = seconds > Self.again && Self.timeForWords.contains(left) ? job.callOut() : nil
             if left <= Self.countedAloud {
                 voice?.say("\(left)")
             } else if said == nil, let callOut, callOut == before {
@@ -86,18 +114,25 @@ public final class SelfTimer {
             // Counted from the start, so that small delays do not add up.
             try? await Task.sleep(until: start + second * (seconds - left + 1), tolerance: .zero)
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         secondsLeft = nil
         said = nil
-        await job.fire()
+        return true
     }
 }
 
 extension ShootingModel {
-    private func shoot(for guide: GuideModel) async {
+    /// - Parameters:
+    ///   - isPosed: Nobody waits for a certain moment, so three photos of a group are better than one.
+    ///   - tell: Called once, before the photo is saved.
+    private func shoot(
+        for guide: GuideModel,
+        isPosed: Bool = false,
+        tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
+    ) async {
         let isGroup = guide.guidance.readableFaces > 1 && guide.watchesEyes
-        if guide.preferences.takesThree, isGroup { return await shootThree(as: guide.finish()) }
-        await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes)
+        if isGroup, isPosed || guide.preferences.takesThree { return await shootThree(as: guide.finish(), tell: tell) }
+        await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes, tell: tell)
     }
 
     /// The shutter, the volume buttons, the Camera Control and VoiceOver all end here.
@@ -114,8 +149,13 @@ extension ShootingModel {
                 if abilities.hasFlash, flash != .off { await camera.signal() }
             } fire: { [self] in
                 // Photos from just before may still be on their way. They take a few seconds at most.
-                for _ in 0..<300 where !canShoot { try? await Task.sleep(for: .milliseconds(50)) }
-                await shoot(for: guide)
+                for _ in 0..<300 where !canShoot && !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                guard !Task.isCancelled else { return .failed }
+                return await withCheckedContinuation { answer in
+                    Task { await shoot(for: guide, isPosed: true) { answer.resume(returning: $0) } }
+                }
             }
         )
     }

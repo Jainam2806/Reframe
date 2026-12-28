@@ -56,8 +56,15 @@ struct ThreePhotosTests {
     @Test("says when somebody blinked in all three")
     func blinks() async throws {
         let model = try await model(goodPhoto: 9)
-        await model.shootThree(as: PhotoFinish(), pause: .milliseconds(5))
+        var verdicts: [ShotVerdict] = []
+        await model.shootThree(as: PhotoFinish(), pause: .milliseconds(5)) { verdicts.append($0) }
         #expect(model.blinks == 1)
+        #expect(verdicts == [.blinked])
+        await camera.stop()
+        await model.shootThree(as: PhotoFinish(), pause: .milliseconds(5)) { verdicts.append($0) }
+        #expect(verdicts == [.blinked, .failed])
+        model.problem = nil
+        try await camera.start()
         #expect(await saver.saved.count == 1)
     }
 

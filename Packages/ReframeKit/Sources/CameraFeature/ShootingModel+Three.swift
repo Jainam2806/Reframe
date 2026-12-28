@@ -7,9 +7,15 @@ extension ShootingModel {
     /// Whoever switched the flash on wants it, and it has to load again after each photo.
     var canShootThree: Bool { inFlight + Self.series <= Self.mostInFlight && canShoot && flash != .on }
 
-    /// - Parameter pause: Between two of them, so that a blink is not in all three. It takes about a third of a second.
-    func shootThree(as finish: PhotoFinish, pause: Duration = .milliseconds(180)) async {
-        guard canShootThree else { return await shoot(as: finish) }
+    /// - Parameters:
+    ///   - pause: Between two of them, so that a blink is not in all three. It takes about a third of a second.
+    ///   - tell: Called once with how they turned out, before the best one is saved.
+    func shootThree(
+        as finish: PhotoFinish,
+        pause: Duration = .milliseconds(180),
+        tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
+    ) async {
+        guard canShootThree else { return await shoot(as: finish, tell: tell) }
         let endWork = beginWork()
         defer { endWork() }
         settling?.cancel()
@@ -43,6 +49,7 @@ extension ShootingModel {
         add.finish()
         if shots.isEmpty { problem = .notTaken }
         let best = await choose(from: shots, looks: looks, side: side)
+        tell(shots.isEmpty ? .failed : best.closed > 0 ? .blinked : .good)
         answer.yield(best.index)
         answer.finish()
         let ids = shots.map(\.id)

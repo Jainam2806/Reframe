@@ -166,8 +166,13 @@ public final class ShootingModel {
     /// - Parameters:
     ///   - finish: What to do with the photo besides keeping the original.
     ///   - watchesEyes: Whether to notice when somebody blinks.
-    public func shoot(as finish: PhotoFinish = PhotoFinish(), watchesEyes: Bool = true) async {
-        guard canShoot else { return }
+    ///   - tell: Called once with how it turned out, before the photo is saved.
+    public func shoot(
+        as finish: PhotoFinish = PhotoFinish(),
+        watchesEyes: Bool = true,
+        tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
+    ) async {
+        guard canShoot else { return tell(.failed) }
         // Leaving the app right after the press must not cost the photo.
         let endWork = beginWork()
         defer { endWork() }
@@ -185,12 +190,16 @@ public final class ShootingModel {
             inFlight -= 1
             looks?.cancel()
             problem = .notTaken
-            return
+            return tell(.failed)
         }
         inFlight -= 1
         let shot = TakenPhoto(photo: photo, finish: finish, number: number, side: side)
         keepInRoll(shot)
-        if let looks { blinkWork = Task { await checkForBlinks(in: shot, looks: looks) } }
+        if let looks {
+            blinkWork = Task { tell(await checkForBlinks(in: shot, looks: looks) ? .blinked : .good) }
+        } else {
+            tell(.good)
+        }
         var file = photo.file
         // The first photo after opening the app is often faster than the phone's idea of where it is.
         file.place = takenAt ?? places.here
@@ -202,7 +211,8 @@ public final class ShootingModel {
     }
 
     /// Goes on beside the saving, because a photo is safe before anyone looks at it.
-    private func checkForBlinks(in shot: TakenPhoto, looks: Task<[[EyeReading]], Never>) async {
+    /// - Returns: Whether somebody had their eyes closed.
+    private func checkForBlinks(in shot: TakenPhoto, looks: Task<[[EyeReading]], Never>) async -> Bool {
         let isSelfie = abilities.side == .front
         // No more pictures come when the app is left. Whatever comes afterwards shows something else.
         let limit = Task {
@@ -213,13 +223,14 @@ public final class ShootingModel {
         let isLate = looks.isCancelled
         limit.cancel()
         // Reading a whole photo is work, and in a quick series the next one is on its way already.
-        guard let eyes, !isLate, !later.isEmpty, shotCount == shot.number, !isSwitching else { return }
+        guard let eyes, !isLate, !later.isEmpty, shotCount == shot.number, !isSwitching else { return false }
         let photo = await eyes.eyes(in: shot.photo.file)
         // Whoever has already taken another one needs no advice to do so.
         guard shotCount == shot.number,
             BlinkCheck.count(in: isSelfie ? photo.map(\.mirrored) : photo, after: later) > 0
-        else { return }
+        else { return false }
         blinks += 1
+        return true
     }
 
     // MARK: - Zoom

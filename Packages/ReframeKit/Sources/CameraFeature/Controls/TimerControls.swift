@@ -32,7 +32,7 @@ extension TimerSetting {
     }
 }
 
-/// The seconds that are left, large enough to read from where people pose for a selfie.
+/// The seconds that are left, large enough to read from where people pose for a selfie, and above their faces.
 struct CountdownView: View {
     let timer: SelfTimer
     let hold: DeviceHold
@@ -40,23 +40,31 @@ struct CountdownView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let left = timer.secondsLeft {
-            VStack(spacing: 4) {
-                Text("\(left)")
-                    .font(.system(size: 150, weight: .bold, design: .rounded).monospacedDigit())
-                    .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
-                    .animation(.snappy(duration: 0.25), value: left)
-                if let said = timer.said {
-                    Text(said.words).font(.title.bold()).multilineTextAlignment(.center)
-                }
+        GeometryReader { space in
+            let place = hold.toScreen(FramePoint(x: 0.5, y: 0.16))
+            if let left = timer.secondsLeft {
+                digits(left).position(x: place.x * space.size.width, y: place.y * space.size.height)
             }
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: 12)
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .rotationEffect(.degrees(hold.contentRotation))
-            .allowsHitTesting(false)
-            // The seconds are counted aloud.
-            .accessibilityHidden(true)
         }
+        .allowsHitTesting(false)
+        // The seconds are counted aloud.
+        .accessibilityHidden(true)
+    }
+
+    private func digits(_ left: Int) -> some View {
+        VStack(spacing: 0) {
+            Text("\(left)")
+                .font(.system(size: 110, weight: .bold, design: .rounded).monospacedDigit())
+                .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
+                .animation(.snappy(duration: 0.25), value: left)
+            if let said = timer.said {
+                Text(said.words).font(.title.bold()).multilineTextAlignment(.center)
+            }
+        }
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.6), radius: 12)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .fixedSize()
+        .rotationEffect(.degrees(hold.contentRotation))
     }
 }
