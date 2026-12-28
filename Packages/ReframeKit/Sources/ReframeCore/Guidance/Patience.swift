@@ -72,14 +72,6 @@ extension GuidanceEngine {
         // Every product is meant to look the same, and so is a photo like another one.
         if product == nil, target == nil { patience.photoTaken() }
     }
-
-    /// Call when the picture is covered for a while. What somebody decided still holds afterwards.
-    public mutating func pause() {
-        var patience = patience
-        patience.interrupt()
-        reset()
-        self.patience = patience
-    }
 }
 
 extension Move {

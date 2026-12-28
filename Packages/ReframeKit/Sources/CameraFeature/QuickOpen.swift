@@ -98,7 +98,7 @@ extension GuideModel {
     /// Back to people, and to whoever is in view.
     func startFresh() {
         if preferences.isShootingProducts { preferences.isShootingProducts = false }
-        letGo()
+        startOver()
         endHandOver()
         endLesson()
         hasTaught = false
