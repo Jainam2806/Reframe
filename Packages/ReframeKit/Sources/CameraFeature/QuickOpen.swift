@@ -72,3 +72,16 @@ extension ShootingModel {
         if abilities.side == side { quickOpen.fulfil() }
     }
 }
+
+extension GuideModel {
+    /// Back to people, and to whoever is in view.
+    func startFresh() {
+        if preferences.isShootingProducts { preferences.isShootingProducts = false }
+        letGo()
+        endHandOver()
+    }
+
+    /// People frame without touching the screen, so it has to stay on while the phone is in a hand. On a table it may
+    /// go dark after a while.
+    func isInHand(at time: ContinuousClock.Instant = .now) -> Bool { lastMove.duration(to: time) < .seconds(120) }
+}

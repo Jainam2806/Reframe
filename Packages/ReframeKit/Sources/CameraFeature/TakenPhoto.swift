@@ -13,6 +13,8 @@ public struct TakenPhoto: Equatable, Sendable, Identifiable {
     var isSpare = false
     /// One of a few, and which one is saved is not certain yet.
     var isUndecided = false
+    /// How the picture looked when the advice began, small.
+    var before: Data?
     public var id: Int { number }
 
     /// The small version if there is one, because it can be shown at once.

@@ -1,3 +1,4 @@
+import Foundation
 import ReframeCore
 
 /// Three quick photos of a group. In one of them everybody has their eyes open, more often than in one alone.
@@ -9,13 +10,15 @@ extension ShootingModel {
 
     /// - Parameters:
     ///   - pause: Between two of them, so that a blink is not in all three. It takes about a third of a second.
+    ///   - before: How the picture looked when the advice began, if that is worth showing.
     ///   - tell: Called once with how they turned out, before the best one is saved.
     func shootThree(
         as finish: PhotoFinish,
         pause: Duration = .milliseconds(180),
+        before: Task<Data?, Never>? = nil,
         tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
     ) async {
-        guard canShootThree else { return await shoot(as: finish, tell: tell) }
+        guard canShootThree else { return await shoot(as: finish, before: before, tell: tell) }
         let endWork = beginWork()
         defer { endWork() }
         settling?.cancel()
@@ -43,6 +46,7 @@ extension ShootingModel {
             // The first one goes to the corner at once. Another one may take its place in a moment.
             shot.isSpare = !shots.isEmpty
             shot.isUndecided = true
+            shot.before = await before?.value
             shots.append(shot)
             keepInRoll(shot)
         }

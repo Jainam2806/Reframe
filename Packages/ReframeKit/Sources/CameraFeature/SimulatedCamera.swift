@@ -167,6 +167,8 @@ public struct SimulatedGravity: GravitySource {
 public struct SimulatedSceneSource: SceneSource {
     private let faces: [FrameRect]
     private let bodies: [FrameRect]
+    /// What comes after three seconds, when somebody did what the advice said.
+    private var later: (faces: [FrameRect], bodies: [FrameRect])?
     private let followed = Followed()
 
     /// The person in `SimulatedScene`, a little away from the best place.
@@ -187,6 +189,15 @@ public struct SimulatedSceneSource: SceneSource {
         faces: [FrameRect(x: 0.627, y: 0.306, width: 0.08, height: 0.08)],
         bodies: [FrameRect(x: 0.56, y: 0.27, width: 0.22, height: 0.6)]
     )
+
+    /// First a little off, and then in the right place.
+    public static let arriving: SimulatedSceneSource = {
+        var scene = SimulatedSceneSource()
+        scene.later = (linedUp.faces, linedUp.bodies)
+        return scene
+    }()
+
+    public func picture() -> Data? { SimulatedPhoto.data(number: 0) }
 
     /// A person who does not fit.
     public static let close = SimulatedSceneSource(
@@ -223,6 +234,7 @@ public struct SimulatedSceneSource: SceneSource {
                 var time = 0.0
                 while !Task.isCancelled {
                     let isProduct = followed.isProduct.withLock { $0 }
+                    let (faces, bodies) = later.flatMap { time > 3 ? $0 : nil } ?? (faces, bodies)
                     continuation.yield(
                         SceneReading(
                             time: time,
