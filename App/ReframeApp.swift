@@ -63,7 +63,7 @@ struct ReframeApp: App {
             let finisher = PhotoFinisher {
                 await MainActor.run { UIApplication.shared.applicationState == .background }
             }
-            let camera = CameraSession(telemetry: telemetry) { PhotoKeeper.isAllowedNow }
+            let camera = CameraSession(telemetry: telemetry) { SystemPhotos.isAllowedNow }
             self.camera = camera
             _model = State(initialValue: CameraModel(camera: camera))
             _tips = State(initialValue: TipModel(giver: LiveTipGiver(camera: camera, telemetry: telemetry)))
@@ -79,7 +79,11 @@ struct ReframeApp: App {
             _shooting = State(
                 initialValue: ShootingModel(
                     camera: camera,
-                    saver: PhotoKeeper(finisher: finisher),
+                    saver: PhotoKeeper(
+                        library: SystemPhotos(),
+                        finisher: finisher,
+                        folder: .applicationSupportDirectory.appending(path: "Outbox", directoryHint: .isDirectory)
+                    ),
                     finisher: finisher,
                     eyes: scene,
                     places: PlaceFinder()
