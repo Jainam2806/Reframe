@@ -1,0 +1,29 @@
+name: No free Mac
+
+# GitHub drops a job when no Mac is free for 15 minutes. This starts it again, and nothing else.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  restart:
+    name: Start again
+    # Five tries in all, so a long shortage does not go round forever.
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      # From main and never from the pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the job again if it never got a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: scripts/restart-without-mac.sh "$GITHUB_REPOSITORY" "$RUN"
