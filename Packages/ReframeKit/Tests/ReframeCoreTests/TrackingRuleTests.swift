@@ -86,10 +86,11 @@ struct TrackingRuleTests {
         #expect(!isFollowed(FrameRect(x: 0, y: 0, width: 1, height: 0.95)))
     }
 
-    @Test("things are looked for in every frame until somebody is there")
+    @Test("something that stands out is looked at in every frame until somebody is there")
     func whenToLookForThings() {
         func looks(_ bodies: [FrameRect]) -> Int {
             var pace = ObjectPace()
+            pace.note(things: [Subject(object: Self.body)])
             return (0..<24).filter { pace.shouldLook(in: SceneReading(time: Double($0) / 12, bodies: bodies)) }.count
         }
         #expect(looks([]) == 24)

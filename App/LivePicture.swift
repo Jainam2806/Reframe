@@ -9,12 +9,13 @@ struct LivePicture: View {
     let camera: CameraSession
 
     @Environment(\.filmLook) private var look
+    @Environment(\.isPictureCovered) private var isCovered
 
     var body: some View {
         CameraPreview(source: camera.preview)
             .overlay {
                 if look != .natural {
-                    LookPreview(look: look) { [camera] in camera.frames(for: .display) }
+                    LookPreview(look: look, isPaused: isCovered) { [camera] in camera.frames(for: .display) }
                 }
             }
     }

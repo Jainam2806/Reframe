@@ -10,6 +10,8 @@ extension Color {
 extension EnvironmentValues {
     /// The look that the live picture shows.
     @Entry public var filmLook = FilmLook.natural
+    /// Something lies over the live picture, so it may stand still.
+    @Entry public var isPictureCovered = false
     @Entry var palette = Palette.ring
     /// Controls over the picture carry their own dark ground, so they can be read over a bright sky.
     @Entry var isOverPicture = false

@@ -17,6 +17,7 @@ final class FramePainter: @unchecked Sendable {
     private let renderer = Mutex(LookRenderer(look: .natural))
     private let wanted = Mutex(FilmLook.natural)
     private let count = Atomic<Int>(0)
+    private let isPaused = Atomic<Bool>(false)
 
     init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
@@ -51,7 +52,11 @@ final class FramePainter: @unchecked Sendable {
         }
     }
 
+    /// The last picture stays on the screen meanwhile.
+    func pause(_ isPaused: Bool) { self.isPaused.store(isPaused, ordering: .relaxed) }
+
     func paint(_ frame: VideoFrame, on canvas: Canvas) {
+        guard !isPaused.load(ordering: .relaxed) else { return }
         autoreleasepool {
             guard let drawable = canvas.layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return }
             let size = CGSize(width: drawable.texture.width, height: drawable.texture.height)

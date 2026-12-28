@@ -9,17 +9,21 @@ import UIKit
 /// The live camera picture with a film look on it.
 public struct LookPreview: UIViewRepresentable {
     private let look: FilmLook
+    private let isPaused: Bool
     private let frames: @Sendable () -> AsyncStream<VideoFrame>
 
-    /// - Parameter frames: Starts a stream of camera frames. It ends when the view goes away.
-    public init(look: FilmLook, frames: @escaping @Sendable () -> AsyncStream<VideoFrame>) {
+    /// - Parameters:
+    ///   - isPaused: The last picture stays, and nothing is drawn.
+    ///   - frames: Starts a stream of camera frames. It ends when the view goes away.
+    public init(look: FilmLook, isPaused: Bool = false, frames: @escaping @Sendable () -> AsyncStream<VideoFrame>) {
         self.look = look
+        self.isPaused = isPaused
         self.frames = frames
     }
 
     public func makeUIView(context: Context) -> LookView { LookView(frames: frames) }
 
-    public func updateUIView(_ view: LookView, context: Context) { view.show(look) }
+    public func updateUIView(_ view: LookView, context: Context) { view.show(look, isPaused: isPaused) }
 
     public static func dismantleUIView(_ view: LookView, coordinator: ()) { view.stop() }
 }
@@ -47,7 +51,10 @@ public final class LookView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(_ look: FilmLook) { painter?.use(look) }
+    func show(_ look: FilmLook, isPaused: Bool) {
+        painter?.use(look)
+        painter?.pause(isPaused)
+    }
 
     func stop() { work?.cancel() }
 

@@ -33,7 +33,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 .anchorPreference(key: ShotPlaces.self, value: .bounds) { ShotPlaces.Value(picture: $0) }
             Spacer(minLength: 0)
             LensRow(shooting: shooting, hold: guide.hold).calm(while: shooting.isDialOpen)
-            words
+            Watching { words }
             controls
             Spacer(minLength: 0)
         }
@@ -71,7 +71,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 allowAlbum: shooting.allowAlbum
             )
         }
-        .onChange(of: guide.finish().changesNothing, initial: true) { shooting.prepare(for: guide.finish()) }
+        .onChange(of: guide.changesNothing, initial: true) { shooting.prepare(for: guide.finish()) }
         .onChange(of: shooting.quickOpens) { clearTheWay() }
         .onChange(of: shooting.shotCount) { guide.countHandOver() }
         // A tip is about this moment and this place.
@@ -99,18 +99,20 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlay { LookName(look: guide.preferences.currentLook, swipe: guide.lookSwipe, hold: guide.hold) }
         .overlay { looksCloser }
         .overlay { GridOverlay(style: guide.preferences.grid) }
-        .overlay { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) }
-        .overlay { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) }
-        .overlay { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
+        .overlay { Watching { KeptPartOverlay(kept: guide.keptPart.map { guide.hold.toScreen($0) }) } }
+        .overlay { Watching { LevelOverlay(reading: guide.shownLevel, isLevel: guide.isLevel, hold: guide.hold) } }
+        .overlay {
+            Watching { GuidanceOverlay(state: guide.shownGuidance, hold: guide.hold, kept: guide.keptPart ?? .full) }
+        }
         .overlay(alignment: .top) { topControls.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottomLeading) { measurements }
         .overlay(alignment: .bottomLeading) { copiedPhoto.calm(while: shooting.isDialOpen) }
-        .overlay(alignment: .bottom) { shopControls.calm(while: shooting.isDialOpen) }
+        .overlay(alignment: .bottom) { Watching { shopControls }.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottomTrailing) { tipButton.calm(while: shooting.isDialOpen) }
-        .overlay(alignment: .bottom) { smallHint }
+        .overlay(alignment: .bottom) { Watching { smallHint } }
         .overlay { TipCard(model: tips, hold: guide.hold) }
         .overlay(alignment: .bottom) { looks.frame(maxWidth: .infinity).responds(to: isShowingLooks) }
-        .overlay { turnedWords }
+        .overlay { Watching { turnedWords } }
         .overlay { CountdownView(timer: timer, hold: guide.hold) }
         .overlay { notice }
         .aspectRatio(3 / 4, contentMode: .fit)
@@ -133,10 +135,12 @@ struct RingLook<Picture: View, Notice: View>: View {
                 guide.tell(timer.setting.words)
             }
             Spacer()
-            if guide.guidance.isChosen {
-                LetGoButton { guide.letGo() }
-                    .transition(.opacity)
-                Spacer()
+            Watching {
+                if guide.guidance.isChosen {
+                    LetGoButton { guide.letGo() }
+                        .transition(.opacity)
+                    Spacer()
+                }
             }
             IconButton(title: "Looks", symbol: "camera.filters", hold: guide.hold) { isShowingLooks.toggle() }
                 .accessibilityValue(guide.preferences.currentLook.name)
@@ -334,6 +338,14 @@ extension RingLook {
         isShowingLooks = false
         tips.dismiss()
     }
+}
+
+/// Draws again by itself when a model changes that is read inside, and leaves everything around it alone. The level
+/// changes 30 times a second, and the rest of the screen does not.
+private struct Watching<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
 }
 
 /// What a tip was about. When any of this changes, the tip is old.
