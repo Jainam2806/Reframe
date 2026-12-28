@@ -1,7 +1,7 @@
 import Foundation
 
 /// How the phone is held. The screen layout stays in portrait, so guidance has to turn by itself.
-public enum DeviceHold: Equatable, Sendable, CaseIterable {
+public enum DeviceHold: String, Codable, Equatable, Sendable, CaseIterable {
     case portrait
     /// Turned a quarter to the left, so the top of the phone points left.
     case landscapeLeft

@@ -55,7 +55,11 @@ struct ReframeApp: App {
         private let camera: CameraSession
 
         init() {
-            let telemetry = Telemetry()
+            // Not a place that is backed up, so this stays on the phone.
+            let telemetry = Telemetry(
+                folder: .cachesDirectory.appending(path: "Measurements"),
+                about: "Reframe \(version.label)"
+            )
             let finisher = PhotoFinisher {
                 await MainActor.run { UIApplication.shared.applicationState == .background }
             }

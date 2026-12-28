@@ -1,7 +1,7 @@
 import Foundation
 
 /// How another photo is framed: where its people or its thing are, how large, and which way up. Nothing else of it.
-public struct FramingTarget: Equatable, Sendable {
+public struct FramingTarget: Codable, Equatable, Sendable {
     /// Width divided by height of the photo.
     public let ratio: Double
     /// Who the photo is about for each camera. In a selfie a friend further back counts too.

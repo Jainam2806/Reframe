@@ -1,5 +1,5 @@
 /// One person in the picture.
-public struct Person: Equatable, Sendable {
+public struct Person: Codable, Equatable, Sendable {
     /// All that is visible of them, hair included.
     public var box: FrameRect
     public var face: FrameRect?
@@ -26,8 +26,8 @@ public struct Person: Equatable, Sendable {
 }
 
 /// What the photo is about, in the picture as the person holding the phone sees it.
-public struct Subject: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable {
+public struct Subject: Codable, Equatable, Sendable {
+    public enum Kind: Codable, Equatable, Sendable {
         case people
         case object
     }
@@ -114,7 +114,7 @@ public struct Subject: Equatable, Sendable {
 }
 
 /// Everything found in one camera frame.
-public struct SceneReading: Equatable, Sendable {
+public struct SceneReading: Codable, Equatable, Sendable {
     /// Seconds on any steady clock.
     public var time: Double
     public var side: CameraSide

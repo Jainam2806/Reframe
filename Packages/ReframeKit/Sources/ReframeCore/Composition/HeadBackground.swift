@@ -3,13 +3,13 @@
 /// Photographers call this a merger. Aiming does not help, because head and background move together. A step to the
 /// side or a lower phone does. Banerjee and Evans described how a camera finds mergers in 2004 ("Unsupervised merger
 /// detection and mitigation in still images"). This way is much simpler and only looks at a small grey picture.
-public enum Merger: Equatable, Sendable {
+public enum Merger: Codable, Equatable, Sendable {
     /// A pole, a trunk or a peak. The step goes to the side where it already sticks out.
     case standing(isRight: Bool)
     case horizon
 
     /// A merger and whose head it is at.
-    public struct Finding: Equatable, Sendable {
+    public struct Finding: Codable, Equatable, Sendable {
         public var merger: Merger
         public var head: FrameRect
 

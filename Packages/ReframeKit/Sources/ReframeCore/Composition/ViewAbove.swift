@@ -2,7 +2,7 @@
 ///
 /// Whoever stands low in front of it stands there on purpose. Aiming down to bring their eyes to the upper third would
 /// cut its top off, which is the photo.
-public enum ViewAbove: Equatable, Sendable {
+public enum ViewAbove: Codable, Equatable, Sendable {
     /// Somebody looked and found nothing like it.
     case nothing
     /// The highest point of it, from 0 at the top of the picture to 1.
