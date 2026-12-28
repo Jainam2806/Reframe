@@ -115,6 +115,7 @@ public final class GuideModel {
     let telemetry: Telemetry
     private let store: PreferencesStore
     private let scene: any SceneSource
+    let beginning: StartKeeper
     private var engine = GuidanceEngine()
     private var hasSaidWhatToLookFor = false
     @ObservationIgnored private var elevation: Double?
@@ -122,7 +123,7 @@ public final class GuideModel {
     private var tracker = LevelTracker()
     @ObservationIgnored private(set) var lastReading = ContinuousClock.now
     /// When the phone moved last. In a hand it always does.
-    @ObservationIgnored private var lastMove = ContinuousClock.now
+    @ObservationIgnored private(set) var lastMove = ContinuousClock.now
     /// The phone is too hot to look at the picture.
     private var isTooHot = false
     private var lastLineUp: ContinuousClock.Instant?
@@ -144,6 +145,7 @@ public final class GuideModel {
     ) {
         self.gravity = gravity
         self.scene = scene
+        beginning = StartKeeper(scene: scene)
         self.store = store
         self.reader = reader
         self.telemetry = telemetry
@@ -193,6 +195,7 @@ public final class GuideModel {
             noteWhetherSomethingIsThere(next)
             guard next != guidance else { continue }
             record(next)
+            if preferences.showsGuidance { beginning.note(next) }
             if next.isAligned, !guidance.isAligned, preferences.showsGuidance { countLineUp() }
             noteChoice(in: next)
             guidance = next
@@ -238,7 +241,9 @@ public final class GuideModel {
         }
         let since = nothingSince ?? .now
         nothingSince = since
-        if !isSearching, since.duration(to: .now) > Self.searchTime { isSearching = true }
+        guard !isSearching, since.duration(to: .now) > Self.searchTime else { return }
+        isSearching = true
+        beginning.forget()
     }
 
     private func countLineUp() {
@@ -284,6 +289,7 @@ public final class GuideModel {
     /// Forget the subject, for example after switching cameras.
     public func startOver() {
         engine.reset()
+        beginning.forget()
         if guidance.isChosen, !isResuming { tell("Following ended") }
         chosenPlace = nil
         guidance = .nothing
@@ -365,21 +371,6 @@ extension GuideModel {
         guard let subject = guidance.subject, guidance.side == .front else { return guidance.subject }
         return FrameRect(x: 1 - subject.maxX, y: subject.y, width: subject.width, height: subject.height)
     }
-}
-
-// MARK: - Coming and going
-
-extension GuideModel {
-    /// Back to people, and to whoever is in view.
-    func startFresh() {
-        if preferences.isShootingProducts { preferences.isShootingProducts = false }
-        letGo()
-        endHandOver()
-    }
-
-    /// People frame without touching the screen, so it has to stay on while the phone is in a hand. On a table it may
-    /// go dark after a while.
-    func isInHand(at time: ContinuousClock.Instant = .now) -> Bool { lastMove.duration(to: time) < .seconds(120) }
 }
 
 // MARK: - What the person picked

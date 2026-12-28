@@ -166,10 +166,12 @@ public final class ShootingModel {
     /// - Parameters:
     ///   - finish: What to do with the photo besides keeping the original.
     ///   - watchesEyes: Whether to notice when somebody blinks.
+    ///   - before: How the picture looked when the advice began, if that is worth showing.
     ///   - tell: Called once with how it turned out, before the photo is saved.
     public func shoot(
         as finish: PhotoFinish = PhotoFinish(),
         watchesEyes: Bool = true,
+        before: Task<Data?, Never>? = nil,
         tell: @escaping @MainActor (ShotVerdict) -> Void = { _ in }
     ) async {
         guard canShoot else { return tell(.failed) }
@@ -193,7 +195,8 @@ public final class ShootingModel {
             return tell(.failed)
         }
         inFlight -= 1
-        let shot = TakenPhoto(photo: photo, finish: finish, number: number, side: side)
+        var shot = TakenPhoto(photo: photo, finish: finish, number: number, side: side)
+        shot.before = await before?.value
         keepInRoll(shot)
         if let looks {
             blinkWork = Task { tell(await checkForBlinks(in: shot, looks: looks) ? .blinked : .good) }
@@ -341,15 +344,6 @@ public final class ShootingModel {
         await camera.focus(at: nil, locked: false)
         // Connecting a camera can reset the zoom that was set just before.
         await camera.zoom(toFactor: factor, smoothly: false)
-    }
-}
-
-extension ShootingModel {
-    /// Asks for the access that an album needs. Returns whether the person agreed.
-    func allowAlbum() async -> Bool {
-        let isAllowed = await saver.allowAlbum()
-        await camera.prepareToFinishPhotos(needsWholePhotos)
-        return isAllowed
     }
 }
 

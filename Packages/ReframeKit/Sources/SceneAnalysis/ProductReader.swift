@@ -1,3 +1,4 @@
+import CaptureKit
 import CoreImage
 import CoreVideo
 import ImageIO
@@ -97,6 +98,16 @@ enum SmallPicture {
             height: size.height,
             without: people
         ) ?? Symmetry(axis: 0.5, strength: 0)
+    }
+
+    /// A small JPEG. The front camera shows a mirror picture and saves the real one, so this is the real one too.
+    static func photo(of frame: VideoFrame, orientation: CGImagePropertyOrientation) -> Data? {
+        let upright = CIImage(cvPixelBuffer: frame.pixels).oriented(orientation)
+        let real = frame.side == .front ? upright.oriented(.upMirrored) : upright
+        let scale = min(1, 900 / max(real.extent.width, real.extent.height, 1))
+        let small = real.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let space = CGColorSpace(name: CGColorSpace.displayP3) else { return nil }
+        return context.jpegRepresentation(of: small, colorSpace: space)
     }
 
     /// What a view is made of: a horizon, or mountains under a plain sky.

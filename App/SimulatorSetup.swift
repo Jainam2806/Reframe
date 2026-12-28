@@ -56,10 +56,12 @@
     }
 
     extension SimulatedSceneSource {
-        /// `--scene=lined-up`, `--scene=product`, `--scene=close` or `--scene=empty`.
+        /// `--scene=lined-up`, `--scene=arriving`, `--scene=product`, `--scene=close` or `--scene=empty`.
         init(launchArguments: [String]) {
             if launchArguments.contains("--scene=lined-up") {
                 self = .linedUp
+            } else if launchArguments.contains("--scene=arriving") {
+                self = .arriving
             } else if launchArguments.contains("--scene=product") {
                 self = .product
             } else if launchArguments.contains("--scene=close") {

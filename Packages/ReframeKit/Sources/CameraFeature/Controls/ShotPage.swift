@@ -19,6 +19,9 @@ struct ShotPage: View {
     @State private var image: UIImage?
     @State private var original: UIImage?
     @State private var wantsOriginal = false
+    /// Where the advice began, while it is shown.
+    @State private var before: UIImage?
+    @State private var wantsBefore = false
 
     private struct Work: Equatable {
         let finish: PhotoFinish
@@ -27,11 +30,11 @@ struct ShotPage: View {
 
     var body: some View {
         ZStack {
-            if let picture = original ?? image ?? quick {
+            if let picture = before ?? original ?? image ?? quick {
                 ZoomablePhoto(
                     image: picture,
                     label: label,
-                    canCompare: !finish.changesNothing,
+                    canCompare: !finish.changesNothing && before == nil,
                     isInView: distance == 0,
                     isZoomed: $isZoomed
                 ) { wantsOriginal = $0 }
@@ -49,9 +52,23 @@ struct ShotPage: View {
                     .background { Ground().clipShape(.capsule) }
                     .padding(.bottom, 16)
                     .transition(.opacity)
+            } else if shot.before != nil, distance == 0, !isZoomed {
+                BeforeButton(isShowing: before != nil) { wantsBefore.toggle() }
+                    .padding(.bottom, 12)
+                    .transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.15), value: original != nil)
+        .animation(.easeInOut(duration: 0.35), value: before != nil)
+        .onChange(of: distance) { wantsBefore = false }
+        .task(id: wantsBefore) {
+            guard wantsBefore, let data = shot.before else {
+                before = nil
+                return
+            }
+            let next = await ScreenImage.decode(data, longestSide: 900)
+            if !Task.isCancelled { before = next }
+        }
         .task { quick = await ScreenImage.decode(shot.quickData, longestSide: 900) }
         .task(id: Work(finish: finish, distance: min(distance, 2))) { await develop() }
         .task(id: wantsOriginal) {
@@ -84,6 +101,32 @@ struct ShotPage: View {
         guard !Task.isCancelled, let next else { return }
         image = next
         onFinish(next)
+    }
+}
+
+/// Shows the way from the first look to the photo, there and back.
+private struct BeforeButton: View {
+    let isShowing: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(
+                isShowing ? "Where you started" : "Before",
+                systemImage: isShowing ? "arrow.uturn.forward" : "arrow.uturn.backward"
+            )
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background { Ground().clipShape(.capsule) }
+            .frame(minHeight: Metrics.target)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityHint(isShowing ? "Shows your photo again" : "Shows the picture when the advice began")
+        .accessibilityIdentifier("before")
     }
 }
 

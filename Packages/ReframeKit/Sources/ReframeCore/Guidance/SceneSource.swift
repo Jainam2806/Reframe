@@ -1,3 +1,5 @@
+import struct Foundation.Data
+
 /// Watches the camera's picture and reports what is in it.
 public protocol SceneSource: Sendable {
     /// Readings until the listener stops. Nothing is analysed while nobody listens, which saves the battery.
@@ -11,6 +13,8 @@ public protocol SceneSource: Sendable {
     func follow(_ order: TrackingOrder) async
     /// Whether the phone lies on a table or stands on a tripod. Then a look now and then is enough.
     func setStill(_ isStill: Bool) async
+    /// The picture as it is now, small and the way a photo would show it. It stays in memory.
+    func picture() async -> Data?
     /// True while the phone is so hot that nothing is looked at. Photos still work.
     var isTooHot: Bool { get }
 }
@@ -18,6 +22,7 @@ public protocol SceneSource: Sendable {
 extension SceneSource {
     public var isTooHot: Bool { false }
     public func setStill(_ isStill: Bool) {}
+    public func picture() -> Data? { nil }
 }
 
 /// Says when to look for things as well as people, which is the slowest part of reading a scene.

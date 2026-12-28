@@ -100,6 +100,13 @@ public final class LiveSceneSource: SceneSource {
         return reading
     }
 
+    public func picture() async -> Data? {
+        for await frame in camera.frames(for: .start) {
+            return SmallPicture.photo(of: frame, orientation: frame.orientation(for: currentHold))
+        }
+        return nil
+    }
+
     private func followHeat() async {
         setPace()
         await withTaskGroup(of: Void.self) { group in

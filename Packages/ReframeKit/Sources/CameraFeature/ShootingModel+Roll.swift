@@ -44,4 +44,11 @@ extension ShootingModel {
     func canTakeIn(_ share: Double) -> Bool {
         share > 1 ? factor > 1.01 : factor < abilities.maximumFactor * 0.99
     }
+
+    /// Asks for the access that an album needs. Returns whether the person agreed.
+    func allowAlbum() async -> Bool {
+        let isAllowed = await saver.allowAlbum()
+        await camera.prepareToFinishPhotos(needsWholePhotos)
+        return isAllowed
+    }
 }
