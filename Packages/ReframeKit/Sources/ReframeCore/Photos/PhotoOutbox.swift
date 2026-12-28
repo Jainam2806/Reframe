@@ -123,6 +123,8 @@ public struct PhotoOutbox: Sendable {
         }
     }
 
+    func holds(_ item: Item) -> Bool { FileManager.default.fileExists(atPath: item.url.path) }
+
     public func remove(_ item: Item) {
         try? FileManager.default.removeItem(at: item.url)
         try? FileManager.default.removeItem(at: Self.noteURL(for: item.url))
