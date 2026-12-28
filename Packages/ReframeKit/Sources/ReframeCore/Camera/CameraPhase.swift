@@ -5,6 +5,8 @@ public enum CameraPhase: Equatable, Sendable {
     case blocked(Block)
     case starting
     case live
+    /// The app was left. The last picture stays until the camera is on again.
+    case paused
     case interrupted(CameraInterruption)
     case failed(CameraError)
 
@@ -29,7 +31,7 @@ public enum CameraPhase: Equatable, Sendable {
     /// so only a camera that was running reacts to them.
     public func applying(_ event: CameraEvent) -> CameraPhase {
         switch self {
-        case .starting, .live, .interrupted: break
+        case .starting, .live, .paused, .interrupted: break
         case .checking, .explainingPermission, .blocked, .failed: return self
         }
         switch event {

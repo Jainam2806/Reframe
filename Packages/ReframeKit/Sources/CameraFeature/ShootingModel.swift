@@ -82,7 +82,7 @@ public final class ShootingModel {
     @ObservationIgnored var needsWholePhotos = false
     @ObservationIgnored var settling: Task<Void, Never>?
     @ObservationIgnored var hasSaved = false
-    @ObservationIgnored var leftAt: ContinuousClock.Instant?
+    @ObservationIgnored var pause = AppPause()
     @ObservationIgnored var needsMainCamera = false
 
     /// More shots than this at once would fill the memory faster than they can be saved.
@@ -125,7 +125,7 @@ public final class ShootingModel {
             if self.abilities.side == .front { await switchSide() }
         }
         // Photos that wait can take a while.
-        if let quickOpen { await answer(quickOpen) }
+        await wakeUp(for: quickOpen)
         let waited = await saver.saveWaiting()
         if waited.saved > 0 { waitsForPhotos = false }
         if waited.withoutLook > 0 { problem = .savedPlain }

@@ -11,6 +11,7 @@ struct RingLook<Picture: View, Notice: View>: View {
     let tips: TipModel
     let timer: SelfTimer
     let isLive: Bool
+    let takesPresses: Bool
     let version: AppVersion
     @ViewBuilder let picture: Picture
     /// Covers the picture and everything on it while the camera is paused.
@@ -262,7 +263,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 guide: guide,
                 shotCount: shooting.shotCount,
                 isCounting: timer.isRunning,
-                isEnabled: isLive && shooting.canShoot,
+                isEnabled: takesPresses && shooting.canShoot,
                 action: shoot
             )
             IconButton(title: "Switch camera", symbol: "arrow.triangle.2.circlepath", hold: guide.hold) {

@@ -27,7 +27,7 @@ extension PhaseMessage {
     /// Nil when the camera picture speaks for itself.
     init?(_ phase: CameraPhase) {
         switch phase {
-        case .checking, .starting, .live:
+        case .checking, .starting, .live, .paused:
             return nil
         case .explainingPermission:
             self.init(
