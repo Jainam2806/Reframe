@@ -2,7 +2,7 @@
 ///
 /// Unlike a horizon it may go up and down. It is only found under a plain sky, because clouds have edges of their own,
 /// and a sky full of clouds is worth its place in the photo.
-public struct Skyline: Equatable, Sendable {
+public struct Skyline: Codable, Equatable, Sendable {
     /// Half of the skyline is above this row, half below. From 0 at the top of the picture to 1.
     public var row: Double
     /// The highest point, without masts and wires. 0 when it goes on above the picture. Walls and slopes that leave the

@@ -4,8 +4,8 @@ import Foundation
 ///
 /// The picture alone cannot tell a horizon from a table or a wall. The way the phone is held says where the horizon has
 /// to be, so only an edge at that height counts.
-public struct HorizonLine: Equatable, Sendable {
-    public enum Part: Equatable, Sendable { case sky, ground }
+public struct HorizonLine: Codable, Equatable, Sendable {
+    public enum Part: Codable, Equatable, Sendable { case sky, ground }
 
     /// From 0 at the top of the picture to 1.
     public var row: Double

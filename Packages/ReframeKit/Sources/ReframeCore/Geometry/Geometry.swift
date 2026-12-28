@@ -1,5 +1,5 @@
 /// A position in a picture: 0 to 1 from the left and from the top.
-public struct FramePoint: Equatable, Sendable {
+public struct FramePoint: Codable, Equatable, Sendable {
     public var x: Double
     public var y: Double
 

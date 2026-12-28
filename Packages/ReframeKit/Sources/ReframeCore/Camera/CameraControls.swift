@@ -1,4 +1,4 @@
-public enum CameraSide: Hashable, Sendable {
+public enum CameraSide: String, Codable, Hashable, Sendable {
     case back, front
 }
 

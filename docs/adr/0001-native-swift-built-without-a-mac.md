@@ -13,6 +13,6 @@ Write the app in Swift and SwiftUI. GitHub Actions compiles it on a hosted Mac a
 ## Consequences
 
 - Full access to AVFoundation, Vision, Core Image and Apple's on-device models, with no bridge in between.
-- No breakpoints on the phone. Unit tests, simulator runs in CI and exportable logs have to do that job.
+- No breakpoints on the phone. Unit tests, simulator runs in CI and exportable logs have to do that job. While the measurements are on, the app also writes down what the guidance saw, as boxes and numbers. `GuidanceDiary.replay` plays that to the rules on any computer.
 - Installs expire after 7 days and must be signed again. The App Store and TestFlight need the paid program.
 - React Native and Flutter were rejected because most of this app would still be native code behind a bridge.

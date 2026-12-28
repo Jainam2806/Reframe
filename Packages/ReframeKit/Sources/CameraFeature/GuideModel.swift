@@ -118,7 +118,7 @@ public final class GuideModel {
     private let store: PreferencesStore
     private let scene: any SceneSource
     let beginning: StartKeeper
-    private var engine = GuidanceEngine()
+    private var engine = RecordedEngine()
     private var hasSaidWhatToLookFor = false
     @ObservationIgnored private var elevation: Double?
     private let gravity: any GravitySource
@@ -193,6 +193,7 @@ public final class GuideModel {
             if let seen = reading.hold, seen != hold { continue }
             if zoom != reading.zoom { zoom = reading.zoom }
             if await changeWhatToLookFor() { continue }
+            engine.diary = preferences.showsDebug ? telemetry.diary : nil
             let next = engine.update(reading, isStraight: !asksToStraighten, elevation: elevation)
             if let order = engine.takeOrder() { await scene.follow(order) }
             noteWhetherSomethingIsThere(next)
@@ -211,12 +212,12 @@ public final class GuideModel {
     @discardableResult
     private func changeWhatToLookFor() async -> Bool {
         let product = preferences.isShootingProducts ? preferences.product : nil
-        let next = GuidanceEngine(product: product, target: target)
-        guard product != engine.product || next.target != engine.target || !hasSaidWhatToLookFor else { return false }
+        let next = product == nil ? target : nil
+        guard product != engine.product || next != engine.target || !hasSaidWhatToLookFor else { return false }
         hasSaidWhatToLookFor = true
         // Whoever was followed is not followed any more, but the new photo is what the words are about.
-        let words = next.target != engine.target ? notice : nil
-        engine = next
+        let words = next != engine.target ? notice : nil
+        engine.start(product: product, target: next)
         startOver()
         if let words { notice = words }
         await scene.follow(.stop)

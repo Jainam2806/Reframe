@@ -1,5 +1,5 @@
 /// The side of the picture that somebody looks to.
-public enum Gaze: Equatable, Sendable {
+public enum Gaze: Codable, Equatable, Sendable {
     case left, right
 }
 
@@ -7,7 +7,7 @@ public enum Gaze: Equatable, Sendable {
 ///
 /// Vision also reports an angle, and does not say which side a positive one means. Where the nose is between the eyes
 /// says the same in the picture's own terms, whichever way the phone is held.
-public struct FaceTurn: Equatable, Sendable {
+public struct FaceTurn: Codable, Equatable, Sendable {
     public var face: FrameRect
     /// From -1, all the way to the left of the picture, to 1. A nose stands about half as far in front of the eyes as
     /// they are apart, so 0.25 is a head turned by nearly 30 degrees.

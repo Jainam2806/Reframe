@@ -15,6 +15,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var isAlbumRefused = false
+    @State private var diaries: [URL] = []
 
     var body: some View {
         NavigationStack {
@@ -112,6 +113,7 @@ struct SettingsView: View {
         }
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.selection, trigger: guide.preferences.showsDebug)
+        .onChange(of: guide.preferences.showsDebug) { _, isOn in if !isOn { telemetry.diary?.file.deleteAll() } }
     }
 
     private var products: some View {
@@ -161,15 +163,36 @@ struct SettingsView: View {
     }
 
     private var measurements: some View {
-        Section("Measurements") {
+        Section {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 DebugReadout(snapshot: telemetry.snapshot())
             }
-            ShareLink(item: LogFile(text: telemetry.report(header: logHeader)), preview: SharePreview("Reframe log")) {
+            ShareLink(item: LogFile(telemetry: telemetry, header: logHeader), preview: SharePreview("Reframe log")) {
                 Label("Share the log", systemImage: "square.and.arrow.up")
             }
             .accessibilityIdentifier("share-log")
+            if !diaries.isEmpty {
+                ShareLink(items: diaries) {
+                    Label("Share what the guidance saw", systemImage: "square.and.arrow.up")
+                }
+            }
+        } header: {
+            Text("Measurements")
+        } footer: {
+            Text(
+                """
+                Reframe keeps a short log of what it said and how fast it was. While these are on, it also writes \
+                down where people and things were in the picture: boxes and numbers, without pictures and without the \
+                place. Switching these off deletes that. All of it stays on this iPhone until you share it.
+                """
+            )
         }
+        .onAppear(perform: findDiaries)
+    }
+
+    /// Looked up when the section appears, because the disk is no place to look while drawing.
+    private func findDiaries() {
+        diaries = telemetry.diary?.file.files ?? []
     }
 
     private var logHeader: String {
@@ -206,10 +229,11 @@ struct DebugReadout: View {
 
 /// The log as a plain text file that any app can open.
 private struct LogFile: Transferable {
-    let text: String
+    let telemetry: Telemetry
+    let header: String
 
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .plainText) { Data($0.text.utf8) }
+        DataRepresentation(exportedContentType: .plainText) { Data($0.telemetry.report(header: $0.header).utf8) }
             .suggestedFileName("Reframe log.txt")
     }
 }

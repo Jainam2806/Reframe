@@ -1,7 +1,7 @@
 /// A place that mirrors itself from left to right, like a doorway, an arch or the front of a temple.
 ///
 /// It is the one kind of place where the middle beats a third.
-public struct Symmetry: Equatable, Sendable {
+public struct Symmetry: Codable, Equatable, Sendable {
     /// Where the mirror line stands, from left to right.
     public var axis: Double
     /// 1 when both sides are the same, 0 when they have nothing to do with each other.

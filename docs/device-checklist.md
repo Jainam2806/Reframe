@@ -15,7 +15,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 7. Take five photos as fast as you can. All five have to arrive in Photos.
 8. Switch to the front camera and take a selfie of both of you. "Left" and "right" have to match what your hand does.
 9. Hold the version number in Settings for a moment, go back and walk around for a minute. Write down the frames a second, and whether the phone gets warm.
-10. In the same place, tap "Share the log" and keep the file. It says what happened in numbers.
+10. In the same place, tap "Share the log" and keep the file. It says what happened in numbers. If a word was wrong on the way, share "what the guidance saw" as well. It holds boxes and numbers, no pictures, and plays the same moment again at a desk.
 
 ## Foundations
 

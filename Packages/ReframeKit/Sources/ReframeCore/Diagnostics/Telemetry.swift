@@ -1,7 +1,8 @@
 import Foundation
 import Synchronization
 
-/// Counts and times what the app does, for the debug screen. It never holds pictures or places.
+/// Counts and times what the app does, for the debug screen. It never holds pictures or places, and stays on the phone
+/// until somebody shares it.
 public final class Telemetry: Sendable {
     public struct Snapshot: Equatable, Sendable {
         /// Camera frames a second.
@@ -33,17 +34,35 @@ public final class Telemetry: Sendable {
     private let state = Mutex(State())
     private let start: Double
     private let clock: @Sendable () -> Double
+    /// The same lines, for after a crash.
+    private let file: LineFile?
+    /// What the guidance saw, for somebody who measures.
+    public let diary: GuidanceDiary?
 
-    /// - Parameter clock: Seconds that only ever go up. Tests pass their own.
-    public init(clock: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime }) {
+    /// - Parameters:
+    ///   - folder: Where to keep the lines for the next time. Nil to forget them.
+    ///   - about: Which version writes them.
+    ///   - clock: Seconds that only ever go up. Tests pass their own.
+    public init(
+        folder: URL? = nil,
+        about: String = "",
+        clock: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime }
+    ) {
+        // The pictures count the same seconds, so with this the lines of both files can be put side by side.
+        let header = "\(about), \(Date.now.formatted(.iso8601)), opened at \(String(format: "%.2f", clock())) seconds"
+        file = folder.map { LineFile(folder: $0, name: "log", header: header) }
+        diary = folder.map {
+            GuidanceDiary(file: LineFile(folder: $0, name: "guidance", header: header, mostBytes: 40_000_000))
+        }
         self.clock = clock
         start = clock()
     }
 
     public func log(_ event: String) {
-        let time = clock() - start
+        let line = String(format: "%8.2f  %@", clock() - start, event)
+        file?.add { Data(line.utf8) }
         state.withLock { state in
-            state.lines.append(String(format: "%8.2f  %@", time, event))
+            state.lines.append(line)
             if state.lines.count > Self.mostLines { state.lines.removeFirst(Self.mostLines / 10) }
         }
     }
@@ -110,8 +129,15 @@ public final class Telemetry: Sendable {
         }
     }
 
-    /// The whole log as text, oldest first.
+    /// The whole log as text, oldest first, and then the ones from before. If the app broke, one of them says when.
     public func report(header: String) -> String {
-        ([header, ""] + state.withLock { $0.lines }).joined(separator: "\n") + "\n"
+        var lines = [header, ""] + state.withLock { $0.lines }
+        if let file {
+            for earlier in file.files where earlier != file.current {
+                guard let text = try? String(contentsOf: earlier, encoding: .utf8) else { continue }
+                lines += ["", "Before that:", text]
+            }
+        }
+        return lines.joined(separator: "\n") + "\n"
     }
 }
