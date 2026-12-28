@@ -79,17 +79,21 @@ final class RollTests: AppTestCase {
         let (first, second) = (app.buttons["shot-1"], app.buttons["shot-2"])
         XCTAssertTrue(second.waitForExistence(timeout: 15))
         XCTAssertTrue(second.isSelected)
-        // One of the two is the swipe down that closes an upright photo.
-        let picture = app.images["photo"].firstMatch
-        picture.swipeDown()
-        let wentDown = first.wait(for: \.isSelected, toEqual: true, timeout: 5)
-        if !wentDown {
-            picture.swipeUp()
-            XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 5))
-        }
-        wentDown ? app.swipeUp() : app.swipeDown()
+        // With the top of the phone to the left, down on the screen is to the right for the person: the one before.
+        // It is also the swipe that closes an upright photo.
+        swipe(in: app, from: 0.3, to: 0.5)
+        let isOpen = app.buttons["share"].exists
+        XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 5), "still open: \(isOpen)")
+        swipe(in: app, from: 0.5, to: 0.3)
         XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 5))
         XCTAssertTrue(app.buttons["share"].exists)
+    }
+
+    /// Up or down in the middle of the screen, in shares of its height.
+    private func swipe(in app: XCUIApplication, from start: Double, to end: Double) {
+        let finger = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
+        let goal = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end))
+        finger.press(forDuration: 0.05, thenDragTo: goal, withVelocity: .fast, thenHoldForDuration: 0)
     }
 
     func testTheSamePhotoWithMe() {

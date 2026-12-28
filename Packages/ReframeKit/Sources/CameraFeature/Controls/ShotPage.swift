@@ -53,13 +53,6 @@ struct ShotPage: View {
                 .position(x: space.size.width / 2, y: space.size.height / 2)
                 .responds(to: hold)
         }
-        // The pages lie side by side on the portrait screen, which is up and down for whoever holds it sideways.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 30, coordinateSpace: .global).onEnded { drag in
-                turnPage(hold.pages(across: drag.translation.width, down: drag.translation.height))
-            },
-            isEnabled: hold.isLandscape && !isZoomed && distance == 0
-        )
         .animation(.easeOut(duration: 0.15), value: original != nil)
         .animation(.easeInOut(duration: 0.35), value: before != nil)
         .onChange(of: distance) { wantsBefore = false }
@@ -94,6 +87,8 @@ struct ShotPage: View {
                     label: label,
                     canCompare: !finish.changesNothing && before == nil,
                     isInView: distance == 0,
+                    hold: hold,
+                    turnPage: turnPage,
                     isZoomed: $isZoomed
                 ) { wantsOriginal = $0 }
             } else {

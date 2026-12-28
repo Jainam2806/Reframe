@@ -1,3 +1,4 @@
+import ReframeCore
 import SwiftUI
 import UIKit
 
@@ -9,6 +10,9 @@ struct ZoomablePhoto: UIViewRepresentable {
     let label: String
     let canCompare: Bool
     let isInView: Bool
+    let hold: DeviceHold
+    /// Goes on by so many photos.
+    let turnPage: (Int) -> Void
     @Binding var isZoomed: Bool
     /// True while the person wants to see the original.
     let compare: (Bool) -> Void
@@ -18,6 +22,8 @@ struct ZoomablePhoto: UIViewRepresentable {
     func updateUIView(_ view: PhotoScrollView, context: Context) {
         view.onCompare = compare
         view.onZoom = { if isInView, isZoomed != $0 { isZoomed = $0 } }
+        view.pageSwipe.isEnabled = isInView && hold.isLandscape
+        view.pageSwipe.onSwipe = { turnPage(hold.pages(across: $0.x, down: $0.y)) }
         view.show(image)
         view.describe(as: label, canCompare: canCompare)
         // Whoever comes back finds the whole photo again.
@@ -34,6 +40,7 @@ final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
     private var canCompare = false
     var onCompare: (Bool) -> Void = { _ in }
     var onZoom: (Bool) -> Void = { _ in }
+    let pageSwipe = PageSwipe.ready()
 
     init() {
         super.init(frame: .zero)
@@ -53,6 +60,7 @@ final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
         let rest = UILongPressGestureRecognizer(target: self, action: #selector(press))
         rest.minimumPressDuration = 0.4
         addGestureRecognizer(rest)
+        addGestureRecognizer(pageSwipe)
     }
 
     @available(*, unavailable)
@@ -177,5 +185,47 @@ final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
             height: size.height
         )
         zoom(to: part, animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+}
+
+/// Turns the page while the phone is held sideways.
+///
+/// The pages lie side by side on the portrait screen, which is up and down for whoever holds it sideways. Down is also
+/// how the system closes a photo that grew out of its small picture, so everything around the photo waits for this one.
+final class PageSwipe: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
+    /// Gets how far the finger went on the portrait screen.
+    var onSwipe: (CGPoint) -> Void = { _ in }
+
+    static func ready() -> PageSwipe {
+        let swipe = PageSwipe(target: nil, action: nil)
+        swipe.maximumNumberOfTouches = 1
+        swipe.isEnabled = false
+        swipe.delegate = swipe
+        swipe.addTarget(swipe, action: #selector(move))
+        return swipe
+    }
+
+    /// While the photo is zoomed in, a drag looks around in it.
+    private var isWhole: Bool {
+        guard let photo = view as? UIScrollView else { return false }
+        return photo.zoomScale <= photo.minimumZoomScale * 1.01 && !photo.isZooming
+    }
+
+    @objc private func move() {
+        if state == .ended, isWhole { onSwipe(translation(in: nil)) }
+    }
+
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        // The photo is turned with the phone, so this is sideways for the person.
+        let way = velocity(in: view)
+        return isWhole && abs(way.x) > abs(way.y)
+    }
+
+    func gestureRecognizer(
+        _ recognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+        guard let view, let around = other.view else { return false }
+        return around !== view && view.isDescendant(of: around)
     }
 }
