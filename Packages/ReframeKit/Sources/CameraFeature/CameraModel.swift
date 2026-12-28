@@ -11,6 +11,8 @@ public final class CameraModel {
 
     private let camera: any CameraService
     private var isActive = false
+    /// Tells the newest start from one that was overtaken by leaving the app and coming back.
+    private var starts = 0
     /// Owned here and not by a view, because cancelling a listener would end the camera's events for good.
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var lastLensWarning: ContinuousClock.Instant?
@@ -43,6 +45,11 @@ public final class CameraModel {
     /// Call when the app leaves the screen, so the camera and its green light switch off.
     public func deactivate() async {
         isActive = false
+        // Nothing may count on the camera until it has started again.
+        switch phase {
+        case .live, .interrupted: phase = .paused
+        default: break
+        }
         await camera.stop()
     }
 
@@ -61,6 +68,8 @@ public final class CameraModel {
 
     private func receive(_ event: CameraEvent) {
         if event == .lensIsSmudged { warnAboutLens() }
+        // Leaving the app interrupts the camera as well, and that is nothing to show when somebody comes back.
+        if phase == .paused, !isActive { return }
         phase = phase.applying(event)
     }
 
@@ -76,13 +85,13 @@ public final class CameraModel {
     }
 
     private func start() async {
-        if phase != .live {
-            phase = .starting
-        }
+        if phase != .live, phase != .paused { phase = .starting }
+        starts += 1
+        let number = starts
         do {
             try await camera.start()
         } catch {
-            phase = .failed(error)
+            if number == starts { phase = .failed(error) }
             return
         }
         // The app may have left the screen while the camera was starting.
@@ -90,9 +99,8 @@ public final class CameraModel {
             await camera.stop()
             return
         }
+        guard number == starts else { return }
         // An interruption that arrived during the start is newer than this result.
-        if phase == .starting {
-            phase = .live
-        }
+        if phase == .starting || phase == .paused { phase = .live }
     }
 }

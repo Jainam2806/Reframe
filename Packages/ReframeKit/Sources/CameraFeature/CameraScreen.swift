@@ -46,7 +46,15 @@ public struct CameraScreen<Preview: View>: View {
         ZStack {
             Color(palette.body).ignoresSafeArea()
             // Always there, even while hidden: the picture has to be connected before the camera starts.
-            RingLook(guide: guide, shooting: shooting, tips: tips, timer: timer, isLive: isLive, version: version) {
+            RingLook(
+                guide: guide,
+                shooting: shooting,
+                tips: tips,
+                timer: timer,
+                isLive: isLive,
+                takesPresses: takesPresses,
+                version: version
+            ) {
                 preview.environment(\.filmLook, guide.preferences.currentLook)
                     .environment(\.isPictureCovered, shooting.isCovered)
             } notice: {
@@ -54,7 +62,8 @@ public struct CameraScreen<Preview: View>: View {
             }
             .opacity(showsPicture ? 1 : 0)
             .accessibilityHidden(!showsPicture)
-            if model.phase == .checking || model.phase == .starting {
+            // It waits a moment before it says anything, so a quick start shows nothing of it.
+            if model.phase == .checking || model.phase == .starting || isWakingUp {
                 StartingView { perform(.tryAgain) }
             } else if !showsPicture, let message = PhaseMessage(model.phase) {
                 if model.phase == .explainingPermission {
@@ -67,7 +76,7 @@ public struct CameraScreen<Preview: View>: View {
         .preferredColorScheme(.dark)
         .tint(Color(palette.signal))
         .animation(.settle, value: model.phase)
-        .onChange(of: model.phase) { _, phase in announce(phase) }
+        .onChange(of: model.phase) { before, phase in if before != .paused || phase != .live { announce(phase) } }
         .onChange(of: shooting.arrivals) { AccessibilityNotification.Announcement("Photo taken").post() }
         .onChange(of: guide.lookSwipe) {
             AccessibilityNotification.Announcement(guide.preferences.currentLook.name).post()
@@ -95,7 +104,7 @@ public struct CameraScreen<Preview: View>: View {
         .onChange(of: guide.spokenNotice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice.words).post() }
         }
-        .onCameraCaptureEvent(isEnabled: isLive && !shooting.isCovered) { event in
+        .onCameraCaptureEvent(isEnabled: takesPresses && !shooting.isCovered) { event in
             // The volume buttons and Camera Control take photos too.
             if event.phase == .ended {
                 shooting.press(timer, guide: guide)
@@ -119,8 +128,11 @@ public struct CameraScreen<Preview: View>: View {
             guard isLive else { return }
             await guide.followGravity()
         }
+        .onChange(of: isWakingUp) {
+            // At once, because the first press can come before the camera is on.
+            if isWakingUp { shooting.comeBack(to: guide, timer: timer, for: quickOpen) }
+        }
         .task(id: isLive && scenePhase == .active) {
-            // Also after coming back from another app, when the camera counts as live all along.
             guard isLive, scenePhase == .active else { return }
             shooting.comeBack(to: guide, timer: timer, for: quickOpen)
             await shooting.cameraStarted(for: quickOpen)
@@ -144,6 +156,12 @@ public struct CameraScreen<Preview: View>: View {
 
     private var isLive: Bool { model.phase == .live }
 
+    /// Back from another app, and the camera is on its way.
+    private var isWakingUp: Bool { model.phase == .paused && scenePhase == .active }
+
+    /// A press that comes while the camera wakes up is kept until it is on.
+    private var takesPresses: Bool { isLive || isWakingUp }
+
     /// Product photos are for strangers, and usually taken at home. The question about the location makes the app
     /// inactive, so that is no reason to stop.
     private var followsPlaces: Bool {
@@ -156,7 +174,7 @@ public struct CameraScreen<Preview: View>: View {
 
     private var showsPicture: Bool {
         switch model.phase {
-        case .live, .interrupted: true
+        case .live, .paused, .interrupted: true
         default: false
         }
     }

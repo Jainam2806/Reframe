@@ -29,12 +29,33 @@ public final class QuickOpen {
     func fulfil() { side = nil }
 }
 
+/// The time between leaving the app and the camera being on again.
+struct AppPause {
+    var since: ContinuousClock.Instant?
+    var isAsleep = false
+    /// The shutter was pressed before the camera was on.
+    var press: (() -> Void)?
+}
+
 extension ShootingModel {
     /// After this long, nobody remembers how they left the camera.
     private static let memory = Duration.seconds(600)
 
     /// Call when the app leaves the screen.
-    func leave(at time: ContinuousClock.Instant = .now) { leftAt = time }
+    func leave(at time: ContinuousClock.Instant = .now) {
+        // Somebody may leave again before the camera was on, and that break is as long as both.
+        pause.since = pause.since ?? time
+        pause.isAsleep = true
+        pause.press = nil
+    }
+
+    /// Call when the camera is on and set. A press that came before gets its photo now.
+    func wakeUp(for quickOpen: QuickOpen?) async {
+        if let quickOpen { await answer(quickOpen) }
+        pause.isAsleep = false
+        pause.press?()
+        pause.press = nil
+    }
 
     /// Call when the app is back, before the camera is told anything.
     ///
@@ -46,8 +67,8 @@ extension ShootingModel {
         for quickOpen: QuickOpen,
         at time: ContinuousClock.Instant = .now
     ) {
-        let isLongAgo = leftAt.map { $0.duration(to: time) > Self.memory } ?? false
-        leftAt = nil
+        let isLongAgo = pause.since.map { $0.duration(to: time) > Self.memory } ?? false
+        pause.since = nil
         guard isLongAgo || quickOpen.wish(at: time) != nil else { return }
         guide.startFresh()
         timer.startFresh()

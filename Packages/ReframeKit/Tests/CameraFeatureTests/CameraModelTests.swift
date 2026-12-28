@@ -54,6 +54,47 @@ struct CameraModelTests {
         #expect(await camera.isRunning == false)
     }
 
+    @Test("after a break the camera only counts as on once it is", .timeLimit(.minutes(1)))
+    func comesBack() async throws {
+        let camera = SimulatedCamera()
+        let model = CameraModel(camera: camera)
+        await model.activate()
+        await model.deactivate()
+        #expect(model.phase == .paused)
+        // The system stops the camera of an app that was left, and says so.
+        camera.send.yield(.interrupted(.usedByAnotherApp))
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(model.phase == .paused)
+
+        await model.activate()
+        #expect(model.phase == .live)
+        #expect(await camera.isRunning)
+    }
+
+    @Test("leaving and coming back while it starts ends with the camera on")
+    func overtaken() async {
+        let camera = SimulatedCamera()
+        let model = CameraModel(camera: camera)
+        async let first: Void = model.activate()
+        await model.deactivate()
+        await model.activate()
+        await first
+        #expect(model.phase == .live)
+        #expect(await camera.isRunning)
+    }
+
+    @Test("an interruption in the background is over when somebody comes back")
+    func forgetsTheInterruption() async {
+        let camera = SimulatedCamera()
+        let model = CameraModel(camera: camera)
+        await model.activate()
+        camera.send.yield(.interrupted(.usedByAnotherApp))
+        while model.phase == .live { await Task.yield() }
+        await model.deactivate()
+        await model.activate()
+        #expect(model.phase == .live)
+    }
+
     @Test("a failed start offers another try")
     func reportsFailure() async {
         let model = CameraModel(camera: SimulatedCamera(startError: .cannotConfigure))
