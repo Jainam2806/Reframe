@@ -46,7 +46,7 @@ public enum ShotVerdict: Equatable, Sendable {
 
 extension Subject {
     /// How many faces are large enough to see their eyes.
-    var readableFaces: Int { people.filter { ($0.face?.width ?? 0) >= BlinkCheck.smallestFace }.count }
+    fileprivate var readableFaces: Int { people.filter { ($0.face?.width ?? 0) >= BlinkCheck.smallestFace }.count }
 
     /// Nil when everybody is in the picture.
     var callOut: CallOut? {
@@ -67,4 +67,13 @@ public protocol CountdownVoice: Sendable {
     @MainActor func say(_ words: String)
     /// Stops in the middle of a word.
     @MainActor func hush()
+}
+
+extension GuidanceState {
+    /// Notes who is in the photo.
+    mutating func count(_ subject: Subject) {
+        callOut = subject.callOut
+        readableFaces = subject.readableFaces
+        people = subject.kind == .people ? subject.people.count : nil
+    }
 }

@@ -168,7 +168,7 @@ struct GuidanceEngineTests {
         var random = SeededRandom(seed: 1)
         _ = engine.update(Scene(subject: person).reading(at: 0, using: &random))
         #expect(engine.update(SceneReading(time: 0.3)).subject != nil)
-        #expect(engine.update(SceneReading(time: 1)) == .nothing)
+        #expect(engine.update(SceneReading(time: 1)).saysNothing)
 
         var tuning = GuidanceEngine.Tuning()
         tuning.tracker.patience = 2
@@ -305,7 +305,7 @@ struct GuidanceEngineTests {
         var states = [engine.update(SceneReading(time: 0, faces: [Self.friendFace], bodies: [Self.friendBody]))]
         states += play(&engine, from: 0.08, seconds: 1) { SceneReading(time: $0) }
         #expect(states.allSatisfy { !$0.isAligned })
-        #expect(states.last == GuidanceState.nothing)
+        #expect(states.last?.saysNothing == true)
     }
 
     @Test("a tilted horizon keeps the shutter dark until it is straight")

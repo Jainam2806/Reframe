@@ -43,3 +43,12 @@ enum Play {
         return (0..<Int(seconds * rate)).map { engine.update(frame(Double($0) / rate, &random)) }
     }
 }
+
+extension GuidanceState {
+    /// Whether somebody was in the picture a moment ago is worth knowing, and nothing that anybody sees.
+    var saysNothing: Bool {
+        var state = self
+        state.people = 0
+        return state == .nothing
+    }
+}

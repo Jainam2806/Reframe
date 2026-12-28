@@ -103,6 +103,12 @@ public final class GuideModel {
     var copied: CopiedPhoto?
     @ObservationIgnored var copyNumber = 0
     @ObservationIgnored var handOverEnd: Task<Void, Never>?
+    @ObservationIgnored var teaching: Task<Void, Never>?
+    @ObservationIgnored var hasTaught = false
+    /// What is offered under the picture for a few seconds.
+    var lesson: Lesson?
+    /// Longer in screen tests, where a slow Mac needs a moment.
+    @ObservationIgnored public var lessonTime = Duration.seconds(5)
     /// The last words that VoiceOver has to say as well, because no button says them.
     var spokenNotice: SpokenNotice?
 
@@ -297,6 +303,7 @@ public final class GuideModel {
     public func choose(at place: FramePoint, isAnything: Bool = false) {
         // Whoever was handed the phone taps faces for the light. The photo is about where everybody stands.
         guard preferences.showsGuidance, !isHandedOver else { return }
+        if isAnything { learn(.twoTaps) }
         engine.choose(at: hold.fromScreen(place), isAnything: isAnything)
     }
 
@@ -312,7 +319,7 @@ public final class GuideModel {
         await scene.follow(.stop)
         await scene.setHold(hold)
         // Except for what the person picked, which is still in the same place on the screen.
-        if let chosen { choose(at: chosen, isAnything: true) }
+        if let chosen, preferences.showsGuidance { engine.choose(at: hold.fromScreen(chosen), isAnything: true) }
     }
 
     private static func steadied(_ reading: LevelReading) -> LevelReading {

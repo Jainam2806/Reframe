@@ -62,6 +62,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .onChange(of: guide.changesNothing, initial: true) { shooting.prepare(for: guide.finish()) }
         .onChange(of: shooting.quickOpens) { clearTheWay() }
         .onChange(of: shooting.shotCount) { guide.countHandOver() }
+        .onChange(of: shooting.arrivals) { teach() }
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
         .onChange(of: isShowingLooks) { _, isOpen in if !isOpen { guide.looksClosed() } }
@@ -245,7 +246,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 hasShot: shooting.lastShot != nil,
                 waitsForPhotos: shooting.waitsForPhotos,
                 hold: guide.hold,
-                action: openLastShot
+                action: { openLastShot(showsStart: false) }
             )
             .matchedTransitionSource(id: ShotShelf.corner, in: shots) { source in
                 source.clipShape(.rect(cornerRadius: LastShotButton.radius))
@@ -280,6 +281,7 @@ extension RingLook {
         LastShotView(
             shots: roll.shots,
             start: roll.id,
+            startTime: roll.startTime,
             finisher: shooting.finisher,
             waitsForPhotos: shooting.waitsForPhotos,
             spares: shooting.spares,
@@ -298,12 +300,46 @@ extension RingLook {
 
     /// Held sideways, it stands with the words.
     @ViewBuilder fileprivate var smallHint: some View {
-        if isLive, let hint = guide.smallHint, !guide.hold.isLandscape, !tips.isShowing, !isShowingLooks {
+        if !isLive || guide.hold.isLandscape || tips.isShowing || isShowingLooks {
+            EmptyView()
+        } else if let lesson = guide.lesson {
+            PhotoChip(title: LocalizedStringKey(lesson.words), symbol: lesson.symbol) { follow(lesson) }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: 250)
+                .rotationEffect(.degrees(guide.hold.contentRotation))
+                .padding(.bottom, 8)
+                .transition(.opacity)
+                .accessibilityIdentifier("lesson")
+        } else if let hint = guide.smallHint {
             SmallHint(words: hint)
                 .rotationEffect(.degrees(guide.hold.contentRotation))
                 .frame(maxWidth: 230)
                 .padding(.bottom, 12)
                 .transition(.opacity)
+        }
+    }
+
+    fileprivate func teach() {
+        // Everybody is ten steps away from the phone, or listens to it.
+        guard let shot = shooting.lastShot, timer.setting != .long, !UIAccessibility.isVoiceOverRunning else { return }
+        let count = shooting.shotCount
+        guide.teach(after: shot) {
+            shooting.shotCount == count && !shooting.isCovered && !timer.isRunning && !guide.hold.isLandscape
+                && !isShowingLooks && !tips.isShowing && UIApplication.shared.applicationState == .active
+        }
+    }
+
+    /// A tap on what is offered does it.
+    fileprivate func follow(_ lesson: Lesson) {
+        guide.endLesson()
+        switch lesson {
+        case .difference, .withMe: openLastShot(showsStart: lesson == .difference)
+        case .groupTimer:
+            timer.setting = .long
+            guide.tell(timer.setting.words)
+        case .swipe: isShowingLooks = true
+        case .twoTaps: break
         }
     }
 
@@ -330,9 +366,14 @@ extension RingLook {
         }
     }
 
-    fileprivate func openLastShot() {
+    fileprivate func openLastShot(showsStart: Bool) {
+        guide.endLesson()
         if let shot = shelf.resting?.shot ?? shooting.lastShot {
-            openedRoll = OpenedRoll(id: shot.id, shots: shooting.roll)
+            openedRoll = OpenedRoll(
+                id: shot.id,
+                shots: shooting.roll,
+                startTime: showsStart ? guide.lessonTime * 0.4 : nil
+            )
             guide.endHandOver()
         } else if let photos = URL(string: "photos-redirect://") {
             openURL(photos)
@@ -346,31 +387,5 @@ extension RingLook {
         desk.isPicking = false
         isShowingLooks = false
         tips.dismiss()
-    }
-}
-
-/// Draws again by itself when a model changes that is read inside, and leaves everything around it alone. The level
-/// changes 30 times a second, and the rest of the screen does not.
-private struct Watching<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View { content() }
-}
-
-/// What a tip was about. When any of this changes, the tip is old.
-private struct TipMoment: Equatable {
-    let hold: DeviceHold
-    let shots: Int
-    let side: CameraSide
-    let isShootingProducts: Bool
-    let brightness: Double
-
-    @MainActor
-    init(guide: GuideModel, shooting: ShootingModel) {
-        hold = guide.hold
-        shots = shooting.shotCount
-        side = shooting.abilities.side
-        isShootingProducts = guide.preferences.isShootingProducts
-        brightness = shooting.brightness
     }
 }

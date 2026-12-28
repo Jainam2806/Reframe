@@ -34,9 +34,13 @@ struct BeforeTests {
         try await camera.start()
         let shooting = ShootingModel(camera: camera, saver: SimulatedPhotoSaver())
         await shooting.cameraStarted()
-        await shooting.shoot(before: Task { Data([1]) })
+        await shooting.shoot(moment: ShotMoment(before: Task { Data([1]) }))
         await shooting.shoot()
-        await shooting.shootThree(as: PhotoFinish(), pause: .milliseconds(5), before: Task { Data([2]) })
+        await shooting.shootThree(
+            as: PhotoFinish(),
+            pause: .milliseconds(5),
+            moment: ShotMoment(before: Task { Data([2]) })
+        )
         #expect(shooting.roll.map(\.before) == [Data([1]), nil] + [Data?](repeating: Data([2]), count: 3))
     }
 }
