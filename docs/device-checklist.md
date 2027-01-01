@@ -97,6 +97,9 @@ One walk with a friend that finds the worst problems first. If one of these fail
 
 - [ ] .5, 1, 2 and the long lens match the same steps in Apple's Camera app
 - [ ] The front camera's picture is upright, and a tap focuses where you tap, not on the other side
+- [ ] A selfie with a film look on: the live picture is upright, and "left" and "right" are right. Newer front sensors stand upright and older ones lie on their side, so try it on a friend's older iPhone too
+- [ ] The small selfie that flies to its corner is upright, in all four holds
+- [ ] Take a photo with a look, swipe to Natural and press again at once, then the other way round: all of them arrive
 - [ ] Tapping focuses there, and holding keeps focus and brightness locked
 - [ ] Pinching zooms smoothly
 - [ ] Leave the app right after a photo: the photo still arrives
@@ -194,6 +197,7 @@ Switched off until this list says that it is quick enough.
 - [ ] An opened photo turns with the phone, fills the screen when held sideways, and a swipe goes to the next one either way
 - [ ] A border picked on a photo is still there after closing it, and "Save this version too" puts it in Photos
 - [ ] The very first photo flies to the corner before Photos asks for access
+- [ ] Share a Natural photo from Reframe and the same one from Photos, a minute later. If the first looks softer, plain photos should be shared from Photos
 - [ ] The share sheet opens within a second, and Instagram takes the photo as Post, Square and Story
 - [ ] The looks suit your friends' skin, in sun and in the shade
 

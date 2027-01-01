@@ -6,12 +6,13 @@ extension CameraSession {
     public func prepareToFinishPhotos(_ isOn: Bool) async {
         // Nobody waits for this, so it does not get in the way of a photo.
         await shotsAreDone()
-        deliverWholePhotos(isOn)
+        finishesPhotos = isOn
+        changeDelivery()
     }
 
-    private func deliverWholePhotos(_ isOn: Bool) {
-        finishesPhotos = isOn
-        guard input != nil, photoOutput.isAutoDeferredPhotoDeliveryEnabled != canDeferDelivery else { return }
+    /// Rebuilds a part of the camera, which would lose every photo that is still being made.
+    private func changeDelivery() {
+        guard receivers.isEmpty, needsOtherDelivery else { return }
         session.beginConfiguration()
         updateDeferredDelivery()
         session.commitConfiguration()
@@ -19,8 +20,16 @@ extension CameraSession {
 
     public func takePhoto(flash: FlashSetting, whole: Bool) async throws(CaptureError) -> CapturedPhoto {
         telemetry.shutterPressed()
+        finishesPhotos = whole
+        // A photo with a look can't be a quick version, so it waits for the ones before it. One without a look does not
+        // have to wait: it comes out whole this once, and the moment is not missed.
+        while whole, needsOtherDelivery, !receivers.isEmpty {
+            // Once for each round. Several waiting photos go together as soon as the camera is ready for them.
+            await shotsHaveStopped()
+            finishesPhotos = whole
+        }
         // Without a pause up to the photo, or a stop could slip in between.
-        deliverWholePhotos(whole)
+        changeDelivery()
         guard session.isRunning, let connection = photoOutput.connection(with: .video), connection.isActive else {
             throw .notReady
         }
@@ -47,13 +56,19 @@ extension CameraSession {
 
     /// Waits for photos that are still being made. Stopping or switching the camera would lose them.
     func shotsAreDone() async {
-        guard !receivers.isEmpty else { return }
+        // Another photo can begin between the last one and the end of this wait.
+        while !receivers.isEmpty { await shotsHaveStopped() }
+    }
+
+    private func shotsHaveStopped() async {
         await withCheckedContinuation { waitingForShots.append($0) }
     }
 
     private func finishShot(_ number: Int64) {
         receivers[number] = nil
         guard receivers.isEmpty else { return }
+        // A change that had to wait for these photos happens now, and not at the next press.
+        if waitingForShots.isEmpty, needsOtherDelivery { Task { changeDelivery() } }
         for waiting in waitingForShots { waiting.resume() }
         waitingForShots = []
     }

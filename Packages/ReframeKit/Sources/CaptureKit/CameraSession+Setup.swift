@@ -24,8 +24,18 @@ extension CameraSession {
         frameOutput.alwaysDiscardsLateVideoFrames = true
         frameOutput.setSampleBufferDelegate(relay, queue: frameQueue)
         session.addOutput(frameOutput)
+        keepFramesAsTheyCome()
         // The picture comes first. Guidance can start a moment later.
         if frameOutput.isDeferredStartSupported { frameOutput.isDeferredStartEnabled = true }
+    }
+
+    /// The system turns the frames of newer front cameras, which costs power on each one. Reframe turns them itself.
+    /// Every change of camera makes a new connection, so this has to be said again.
+    private func keepFramesAsTheyCome() {
+        guard let connection = frameOutput.connection(with: .video), connection.isVideoRotationAngleSupported(0) else {
+            return
+        }
+        connection.videoRotationAngle = 0
     }
 
     /// Frames for one listener. Nothing is copied or kept while nobody listens.
@@ -46,6 +56,7 @@ extension CameraSession {
         }
         session.addInput(input)
         self.input = input
+        keepFramesAsTheyCome()
         followRotation(of: device)
         startAtMainLens(device)
         offerControls(for: device)
@@ -73,8 +84,12 @@ extension CameraSession {
     }
 
     /// Photos finishes quick versions later, but only when Reframe may add them.
-    var canDeferDelivery: Bool {
+    private var canDeferDelivery: Bool {
         photoOutput.isAutoDeferredPhotoDeliverySupported && canFinishPhotosLater() && !finishesPhotos
+    }
+
+    var needsOtherDelivery: Bool {
+        input != nil && photoOutput.isAutoDeferredPhotoDeliveryEnabled != canDeferDelivery
     }
 
     func updateDeferredDelivery() {

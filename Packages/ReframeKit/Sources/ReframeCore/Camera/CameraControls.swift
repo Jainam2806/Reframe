@@ -123,6 +123,14 @@ public enum SensorMap {
         }
     }
 
+    /// How far a frame still has to be turned when the system has turned it on its way already.
+    ///
+    /// Newer front sensors stand upright, and the system turns their frames so that older apps see what they know.
+    public static func angleLeft(of angle: Double, afterTurning turned: Double) -> Double {
+        let left = (angle - turned).truncatingRemainder(dividingBy: 360)
+        return left < 0 ? left + 360 : left
+    }
+
     /// Clockwise quarter turns that make a raw frame upright for the person, before any mirroring.
     public static func quarterTurns(angle: Double, hold: DeviceHold, isMirrored: Bool) -> Int {
         let degrees = isMirrored ? angle + hold.contentRotation : angle - hold.contentRotation
