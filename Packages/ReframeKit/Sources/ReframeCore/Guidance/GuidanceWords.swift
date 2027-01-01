@@ -50,7 +50,7 @@ public enum GuidanceWords {
 
     public static func spoken(for hint: Hint) -> String {
         switch hint {
-        case .tooClose: "From this close, faces come out wide. Step back and zoom in instead."
+        case .tooClose: "From this close, faces come out wide. Look behind you, step back and zoom in instead."
         case .behind(.standing(let isRight)):
             "Something stands right behind the head. Take a step to the \(isRight ? "right" : "left")."
         case .behind(.horizon): "The horizon runs through the head. Hold the phone lower."
@@ -80,7 +80,21 @@ public enum GuidanceWords {
 
     /// What could be better still while the light is on, in small letters beside "Now".
     public static func beside(_ state: GuidanceState) -> String? {
-        state.isAligned ? state.hint.map { caption(for: $0) } : nil
+        guard state.isAligned, let hint = state.hint else { return nil }
+        // Here is one line for both, and whoever goes backwards looks first.
+        return hint == .tooClose && state.side == .back ? "Very close: look behind you, step back" : caption(for: hint)
+    }
+
+    /// In small letters beside words that send somebody backwards, who looks at the screen and not at the road or the
+    /// edge. With the front camera only the arm moves.
+    public static func warning(for state: GuidanceState, isCrooked: Bool) -> String? {
+        guard state.side == .back else { return nil }
+        let goesBack =
+            state.advice.map { $0.move == .stepBack }
+            ?? (state.hint == .tooClose && !isCrooked && !state.isAligned)
+        guard goesBack else { return nil }
+        // Somebody with a wall behind them cannot follow, and may shoot all the same.
+        return state.isStuck ? "Look behind you first, or just shoot" : "Look behind you first"
     }
 
     /// The same line as a full sentence for VoiceOver, which has no picture to lean on.

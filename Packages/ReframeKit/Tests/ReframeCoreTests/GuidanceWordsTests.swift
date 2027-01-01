@@ -29,6 +29,34 @@ struct GuidanceWordsTests {
         #expect(Set(Move.allCases.map { GuidanceWords.spoken(for: $0) }).count == Move.allCases.count)
     }
 
+    @Test("whoever is sent backwards is told to look first, and nobody else is")
+    func lookBehind() {
+        func warning(_ state: GuidanceState, isCrooked: Bool = false) -> String? {
+            GuidanceWords.warning(for: state, isCrooked: isCrooked)
+        }
+        for isSmall in [true, false] {
+            let back = GuidanceState.Advice(move: .stepBack, amount: 0.5, isSmall: isSmall)
+            #expect(warning(GuidanceState(advice: back)) == "Look behind you first")
+            #expect(warning(GuidanceState(advice: back), isCrooked: true) != nil, "the words still say to step back")
+            #expect(warning(GuidanceState(advice: back, side: .front)) == nil)
+        }
+        var stuck = GuidanceState(advice: .init(move: .stepBack, amount: 1))
+        stuck.isStuck = true
+        #expect(warning(stuck) == "Look behind you first, or just shoot")
+        for move in Move.allCases where move != .stepBack {
+            #expect(warning(GuidanceState(advice: .init(move: move, amount: 1))) == nil)
+        }
+        var close = GuidanceState()
+        close.hint = .tooClose
+        #expect(warning(close) != nil)
+        #expect(warning(close, isCrooked: true) == nil, "the words say to straighten")
+        close.isAligned = true
+        #expect(warning(close) == nil && GuidanceWords.beside(close)?.contains("look behind you") == true)
+        close.isAligned = false
+        close.advice = .init(move: .turnLeft, amount: 1)
+        #expect(warning(close) == nil)
+    }
+
     @Test("framing first, then the horizon, then the good news")
     func order() {
         let moving = GuidanceState(advice: .init(move: .tiltUp, amount: 1))

@@ -7,13 +7,17 @@ struct Explanation: Equatable {
 }
 
 extension GuideModel {
-    /// What could be better still while the light is on.
+    /// What could be better still while the light is on, or what to mind while following the advice.
     var smallHint: String? {
         if caption == GuidanceWords.aligned { return GuidanceWords.beside(guidance) }
         // Products have their own button in that place, and the reason needs no company.
         let isInTheWay = notice != nil || shownReason != nil || preferences.isShootingProducts
-        return guidance.isStuck && preferences.showsGuidance && !isInTheWay ? besideAdvice : nil
+        guard preferences.showsGuidance, !isTooHot, !isInTheWay else { return nil }
+        return warning ?? (guidance.isStuck ? besideAdvice : nil)
     }
+
+    /// Nobody steps back off a kerb or a cliff for a photo.
+    var warning: String? { GuidanceWords.warning(for: guidance, isCrooked: asksToStraighten) }
 
     /// Why the advice on the screen is what it is. Nil when there is none, or when something else is said.
     var reason: Reason? {
