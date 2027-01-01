@@ -40,12 +40,9 @@ struct LevelOverlay: View {
             }
             .frame(width: 150)
             .rotationEffect(.degrees(hold.contentRotation))
-            Capsule()
-                .fill(isLevel ? .white : Color(palette.signal))
-                .frame(width: 92, height: 2.5)
+            EdgedLine(color: isLevel ? .white : Color(palette.signal), width: 92)
                 .rotationEffect(.degrees(hold.contentRotation - (isLevel ? 0 : tilt)))
         }
-        .shadow(color: .black.opacity(0.5), radius: 1.5)
         .opacity(isDone ? 0 : 1)
         .animation(.settle, value: isDone)
         .task(id: isLevel) {
@@ -58,20 +55,15 @@ struct LevelOverlay: View {
         .animation(.respond, value: isLevel)
     }
 
-    private var mark: some View {
-        Capsule().fill(.white).frame(width: 18, height: 2.5)
-    }
+    private var mark: some View { EdgedLine(width: 18) }
 
     private func bubble(offset: FramePoint) -> some View {
         let isFlat = abs(offset.x) < 0.02 && abs(offset.y) < 0.02
         return ZStack {
-            Circle().stroke(.white, lineWidth: isFlat ? 5 : 2).frame(width: 44)
-            Circle()
-                .fill(.white)
-                .frame(width: 14)
+            EdgedRing(lineWidth: isFlat ? 5 : 2).frame(width: 44, height: 44)
+            EdgedLine(width: 14, height: 14)
                 .offset(x: offset.x * 140, y: offset.y * 140)
         }
-        .shadow(color: .black.opacity(0.5), radius: 1.5)
         .animation(.linear(duration: 0.08), value: offset)
     }
 }

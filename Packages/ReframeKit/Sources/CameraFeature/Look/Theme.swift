@@ -53,6 +53,31 @@ private struct Responding<Value: Equatable & Sendable>: ViewModifier {
     func body(content: Content) -> some View { content.animation(reduceMotion ? nil : .respond, value: value) }
 }
 
+/// White or coloured, with a dark edge all around. A soft shadow alone fades over snow and white walls.
+struct EdgedLine: View {
+    var color = Color.white
+    var width: CGFloat = 2.5
+    var height: CGFloat = 2.5
+
+    var body: some View {
+        Capsule()
+            .fill(color)
+            .frame(width: width, height: height)
+            .background { Capsule().fill(.black.opacity(Metrics.shade)).padding(-1.5) }
+    }
+}
+
+/// The same for a ring.
+struct EdgedRing: View {
+    var lineWidth: CGFloat = 2
+
+    var body: some View {
+        Circle()
+            .stroke(.white, lineWidth: lineWidth)
+            .background { Circle().stroke(.black.opacity(Metrics.shade), lineWidth: lineWidth + 3) }
+    }
+}
+
 /// The dark ground behind a control over the picture. Solid for people who ask for more contrast.
 struct Ground: View {
     @Environment(\.colorSchemeContrast) private var contrast

@@ -14,7 +14,7 @@ struct GridOverlay: View {
                 lines.move(to: CGPoint(x: 0, y: size.height * place))
                 lines.addLine(to: CGPoint(x: size.width, y: size.height * place))
             }
-            context.stroke(lines, with: .color(.black.opacity(0.22)), lineWidth: 2.5)
+            context.stroke(lines, with: .color(.black.opacity(0.45)), lineWidth: 2.5)
             context.stroke(lines, with: .color(.white.opacity(0.6)), lineWidth: 1)
         }
         .id(style)
