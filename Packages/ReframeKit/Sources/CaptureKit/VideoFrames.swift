@@ -116,12 +116,15 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         }
         guard !listeners.isEmpty else { return }
         let device = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device
+        // While the camera changes, a last frame of the old one can still arrive. It would be turned the wrong way.
+        if let device, (device.position == .front) != (camera.side == .front) { return }
         let factor = device.map { Double($0.videoZoomFactor) } ?? camera.mainLensFactor
         let frame = VideoFrame(
             pixels: pixels,
             time: time,
             side: camera.side,
-            angle: camera.angle,
+            // What the connection has turned by itself is done. Apple asks for this on every phone.
+            angle: SensorMap.angleLeft(of: camera.angle, afterTurning: Double(connection.videoRotationAngle)),
             zoom: factor / camera.mainLensFactor,
             brightness: device.map { Double($0.exposureTargetBias) } ?? 0
         )

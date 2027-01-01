@@ -19,6 +19,8 @@ v0.3 adds film looks, borders, a date stamp and shapes for posting. The plan exp
 ## Consequences
 
 - Photos with a look are not taken as quick versions that Photos finishes later, so they take longer to save. They come out at 12 megapixels instead of 24, because the system makes 24 only when Photos finishes the photo. An engineer at Apple [confirmed](https://developer.apple.com/forums/thread/792999) that there is no other way. 48 would be possible, from a single frame, which costs quality in little light and time after each press. For a film look on a phone or in a post, 12 from several frames is the better start.
+- A photo without a look is a quick version that Photos finishes. Shared from Reframe right away, it is still that quick version, because Reframe may only add to Photos and cannot fetch the finished one. The device checklist compares the two.
+- Going from quick versions to whole photos rebuilds a part of the camera and would lose photos that are still being made. So a photo with a look waits for them, and one without a look comes out whole that once.
 - When a look cannot be made twice in a row, the photo is saved without it, and Reframe says so.
 - Loopix, an open-source film camera, was looked at and not used: its licence forbids commercial use, and this repo does not want to pass that condition on.
 - A finished photo with a look loses the extra brightness of HDR, which suits faded film. A photo saved as it is keeps everything, and so does one that only gets a border, a date or another shape: it is made twice, plain and bright, and Core Image saves the difference next to it.

@@ -99,6 +99,7 @@ public actor CameraSession: PhotoCamera {
         if session.isInterrupted {
             sendEvent.yield(.interrupted(interruption ?? .other))
         } else if !session.isRunning {
+            wantsRunning = false
             throw .cannotConfigure
         }
     }
@@ -109,7 +110,8 @@ public actor CameraSession: PhotoCamera {
         await shotsAreDone()
         // The app may have come back while the last photo finished.
         guard !wantsRunning else { return }
-        if session.isRunning {
+        // An interrupted session is not running, and would come back by itself.
+        if session.isRunning || session.isInterrupted {
             session.stopRunning()
         }
     }
@@ -159,9 +161,21 @@ public actor CameraSession: PhotoCamera {
         if wantsRunning { sendEvent.yield(.interrupted(reason)) }
     }
 
-    private func resume() {
+    private func resume() async {
         interruption = nil
-        if wantsRunning { sendEvent.yield(.resumed) }
+        // The system starts the camera again by itself, unless its media service restarted during the interruption.
+        for wait in [0.3, 1, 1] where wantsRunning && !session.isRunning {
+            try? await Task.sleep(for: .seconds(wait))
+            guard wantsRunning, interruption == nil, !session.isInterrupted else { return }
+            if !session.isRunning { session.startRunning() }
+        }
+        guard wantsRunning else { return }
+        if session.isRunning { sendEvent.yield(.resumed) } else { giveUp() }
+    }
+
+    private func giveUp() {
+        wantsRunning = false
+        sendEvent.yield(.failed(.stoppedUnexpectedly))
     }
 
     /// The system's media service can restart underneath the app, and one fresh start fixes that.
@@ -170,17 +184,19 @@ public actor CameraSession: PhotoCamera {
         telemetry.log("camera error, restart \(canRestart ? "possible" : "not possible")")
         // Shots that were under way will not finish any more.
         for receiver in receivers.values { receiver.giveUp() }
-        guard wantsRunning, interruption == nil else { return }
+        guard wantsRunning, !session.isInterrupted else { return }
+        interruption = nil
         if canRestart, !hasRestarted {
             hasRestarted = true
+            // A pause for the screen too, so that it sends the zoom and the focus again.
+            sendEvent.yield(.interrupted(.other))
             session.startRunning()
             if session.isRunning {
                 sendEvent.yield(.resumed)
                 return
             }
         }
-        wantsRunning = false
-        sendEvent.yield(.failed(.stoppedUnexpectedly))
+        giveUp()
     }
 }
 

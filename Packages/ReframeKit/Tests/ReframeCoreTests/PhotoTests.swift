@@ -139,6 +139,21 @@ struct CameraControlTests {
         #expect(place(0, 0, angle: 180) == FramePoint(x: 1, y: 1))
     }
 
+    @Test("a frame that the system has turned is not turned twice")
+    func turnedOnTheWay() {
+        // An upright front sensor. Untouched, or turned a quarter back for older apps.
+        #expect(SensorMap.angleLeft(of: 0, afterTurning: 0) == 0)
+        #expect(SensorMap.angleLeft(of: 0, afterTurning: 270) == 90)
+        #expect(SensorMap.angleLeft(of: 90, afterTurning: 0) == 90)
+        #expect(SensorMap.angleLeft(of: 90, afterTurning: 90) == 0)
+        for hold in DeviceHold.allCases {
+            let raw = SensorMap.quarterTurns(angle: 0, hold: hold, isMirrored: true)
+            let left = SensorMap.angleLeft(of: 0, afterTurning: 270)
+            // Three quarters are done already, so one more makes it the same picture.
+            #expect((SensorMap.quarterTurns(angle: left, hold: hold, isMirrored: true) + 3) % 4 == raw)
+        }
+    }
+
     @Test("a point keeps its place whichever way it travels", arguments: DeviceHold.allCases, [0.0, 90, 270])
     func turns(hold: DeviceHold, angle: Double) {
         // Turning the raw frame for Vision and turning the screen for a tap have to agree.

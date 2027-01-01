@@ -27,11 +27,16 @@ extension CameraSession {
         let side: CameraSide = input?.device.position == .front ? .back : .front
         guard let device = Self.bestCamera(on: side) else { throw .noCamera }
         focusReset?.cancel()
+        try change(to: device)
+        // After the change is through, because only then the new camera has its final format.
+        return abilities()
+    }
+
+    private func change(to device: AVCaptureDevice) throws(CameraError) {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         try use(device)
         preparePhotoOutput(for: device)
-        return abilities()
     }
 
     public func zoom(toFactor factor: Double, smoothly: Bool) {
