@@ -132,7 +132,7 @@ final class LaunchTests: AppTestCase {
     }
 
     func testMeasurementsHideBehindTheVersion() {
-        let app = launch("--scene=empty")
+        let app = launch("--scene=empty", "--ends=soon")
 
         XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 30))
         app.buttons["settings"].tap()
@@ -144,6 +144,9 @@ final class LaunchTests: AppTestCase {
             _ = version.waitForExistence(timeout: 3)
         }
         XCTAssertTrue(version.exists)
+        let end = app.descendants(matching: .any)["opens-until"]
+        if !end.exists { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
         if !app.buttons["share-log"].exists { version.press(forDuration: 1.2) }
         app.collectionViews.firstMatch.swipeUp()
         XCTAssertTrue(app.buttons["share-log"].waitForExistence(timeout: 10))

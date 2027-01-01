@@ -75,8 +75,13 @@ struct SettingsView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityAction(named: "Show measurements") { guide.preferences.showsDebug.toggle() }
                         .accessibilityIdentifier("version")
+                    if let end = version.end(after: .now) {
+                        LabeledContent("Opens until") { Text(end, format: .dateTime.weekday().day().month().hour()) }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("opens-until")
+                    }
                 } footer: {
-                    Text("Reframe works on this iPhone alone. It has no account and sends nothing anywhere.")
+                    Text(about)
                 }
                 if guide.preferences.showsDebug {
                     measurements
@@ -114,6 +119,15 @@ struct SettingsView: View {
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.selection, trigger: guide.preferences.showsDebug)
         .onChange(of: guide.preferences.showsDebug) { _, isOn in if !isOn { telemetry.diary?.file.deleteAll() } }
+    }
+
+    private var about: LocalizedStringKey {
+        version.end(after: .now) == nil
+            ? "Reframe works on this iPhone alone. It has no account and sends nothing anywhere."
+            : """
+            Reframe works on this iPhone alone. It has no account and sends nothing anywhere. Install it again from \
+            the computer before that day. Your settings and photos stay.
+            """
     }
 
     private var products: some View {

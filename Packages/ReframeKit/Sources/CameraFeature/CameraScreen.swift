@@ -101,6 +101,7 @@ public struct CameraScreen<Preview: View>: View {
         }
         .modifier(StaysAwake(isNeeded: isInView && scenePhase == .active, guide: guide))
         .modifier(SpokenAdvice(guide: guide, isLive: isLive))
+        .modifier(SaysWhenItEnds(version: version, guide: guide, isFree: isFree))
         .onChange(of: guide.spokenNotice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice.words).post() }
         }
@@ -192,6 +193,8 @@ public struct CameraScreen<Preview: View>: View {
     /// The picture is there, and nothing hides it.
     private var isInView: Bool { isLive && !shooting.isCovered }
 
+    private var isFree: Bool { isInView && scenePhase == .active && !timer.isRunning && !guide.isHandedOver }
+
     /// Says something that matters more than the next line of advice.
     private func mention(_ words: String, spoken: String) {
         guide.tell(words, for: .seconds(3))
@@ -237,6 +240,29 @@ private struct SpokenAdvice: ViewModifier {
         if let last = spoken[line], last.duration(to: .now) < .seconds(4) { return }
         spoken[line] = .now
         AccessibilityNotification.Announcement(line).post()
+    }
+}
+
+/// Says once a day that the app has to be signed again soon. On a trip nobody thinks of that until it does not open.
+private struct SaysWhenItEnds: ViewModifier {
+    let version: AppVersion
+    let guide: GuideModel
+    /// The owner is looking at the picture, and nobody poses for a photo.
+    let isFree: Bool
+
+    @AppStorage("endWasSaid") private var lastSaid = 0.0
+
+    func body(content: Content) -> some View {
+        content.task(id: isFree) {
+            guard isFree, let words = version.reminder(at: .now),
+                !Calendar.current.isDateInToday(Date(timeIntervalSinceReferenceDate: lastSaid))
+            else { return }
+            // Whoever opens the camera wants a photo first, and a dirty lens matters more.
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, guide.notice == nil else { return }
+            lastSaid = Date.now.timeIntervalSinceReferenceDate
+            guide.tellAloud(words, for: .seconds(4))
+        }
     }
 }
 

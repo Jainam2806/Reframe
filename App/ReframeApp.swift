@@ -18,7 +18,7 @@ struct ReframeApp: App {
     @State private var tips: TipModel
     @State private var timer = SelfTimer(voice: Voice())
     private let quickOpen = QuickOpen.shared
-    private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
+    private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary, profile: ReframeApp.signingProfile)
 
     #if targetEnvironment(simulator)
         // The simulator has no camera, so it runs the same screens on a drawn scene.
@@ -51,6 +51,8 @@ struct ReframeApp: App {
         }
 
         private var picture: some View { StillLookPreview { SimulatedScene() } }
+
+        private static var signingProfile: Data? { Data.simulatedProfile(launchArguments: CommandLine.arguments) }
     #else
         private let camera: CameraSession
 
@@ -94,6 +96,11 @@ struct ReframeApp: App {
         }
 
         private var picture: some View { LivePicture(camera: camera) }
+
+        private static var signingProfile: Data? {
+            Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
+                .flatMap { try? Data(contentsOf: $0) }
+        }
     #endif
 
     var body: some Scene {

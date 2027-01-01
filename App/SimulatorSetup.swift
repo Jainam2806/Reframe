@@ -13,6 +13,15 @@
         }
     }
 
+    extension Data {
+        /// `--ends=soon` acts as if the app had been signed with a free Apple ID nearly a week ago.
+        static func simulatedProfile(launchArguments: [String]) -> Data? {
+            guard launchArguments.contains("--ends=soon") else { return nil }
+            let values = ["ExpirationDate": Date.now.addingTimeInterval(40 * 3_600)]
+            return try? PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0)
+        }
+    }
+
     extension GuideModel {
         /// `--copy=photo` acts as if a photo had been picked to frame like.
         func follow(launchArguments: [String]) {
