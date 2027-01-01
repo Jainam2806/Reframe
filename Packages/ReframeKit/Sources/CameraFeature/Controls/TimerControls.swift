@@ -62,8 +62,10 @@ struct CountdownView: View {
             }
         }
         .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.6), radius: 12)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.horizontal, 22)
+        // People read it from ten steps away, often with snow or a white wall behind it.
+        .background { Ground().clipShape(.rect(cornerRadius: 36)) }
         .fixedSize()
         .rotationEffect(.degrees(hold.contentRotation))
     }

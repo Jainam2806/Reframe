@@ -54,6 +54,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The same with the front camera. "Left" and "Right" match what your hand has to do.
 - [ ] A subject appears within 300 ms of pointing at it
 - [ ] The advice does not flicker while holding still
+- [ ] Over snow, white paper or a white wall: the level, the grid, the focus ring and the seconds of the timer can be read
+- [ ] In bright sun "Now" can still be read. If not, it should be white instead of coral
 - [ ] The edge light and the tap are noticed without looking down at the shutter, also in a sunset and over snow
 - [ ] The ticks on the way in help and do not annoy
 - [ ] The phone taps once when lined up, and not again until after moving away

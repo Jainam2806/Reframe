@@ -212,18 +212,19 @@ private struct FocusMarkView: View {
     @State private var hasLanded = false
 
     var body: some View {
-        Circle()
-            .stroke(.white, lineWidth: 2)
+        EdgedRing()
             .frame(width: 72, height: 72)
             .overlay {
                 if mark.isLocked {
-                    Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.white)
+                    Image(systemName: "lock.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .background { Circle().fill(.black.opacity(Metrics.shade)).padding(-6) }
                 }
             }
             .overlay(alignment: isNearTheRightEdge ? .leading : .trailing) {
                 sun.offset(x: isNearTheRightEdge ? -30 : 30)
             }
-            .shadow(color: .black.opacity(0.5), radius: 2)
             .scaleEffect(hasLanded || reduceMotion ? 1 : 1.35)
             .opacity(hasLanded ? 1 : 0)
             .onAppear { withAnimation(.snappy(duration: 0.22)) { hasLanded = true } }
@@ -236,10 +237,11 @@ private struct FocusMarkView: View {
     /// A small sun on a line. Where it sits on the line is how bright the photo gets.
     private var sun: some View {
         ZStack {
-            Capsule().fill(.white).frame(width: 2, height: 96).opacity(brightness == 0 ? 0.35 : 0.8)
+            EdgedLine(width: 2, height: 96).opacity(brightness == 0 ? 0.5 : 0.8)
             Image(systemName: "sun.max.fill")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)
+                .background { Circle().fill(.black.opacity(Metrics.shade)).padding(-3) }
                 .offset(y: -brightness / BrightnessDrag.limits.upperBound * 48)
         }
         .frame(width: 24)
