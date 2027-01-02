@@ -191,7 +191,7 @@ extension ShootingModel {
         if timer.setting == .long { guide.learn(.groupTimer) }
         timer.press(
             SelfTimer.Job {
-                guide.guidance.callOut
+                guide.shownGuidance.callOut
             } signal: { [self] in
                 // Whoever switched the flash off has a reason, such as a temple or a sleeping child.
                 if abilities.hasFlash, flash != .off { await camera.signal() }

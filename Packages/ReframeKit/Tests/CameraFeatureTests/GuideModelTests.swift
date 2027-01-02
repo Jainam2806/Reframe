@@ -217,6 +217,9 @@ struct GuideModelTests {
         #expect(model.caption == "Point at a person or a view")
         model.preferences.hasLinedUp = true
         #expect(model.caption == GuidanceWords.nothingToSay)
+        // A comfort, and not a sign that stays.
+        while model.caption != nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(model.isSearching)
         watching.cancel()
         await watching.value
     }

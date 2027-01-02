@@ -103,6 +103,7 @@ extension GuideModel {
     /// Back to people, and to whoever is in view.
     func startFresh() {
         if preferences.isShootingProducts { preferences.isShootingProducts = false }
+        isQuiet = false
         startOver()
         endHandOver()
         endLesson()
@@ -113,7 +114,7 @@ extension GuideModel {
     /// go dark after a while, and so it may in a pocket and in a moving car, where nothing is found for minutes.
     func isInHand(at time: ContinuousClock.Instant = .now) -> Bool {
         // Without the guidance nobody looks for anything, and somebody may wait for a sunset.
-        let isUsed = !isWatching || isTooHot || lastUse.duration(to: time) < .seconds(180)
+        let isUsed = !isWatching || isQuiet || isTooHot || lastUse.duration(to: time) < .seconds(180)
         return isUsed && lastMove.duration(to: time) < .seconds(120)
     }
 }

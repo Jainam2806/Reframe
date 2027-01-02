@@ -150,7 +150,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The first photo that the advice led to offers "See the difference". A tap shows where it started for two seconds, then the photo
 - [ ] On other days, one short offer comes after a photo that it fits, once, and leaves the words next to the shutter alone
 - [ ] At a railing, "Step closer" gets a small line after six seconds, and gives way to a quiet "Your choice" after a photo, also when the photo was opened in between
-- [ ] In an empty street "No advice here. Just shoot" is a comfort and no nuisance
+- [ ] In an empty street "No advice here. Just shoot" is a comfort, and it goes away after three seconds
+- [ ] Hold the words: they go, the marks go, and "Quiet" stands there. A tap brings them back, and so does a break of ten minutes
 - [ ] Tap the words a few times on a walk: the reason is true each time, and can be read before it goes away
 - [ ] The same with VoiceOver: a double tap reads the reason once
 - [ ] Tap one of two friends twice: the corners stay on that one while both walk around

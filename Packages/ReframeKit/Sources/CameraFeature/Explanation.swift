@@ -12,7 +12,7 @@ extension GuideModel {
         if caption == GuidanceWords.aligned { return GuidanceWords.beside(guidance) }
         // Products have their own button in that place, and the reason needs no company.
         let isInTheWay = notice != nil || shownReason != nil || preferences.isShootingProducts
-        guard preferences.showsGuidance, !isTooHot, !isInTheWay else { return nil }
+        guard isGuiding, !isTooHot, !isInTheWay else { return nil }
         return warning ?? (guidance.isStuck ? besideAdvice : nil)
     }
 
@@ -21,7 +21,7 @@ extension GuideModel {
 
     /// Why the advice on the screen is what it is. Nil when there is none, or when something else is said.
     var reason: Reason? {
-        guard preferences.showsGuidance, notice == nil else { return nil }
+        guard isGuiding, notice == nil else { return nil }
         return isStraightening ? .horizonIsTilted : guidance.reason
     }
 

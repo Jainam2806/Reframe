@@ -1,5 +1,7 @@
 import ReframeCore
 
+import struct Foundation.Date
+
 extension GuideModel {
     public struct LookSwipe: Equatable, Sendable {
         public let isForward: Bool
@@ -22,15 +24,18 @@ extension GuideModel {
     }
 
     /// Says which look is on after a break and when the app opens. Somebody else may have changed it with a thumb, and
-    /// a small dot is easy to miss.
+    /// a small dot is easy to miss. The same look is named once in half a day, because its owner knows it.
     /// - Parameter pause: How long nobody was here. Nil when the app was never left.
-    func comeBack(after pause: Duration?) {
+    func comeBack(after pause: Duration?, at date: Date = .now) {
         lastUse = .now
         let isNew = !hasOpened || pause.map { $0 > .seconds(60) } ?? false
         hasOpened = true
         // A dirty lens matters more.
         guard isNew, notice == nil, preferences.currentLook != .natural, !isHandedOver else { return }
-        let words = "Look: \(preferences.currentLook.name)"
+        let (look, named) = (preferences.currentLook, preferences.namedLook)
+        if let named, named.id == look.id, abs(date.timeIntervalSince(named.date)) < 43_200 { return }
+        preferences.namedLook = CameraPreferences.NamedLook(id: look.id, date: date)
+        let words = "Look: \(look.name)"
         lookNotice = words
         tell(words, for: .seconds(2.5))
     }

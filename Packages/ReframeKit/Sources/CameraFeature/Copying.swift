@@ -91,6 +91,7 @@ extension GuideModel {
         copied = copy
         // Without these nobody would be guided.
         if !preferences.showsGuidance { preferences.showsGuidance = true }
+        isQuiet = false
         if preferences.isShootingProducts { preferences.isShootingProducts = false }
     }
 

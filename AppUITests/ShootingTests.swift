@@ -132,6 +132,19 @@ final class ShootingTests: AppTestCase {
         waitForCaption(advice, in: app)
     }
 
+    func testHoldingTheWordsBringsQuietAndATapEndsIt() {
+        let app = launch()
+        let words = app.buttons["caption"]
+        XCTAssertTrue(words.waitForExistence(timeout: 30))
+        words.press(forDuration: 1)
+        let quiet = app.buttons["quiet"]
+        XCTAssertTrue(quiet.waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "quiet")
+        quiet.tap()
+        XCTAssertTrue(quiet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(caption(in: app).waitForExistence(timeout: 10))
+    }
+
     func testTwoTapsPickWhomToFollow() {
         let app = launch("--marks=stay")
         let picture = viewfinder(in: app)

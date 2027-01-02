@@ -19,7 +19,7 @@ extension GuideModel {
     ) {
         endLesson()
         // A stranger with the phone has one thing to do.
-        guard preferences.showsGuidance, !preferences.isShootingProducts, !isHandedOver else { return }
+        guard isGuiding, !preferences.isShootingProducts, !isHandedOver else { return }
         let moment = Lessons.Moment(side: shot.side, people: shot.people ?? 0, hasBefore: shot.before != nil)
         guard let next = preferences.lessons.photoTaken(moment), !hasTaught else { return }
         teaching = Task {
@@ -40,7 +40,7 @@ extension GuideModel {
     /// Advice has stood for a while. The reason helps some people, and others only need to know that they may shoot.
     func noteStuck(_ isStuck: Bool) {
         // What nobody could see was not said.
-        let isFree = notice == nil && lesson == nil && !isHandedOver && preferences.showsGuidance && warning == nil
+        let isFree = notice == nil && lesson == nil && !isHandedOver && isGuiding && warning == nil
         guard isStuck, isFree, preferences.lessons.teachesWhy else {
             besideAdvice = isStuck ? GuidanceWords.anyway : nil
             return

@@ -7,7 +7,11 @@ import ReframeCore
 @Observable
 public final class GuideModel {
     public var preferences: CameraPreferences {
-        didSet { store.save(preferences) }
+        didSet {
+            store.save(preferences)
+            // Each of these is a wish of its own.
+            if isQuiet, !preferences.showsGuidance || preferences.isShootingProducts { isQuiet = false }
+        }
     }
     public private(set) var level: LevelReading?
     public private(set) var isLevel = true
@@ -17,7 +21,7 @@ public final class GuideModel {
     public private(set) var guidance = GuidanceState.nothing
 
     /// What to draw of it. Product photos are watched for their cut even when nobody wants advice.
-    var shownGuidance: GuidanceState { preferences.showsGuidance ? guidance : .nothing }
+    var shownGuidance: GuidanceState { isGuiding ? guidance : .nothing }
 
     /// True while there is a reason to look at the picture.
     var isWatching: Bool { preferences.showsGuidance || preferences.isShootingProducts }
@@ -31,7 +35,7 @@ public final class GuideModel {
     }
 
     var sizeFix: SizeFix? {
-        guard preferences.showsGuidance, notice == nil, guidance.advice?.move.isSizing == true,
+        guard isGuiding, notice == nil, guidance.advice?.move.isSizing == true,
             let share = guidance.frame?.width
         else { return nil }
         return SizeFix(share: share, zoom: zoom)
@@ -48,14 +52,14 @@ public final class GuideModel {
 
     /// The one line of words to show now.
     var caption: String? {
-        guard preferences.showsGuidance else { return notice }
+        guard isGuiding else { return notice }
         if isTooHot { return notice ?? "Too warm for advice" }
         return notice ?? shownReason ?? GuidanceWords.caption(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
 
     /// The same for VoiceOver, which reads button changes by itself.
     var spokenLine: String? {
-        guard preferences.showsGuidance else { return nil }
+        guard isGuiding else { return nil }
         if isTooHot { return "The phone is too warm for advice. Photos still work." }
         return GuidanceWords.spoken(for: guidance, isCrooked: asksToStraighten) ?? hint
     }
@@ -64,11 +68,17 @@ public final class GuideModel {
     @ObservationIgnored var explanationEnd: Task<Void, Never>?
 
     /// True after a while with nothing to guide.
-    private(set) var isSearching = false
+    private(set) var isSearching = false {
+        didSet { if !isSearching { hasComforted = false } }
+    }
+    /// It was said for a moment that there is nothing to say.
+    private(set) var hasComforted = false
+    /// No words and no marks until the next time, for a meal or a receipt.
+    var isQuiet = false
     @ObservationIgnored private var nothingSince: ContinuousClock.Instant?
 
     /// True while straightening the phone is the thing to do.
-    var isStraightening: Bool { preferences.showsGuidance && guidance.advice == nil && asksToStraighten }
+    var isStraightening: Bool { isGuiding && guidance.advice == nil && asksToStraighten }
 
     var asksToStraighten: Bool { isCrooked && preferences.showsLevel }
 
@@ -92,10 +102,6 @@ public final class GuideModel {
     /// The last words that VoiceOver has to say as well, because no button says them.
     var spokenNotice: SpokenNotice?
 
-    struct SpokenNotice: Equatable {
-        let words: String
-        let number: Int
-    }
     let reader: (any PhotoReader)?
 
     let telemetry: Telemetry
@@ -124,6 +130,7 @@ public final class GuideModel {
 
     /// Advice about a picture older than this could be wrong.
     private static let longestSilence = Duration.seconds(1)
+    private static let comfortTime = Duration.seconds(3)
     /// Seconds with nothing found before saying what to point at.
     /// A view without people needs a few seconds to be understood, and only newcomers need words before that.
     private var searchTime: Duration { preferences.hasLinedUp ? .seconds(5) : .seconds(2) }
@@ -146,7 +153,7 @@ public final class GuideModel {
 
     /// Says what to do about a restless background, once the framing itself is right.
     var showsBackdropHint: Bool {
-        preferences.showsGuidance && guidance.isBackdropBusy && guidance.advice == nil && notice == nil
+        isGuiding && guidance.isBackdropBusy && guidance.advice == nil && notice == nil
     }
 
     /// Follows the way the phone is held until the calling task is cancelled.
@@ -189,8 +196,8 @@ public final class GuideModel {
             noteWhetherSomethingIsThere(next)
             guard next != guidance else { continue }
             record(next)
-            if preferences.showsGuidance { beginning.note(next) }
-            if next.isAligned, !guidance.isAligned, preferences.showsGuidance { countLineUp() }
+            if isGuiding { beginning.note(next) }
+            if next.isAligned, !guidance.isAligned, isGuiding { countLineUp() }
             noteChoice(in: next)
             if next.isStuck != guidance.isStuck { noteStuck(next.isStuck) }
             guidance = next
@@ -236,7 +243,9 @@ public final class GuideModel {
         }
         let since = nothingSince ?? .now
         nothingSince = since
-        guard !isSearching, since.duration(to: .now) > searchTime else { return }
+        let time = since.duration(to: .now)
+        if isSearching, !hasComforted, time > searchTime + Self.comfortTime { hasComforted = true }
+        guard !isSearching, time > searchTime else { return }
         isSearching = true
         beginning.forget()
     }
@@ -247,9 +256,6 @@ public final class GuideModel {
         lineUps += 1
         if !preferences.hasLinedUp { preferences.hasLinedUp = true }
     }
-
-    /// Whether to say when somebody blinked. Without guidance nobody wants words, and products have no eyes.
-    var watchesEyes: Bool { preferences.showsGuidance && !preferences.isShootingProducts }
 
     /// The last swipe to another look.
     public internal(set) var lookSwipe: LookSwipe?
@@ -293,7 +299,7 @@ public final class GuideModel {
     public func choose(at place: FramePoint, isAnything: Bool = false) {
         lastUse = .now
         // Whoever was handed the phone taps faces for the light. The photo is about where everybody stands.
-        guard preferences.showsGuidance, !isHandedOver else { return }
+        guard isGuiding, !isHandedOver else { return }
         if isAnything { learn(.twoTaps) }
         engine.choose(at: hold.fromScreen(place), isAnything: isAnything)
     }
@@ -377,7 +383,7 @@ extension GuideModel {
 
 extension GuideModel {
     private func noteChoice(in next: GuidanceState) {
-        if next.isChosen != guidance.isChosen, preferences.showsGuidance {
+        if next.isChosen != guidance.isChosen, isGuiding {
             if !next.isChosen || !isResuming { tell(next.isChosen ? "Following" : "Following ended") }
             isResuming = false
         }
