@@ -11,6 +11,9 @@ public struct FramingTarget: Codable, Equatable, Sendable {
 
     public var kind: Subject.Kind { subject(for: .back).kind }
 
+    /// Where whoever or whatever the photo is about is in it.
+    public var place: FrameRect { subject(for: .back).box }
+
     /// - Parameters:
     ///   - photo: Everything that was found in the photo. A single reading is enough, because a photo holds still.
     ///   - ratio: Width divided by height.
@@ -259,4 +262,24 @@ public struct PhotoFraming: Equatable, Sendable {
 public protocol PhotoReader: Sendable {
     /// Nil when the file is no photo or nothing in it stands out.
     func framing(of photo: Data) async -> PhotoFraming?
+    /// Nil when the file is no photo.
+    func facts(of photo: Data) async -> PhotoFacts?
+}
+
+/// What is written in a photo file, next to the picture.
+public struct PhotoFacts: Equatable, Sendable {
+    public let width: Int
+    public let height: Int
+    public var place: PhotoPlace?
+    public var side = CameraSide.back
+    /// Small, so the screen has something at once.
+    public var picture: Data?
+
+    public init(width: Int, height: Int) {
+        self.width = width
+        self.height = height
+    }
+
+    /// A long panorama would take more memory than an app gets.
+    public var isTooLarge: Bool { width * height > 50_000_000 }
 }

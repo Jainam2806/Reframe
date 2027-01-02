@@ -66,6 +66,8 @@ public struct TakenPhoto: Equatable, Sendable, Identifiable {
     var isSpare = false
     /// One of a few, and which one is saved is not certain yet.
     var isUndecided = false
+    /// It comes from the library, where it stays as it is.
+    var isOlder = false
     /// Kept apart from the photo itself, so that nothing that is shared can carry it.
     var place: PhotoPlace?
     /// How the picture looked when the advice began, small.

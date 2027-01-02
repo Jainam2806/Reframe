@@ -23,8 +23,10 @@
     }
 
     extension GuideModel {
-        /// `--copy=photo` acts as if a photo had been picked to frame like.
+        /// `--copy=photo` acts as if a photo had been picked to frame like, and `--edit=photo` as if one had been
+        /// picked to change.
         func follow(launchArguments: [String]) {
+            if launchArguments.contains("--edit=photo") { Task { await openOlder { SimulatedPhotoReader.photo } } }
             guard launchArguments.contains("--copy=photo") else { return }
             Task { await copyFraming { SimulatedPhotoReader.photo } }
         }
