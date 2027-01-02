@@ -64,6 +64,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] A friend far away in a wide landscape gets no advice to come closer
 - [ ] A friend from head to toe in front of mountains, with their feet near the bottom: no "Aim down"
 - [ ] Four friends small on a bridge or a beach: "Step closer", and it stops when their faces can be recognised
+- [ ] A stranger at the side, cut off but with most of their body in the picture: the advice stays with your friend, and "Someone at the edge" comes in small letters
 - [ ] Someone seen from behind counts as a person
 - [ ] Two or three people together are framed as one group, also in a selfie
 - [ ] The shutter stays dark while the outer people of a group are cut off, also in a selfie

@@ -31,6 +31,7 @@ public struct GuidanceEngine: Sendable {
     var merger = HintWatch<Merger>()
     var closeness = ClosenessWatch()
     var closeUp = HintWatch<Bool>()
+    var passerBy = HintWatch<Bool>()
     var horizon = HorizonWatch()
     var viewGuide = ViewGuide()
     var patience = Patience()
