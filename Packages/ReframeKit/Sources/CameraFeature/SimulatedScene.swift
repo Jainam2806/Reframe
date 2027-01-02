@@ -4,14 +4,18 @@ import SwiftUI
 ///
 /// `GuidanceDemo` and the simulator's pretend readings say where the person stands, so they have to stay there.
 public struct SimulatedScene: View {
-    public init() {}
+    private let aside: Double
+
+    /// - Parameter aside: Moves the person to the right, in shares of the width.
+    public init(aside: Double = 0) { self.aside = aside }
 
     public var body: some View {
         Canvas { context, size in
             let brush = Brush(context: context, size: size)
             brush.sky()
             brush.mountains()
-            brush.person()
+            context.translateBy(x: aside * size.width, y: 0)
+            Brush(context: context, size: size).person()
         }
         .accessibilityHidden(true)
     }

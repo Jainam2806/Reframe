@@ -86,7 +86,7 @@ struct SymmetryTests {
         )
     }
 
-    @Test("a friend on the mirror line stays there, everyone else goes to a third")
+    @Test("a friend close to a mirror line goes right onto it, and without one a little beside the middle is fine")
     func onTheLine() {
         func advice(symmetry: Symmetry?, at place: Double) -> (states: [GuidanceState], isLit: Bool) {
             var engine = GuidanceEngine()
@@ -105,8 +105,9 @@ struct SymmetryTests {
         }
         let doorway = Symmetry(axis: 0.5, strength: 0.9)
         #expect(advice(symmetry: doorway, at: 0.5).isLit)
-        #expect(!advice(symmetry: nil, at: 0.5).isLit)
-        #expect(!advice(symmetry: Symmetry(axis: 0.5, strength: 0.3), at: 0.5).isLit)
+        #expect(!advice(symmetry: doorway, at: 0.44).isLit)
+        #expect(advice(symmetry: nil, at: 0.44).isLit)
+        #expect(advice(symmetry: Symmetry(axis: 0.5, strength: 0.3), at: 0.44).isLit)
         #expect(advice(symmetry: doorway, at: 1.0 / 3).isLit, "a friend beside the door is fine too")
     }
 
@@ -131,7 +132,7 @@ struct SymmetryTests {
     func wrongMeasurements() {
         func play(_ strength: (Int) -> Double, isThere: (Int) -> Bool = { _ in true }) -> [GuidanceState] {
             var engine = GuidanceEngine()
-            let friend = Figure(x: 0.5, top: 0.33, height: 0.45)
+            let friend = Figure(x: 0.44, top: 0.33, height: 0.45)
             return (0..<120).map { index in
                 engine.update(
                     SceneReading(
@@ -143,10 +144,11 @@ struct SymmetryTests {
                 )
             }
         }
-        #expect(play { $0 == 12 ? 0.95 : 0 }.allSatisfy { !$0.isAligned })
-        #expect(play { $0 < 36 ? 0.95 : 0 }.last?.isAligned == false)
-        // One friend leaves the doorway, and another one comes along somewhere else.
+        #expect(play { $0 == 12 ? 0.95 : 0 }[12...].allSatisfy { $0.isAligned })
+        #expect(play { $0 < 36 ? 0.95 : 0 }[..<36].allSatisfy { !$0.isAligned })
+        #expect(!play { $0 < 36 ? 0.95 : 0 }[60...].contains { $0.reason == .thirds }, "never the other way")
+        // One friend leaves the doorway, and another one comes along.
         let next = play({ $0 < 36 ? 0.95 : 0 }, isThere: { $0 < 36 || $0 > 72 })
-        #expect(next[73...].allSatisfy { !$0.isAligned })
+        #expect(next[90...].allSatisfy { $0.isAligned })
     }
 }

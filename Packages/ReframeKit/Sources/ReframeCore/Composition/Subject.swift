@@ -24,12 +24,13 @@ public struct Person: Codable, Equatable, Sendable {
     /// Children are shorter, down to 7.5 at the age of two, so nothing may depend on this being right.
     static let facesPerBody = 10.0
 
-    /// In the picture from head to toe. Half a person behind a table also ends above its edge.
+    /// In the picture from head to toe, standing or sitting on the ground, which is about 5 face boxes high. Half a
+    /// person behind a table also ends above its edge, and shows less than 4.
     /// - Parameter before: What was decided last. Faces come and go and boxes tremble, so the opposite takes more.
     func isWhole(pictureRatio: Double, before: Bool? = nil) -> Bool {
         guard box.maxY < 0.97 else { return false }
         let slack = before.map { $0 ? 0.92 : 1.25 } ?? 1
-        let least = face.map { $0.height * 5.5 } ?? box.width * pictureRatio * 1.6
+        let least = face.map { $0.height * 4.9 } ?? box.width * pictureRatio * 1.6
         return box.height > least * slack
     }
 }

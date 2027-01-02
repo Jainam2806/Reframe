@@ -8,8 +8,12 @@ extension GuidanceEngine {
     ) -> Bool {
         var turned = subject
         turned.gaze = gaze.question
+        // Somebody near the middle may stay there, unless they look out of the picture.
+        let across = suggestion.frame.centre.x - 0.5
+        let mayLookOut = turned.gaze == (across > 0 ? .right : .left) && abs(across) > tuning.goodEnough
         let isWaiting =
-            !isAligned && turned.gaze != nil && self.suggestion(for: turned, in: scene).column != suggestion.column
+            !isAligned && turned.gaze != nil
+            && (mayLookOut || self.suggestion(for: turned, in: scene).column != suggestion.column)
         gaze.wait(isWaiting, at: scene.time)
         return isWaiting
     }

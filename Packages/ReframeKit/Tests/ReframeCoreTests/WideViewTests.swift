@@ -8,7 +8,7 @@ struct WideViewTests {
     func tinyFriend(hasMountain: Bool) {
         let mountain = Subject(object: FrameRect(x: 0.05, y: 0.2, width: 0.9, height: 0.4), confidence: 0.8)
         let walk = Play.walk(
-            [Friend(x: 0.5, top: 0.62, height: 0.1)],
+            [Friend(x: 0.88, top: 0.62, height: 0.1)],
             objects: hasMountain ? [mountain] : []
         )
         #expect(walk.isAligned)

@@ -3,6 +3,11 @@ struct JumpWatch: Sendable {
     /// Head and feet of the people while they stood in the right place, on average.
     private var standing: (top: Double, bottom: Double)?
     private var since: Double?
+    /// Where they stood, from the left.
+    private var place: Double?
+
+    /// Whoever jumps comes up where they stood. Anything else is the phone that moves.
+    func isAside(_ subject: Subject) -> Bool { place.map { abs($0 - subject.anchor.x) >= 0.05 } ?? true }
 
     /// Everyone goes up together, head and feet, and comes down again.
     mutating func isUp(_ subject: Subject, at time: Double, tuning: GuidanceEngine.Tuning) -> Bool {
@@ -21,6 +26,7 @@ struct JumpWatch: Sendable {
             // The ground follows downward at once and upward slowly, or it would rise along with the jump.
             standing = (max(now.top, ground.top - 0.004), max(now.bottom, ground.bottom - 0.004))
             since = nil
+            place = subject.anchor.x
             return false
         }
         standing = ground
@@ -38,6 +44,8 @@ struct AxisWatch: Sendable {
     private var axis: Double?
     private(set) var isHeld = false
     private var doubts = 0
+    /// One look says that there is a mirror line, and the next one decides.
+    var isWondering: Bool { axis == nil && doubts == 1 }
 
     /// It takes two looks in a row to believe in a mirror line, and two to give it up. Forests and ridges look
     /// symmetrical for a moment now and then.
@@ -119,6 +127,12 @@ struct ViewTopWatch: Sendable {
         case .nothing: misses += 1
         case nil: break
         }
+        // A tower alone against the sky is too narrow for that, but it stands out. The higher of the two counts.
+        if let tower = Self.tower(above: subject, in: scene).map({ subject.anchor.y - $0 }),
+            height.map({ tower > $0 - 0.03 }) ?? true
+        {
+            (height, misses) = (tower, 0)
+        }
         guard let height else { return nil }
         let top = subject.anchor.y - height
         // Whoever leaves this much of it out wants a photo of somebody and not of a temple.
@@ -127,6 +141,18 @@ struct ViewTopWatch: Sendable {
             return nil
         }
         return top
+    }
+
+    /// Stands behind them from above their heads down to the ground, and not at the side like a curtain.
+    private static func tower(above subject: Subject, in scene: SceneReading) -> Double? {
+        guard let heads = subject.people.map(\.box.y).min() else { return nil }
+        return scene.objects.filter { object in
+            let box = object.box
+            // Something that holds somebody is them and what is around them.
+            let holdsSomebody = subject.people.contains { box.x < $0.box.x + 0.02 && box.maxX > $0.box.maxX - 0.02 }
+            return object.confidence >= 0.5 && box.width > 0.08 && box.height > 0.25 && !holdsSomebody
+                && box.y > 0.02 && box.y < heads - 0.15 && box.maxY >= heads && box.x > 0.02 && box.maxX < 0.98
+        }.map(\.box.y).min()
     }
 }
 

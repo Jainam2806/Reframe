@@ -12,7 +12,7 @@ struct PatienceTests {
 
         var side = CameraSide.back
 
-        mutating func watch(_ seconds: Double, _ figure: Figure = Figure(x: 0.5, top: 0.62, height: 0.2)) {
+        mutating func watch(_ seconds: Double, _ figure: Figure = Figure(x: 0.82, top: 0.62, height: 0.2)) {
             for _ in 0..<Int(seconds * 10) {
                 time += 0.1
                 var reading = SceneReading(time: time, faces: [figure.face], bodies: [figure.body])
