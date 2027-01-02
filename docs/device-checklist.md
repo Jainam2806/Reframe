@@ -214,6 +214,7 @@ Switched off until this list says that it is quick enough.
 - [ ] A border picked on a photo is still there after closing it, and "Save this version too" puts it in Photos
 - [ ] The very first photo flies to the corner before Photos asks for access
 - [ ] Share a Natural photo from Reframe and the same one from Photos, a minute later. If the first looks softer, plain photos should be shared from Photos
+- [ ] Open a photo, tap the small round picture and pick another look: the photo changes within half a second, and "Save this version too" puts it into Photos. Compare its sharpness with the first one: it is made from the quick version
 - [ ] The share sheet opens within a second, and Instagram takes the photo as Post, Square and Story
 - [ ] The looks suit your friends' skin, in sun and in the shade
 

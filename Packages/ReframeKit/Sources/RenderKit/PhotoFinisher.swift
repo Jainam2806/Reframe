@@ -106,13 +106,16 @@ public struct PhotoFinisher: PhotoFinishing {
         let seed = original.count
         if await !isInBackground() {
             let data = await Darkroom.shared.work {
-                try? write(original, as: finish, longestSide: longestSide, seed: seed, with: Self.context)
+                // Whoever taps through the looks waits for the last one alone.
+                Task.isCancelled
+                    ? nil : try? write(original, as: finish, longestSide: longestSide, seed: seed, with: Self.context)
             }
             // The app may have been left meanwhile, and then the graphics chip refused.
             if await !isInBackground() { return data }
         }
         return await Darkroom.shared.work {
-            try? write(original, as: finish, longestSide: longestSide, seed: seed, with: Self.slowContext)
+            Task.isCancelled
+                ? nil : try? write(original, as: finish, longestSide: longestSide, seed: seed, with: Self.slowContext)
         }
     }
 

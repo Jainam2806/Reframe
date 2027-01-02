@@ -5,6 +5,8 @@ import SwiftUI
 struct LookStrip: View {
     let selection: FilmLook
     let hold: DeviceHold
+    /// False inside a tray, which has a ground and a tick of its own.
+    var hasGround = true
     let choose: (FilmLook) -> Void
 
     @Environment(\.palette) private var palette
@@ -21,9 +23,9 @@ struct LookStrip: View {
             .onAppear { scroll.scrollTo(selection.id, anchor: .center) }
         }
         .padding(.vertical, 8)
-        .background { Ground() }
+        .background { if hasGround { Ground() } }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(trigger: selection) { _, _ in hasGround ? .selection : nil }
     }
 
     private func button(for look: FilmLook) -> some View {
