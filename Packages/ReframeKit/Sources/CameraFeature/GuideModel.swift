@@ -78,14 +78,6 @@ public final class GuideModel {
     /// True while straightening the phone is the thing to do.
     var isStraightening: Bool { preferences.showsGuidance && guidance.advice == nil && asksToStraighten }
 
-    /// Which way to turn the phone to straighten it, or nil when there is nothing to straighten.
-    var straightening: Straightening? {
-        guard isStraightening, case .horizon(let tilt) = level else { return nil }
-        return tilt > 0 ? .turnLeft : .turnRight
-    }
-
-    enum Straightening { case turnLeft, turnRight }
-
     var asksToStraighten: Bool { isCrooked && preferences.showsLevel }
 
     /// Goes up when a shot lines up, at most once in a while, so a hand at the limit does not make the phone buzz.
@@ -125,13 +117,17 @@ public final class GuideModel {
     private var tracker = LevelTracker()
     @ObservationIgnored private(set) var lastReading = ContinuousClock.now
     /// When the phone moved last. In a hand it always does.
-    @ObservationIgnored private(set) var lastMove = ContinuousClock.now
+    @ObservationIgnored var lastMove = ContinuousClock.now
+    /// When there was something to frame last, or somebody took a photo. In a pocket and on a car seat there is not.
+    @ObservationIgnored var lastUse = ContinuousClock.now
     /// The phone is too hot to look at the picture.
     private(set) var isTooHot = false
     private var lastLineUp: ContinuousClock.Instant?
     @ObservationIgnored private var noticeEnd: Task<Void, Never>?
     /// The last words about a look since the app was opened.
     @ObservationIgnored var lookNotice: String?
+    @ObservationIgnored var hasOpened = false
+    @ObservationIgnored var hasPickedLook = false
 
     /// Advice about a picture older than this could be wrong.
     private static let longestSilence = Duration.seconds(1)
@@ -240,7 +236,7 @@ public final class GuideModel {
 
     private func noteWhetherSomethingIsThere(_ state: GuidanceState) {
         guard state.subject == nil, state.advice == nil, !state.isAligned, !state.isHolding else {
-            nothingSince = nil
+            (nothingSince, lastUse) = (nil, .now)
             if isSearching { isSearching = false }
             return
         }
@@ -301,6 +297,7 @@ public final class GuideModel {
     /// - Parameter isAnything: Also follows something Reframe does not know, or one friend out of a group. Without it,
     ///   a tap on the sky or on somebody in the photo is about the light and nothing else.
     public func choose(at place: FramePoint, isAnything: Bool = false) {
+        lastUse = .now
         // Whoever was handed the phone taps faces for the light. The photo is about where everybody stands.
         guard preferences.showsGuidance, !isHandedOver else { return }
         if isAnything { learn(.twoTaps) }
