@@ -80,13 +80,17 @@ struct LastShotView: View {
                     let version = finish(of: shot).simplest(isUpright: isUpright(shot))
                     Task { if await keep(shot, version) { edits.keep(version, of: shot) } }
                 }
-            } else if waitsForPhotos {
-                photosAccess
+            } else if waitsForPhotos, shot?.isOlder != true {
+                photosAccess("Kept in Reframe. Allow Photos to add it.")
             } else if let shot, let version = edits.version(of: shot, isUpright: isUpright(shot)),
                 !undecided.contains(shot.id)
             {
-                SaveVersionButton(isSaved: edits.isSaved(version, of: shot)) { save(version, of: shot) }
-                    .disabled(edits.saving.contains(shot.id))
+                if waitsForPhotos {
+                    photosAccess("Allow Photos to save this version")
+                } else {
+                    SaveVersionButton(isSaved: edits.isSaved(version, of: shot)) { save(version, of: shot) }
+                        .disabled(edits.saving.contains(shot.id))
+                }
             }
             if shots.count > 1 { ShotRow(shots: shots, current: $current) }
             if finisher != nil, let shot { tray(for: shot) }
@@ -185,11 +189,11 @@ struct LastShotView: View {
         .padding(8)
     }
 
-    private var photosAccess: some View {
+    private func photosAccess(_ words: LocalizedStringKey) -> some View {
         Button {
             if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
         } label: {
-            Label("Kept in Reframe. Allow Photos to add it.", systemImage: "exclamationmark.circle")
+            Label(words, systemImage: "exclamationmark.circle")
                 .font(.subheadline)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)

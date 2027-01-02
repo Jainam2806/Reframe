@@ -52,6 +52,10 @@ public struct PhotoFinisher: PhotoFinishing {
             throw .unreadable
         }
         let properties = image.properties
+        if properties[kCGImagePropertyHasAlpha as String] as? Bool == true {
+            // A drawing without a ground would come out black.
+            image = image.composited(over: CIImage(color: .white).cropped(to: image.extent))
+        }
         if let longestSide {
             let scale = min(1, longestSide / max(image.extent.width, image.extent.height))
             image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
@@ -60,6 +64,9 @@ public struct PhotoFinisher: PhotoFinishing {
         // The pixels are upright now, so the note about turning them has to go.
         var kept = properties
         kept[kCGImagePropertyOrientation as String] = 1
+        // Photos gets the place beside the file, and nobody else gets it. The second one can name a town.
+        kept[kCGImagePropertyGPSDictionary as String] = nil
+        kept[kCGImagePropertyIPTCDictionary as String] = nil
         if var tiff = kept[kCGImagePropertyTIFFDictionary as String] as? [String: Any] {
             tiff[kCGImagePropertyTIFFOrientation as String] = 1
             kept[kCGImagePropertyTIFFDictionary as String] = tiff
@@ -70,7 +77,7 @@ public struct PhotoFinisher: PhotoFinishing {
         if longestSide == nil, let bright = brightVersion(of: original, as: finish, seed: seed) {
             // Both together make one file that glows on a bright screen and looks right on every other.
             var both = options
-            both[.hdrImage] = bright
+            both[.hdrImage] = bright.settingProperties([:])
             // Apple's own note says how bright the old file was, and this one says it in its own way.
             var notes = kept
             notes[kCGImagePropertyMakerAppleDictionary as String] = nil
@@ -101,7 +108,9 @@ public struct PhotoFinisher: PhotoFinishing {
 
     public func version(of original: Data, as finish: PhotoFinish, longestSide: Double?) async -> Data? {
         // Nothing to do means nothing is lost, such as the extra brightness of an HDR photo.
-        if finish.changesNothing, longestSide == nil { return original }
+        // Whoever gets it is told that it is HEIC, which a photo from the library may not be.
+        let isOurs = PhotoFile(data: original).fileExtension == "heic" && !Self.hasPlace(original)
+        if finish.changesNothing, longestSide == nil, isOurs { return original }
         // The same photo always gets the same grain.
         let seed = original.count
         if await !isInBackground() {
@@ -117,6 +126,14 @@ public struct PhotoFinisher: PhotoFinishing {
             Task.isCancelled
                 ? nil : try? write(original, as: finish, longestSide: longestSide, seed: seed, with: Self.slowContext)
         }
+    }
+
+    /// The camera writes none. A photo from the library can have one.
+    private static func hasPlace(_ photo: Data) -> Bool {
+        guard let source = CGImageSourceCreateWithData(photo as CFData, nil),
+            let notes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        else { return false }
+        return notes[kCGImagePropertyGPSDictionary] != nil || notes[kCGImagePropertyIPTCDictionary] != nil
     }
 
     /// The part of the photo that a better framing keeps, straight, with its corner at zero.

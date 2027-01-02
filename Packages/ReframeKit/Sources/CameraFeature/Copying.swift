@@ -136,4 +136,8 @@ public struct SimulatedPhotoReader: PhotoReader {
         guard !photo.isEmpty, let target = FramingTarget(photo: reading, ratio: 3.0 / 4) else { return nil }
         return PhotoFraming(target: target, picture: photo)
     }
+
+    public func facts(of photo: Data) async -> PhotoFacts? {
+        photo.isEmpty ? nil : PhotoFacts(width: 3_000, height: 4_000)
+    }
 }

@@ -259,6 +259,7 @@ final class ShootingTests: AppTestCase {
         XCTAssertTrue(app.buttons["copied-photo"].waitForNonExistence(timeout: 10))
         app.buttons["looks"].tap()
         XCTAssertTrue(app.buttons["copy-photo"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["edit-photo"].exists)
     }
 
     func testAShortcutOpensTheFrontCamera() {

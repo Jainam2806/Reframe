@@ -46,6 +46,8 @@ struct CopyingTests {
             return FramingTarget(photo: SceneReading(time: 0, objects: [statue]), ratio: 0.75)
                 .map { PhotoFraming(target: $0, picture: photo) }
         }
+
+        func facts(of photo: Data) async -> PhotoFacts? { nil }
     }
 
     @Test("the photo that was just taken is what the next person is guided to, when somebody is in it")

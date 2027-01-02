@@ -68,12 +68,9 @@ struct RingLook<Picture: View, Notice: View>: View {
         // A tip is about this moment and this place.
         .onChange(of: TipMoment(guide: guide, shooting: shooting)) { tips.dismiss() }
         .onChange(of: isShowingLooks) { _, isOpen in if !isOpen { guide.looksClosed() } }
-        .photosPicker(isPresented: $desk.isPicking, selection: $desk.item, matching: .images)
-        .onChange(of: desk.item) { _, item in
-            guard let item else { return }
-            isShowingLooks = false
-            Task { await desk.read(item, for: guide) }
-        }
+        .picksPhotos(desk, for: guide) { isShowingLooks = false }
+        // It waits until nothing else is going on: a countdown, a friend with the phone or another photo.
+        .onChange(of: canOpenOlder, initial: true) { if canOpenOlder { openOlder() } }
         .onChange(of: isShowingSettings || openedRoll != nil || desk.isPicking) { _, isCovered in
             shooting.isCovered = isCovered
         }
@@ -178,7 +175,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         if isShowingLooks {
             VStack(spacing: 8) {
                 if !guide.preferences.isShootingProducts {
-                    CopyButton { desk.isPicking = true }
+                    PhotoButtons(desk: desk)
                 }
                 SubjectSwitch(isShootingProducts: $guide.preferences.isShootingProducts)
                 LookStrip(selection: guide.preferences.currentLook, hold: guide.hold) { look in
@@ -374,6 +371,16 @@ extension RingLook {
     }
 
     private func openPhotos() { if let photos = URL(string: "photos-redirect://") { openURL(photos) } }
+
+    fileprivate var canOpenOlder: Bool {
+        guide.olderShot != nil && !shooting.isCovered && !timer.isRunning && !guide.isHandedOver
+    }
+
+    fileprivate func openOlder() {
+        guard let shot = guide.olderShot else { return }
+        guide.olderShot = nil
+        openedRoll = OpenedRoll(id: shot.id, shots: [shot])
+    }
 
     /// The Action button or Siri asked for the camera, not for what lies over it.
     fileprivate func clearTheWay() {

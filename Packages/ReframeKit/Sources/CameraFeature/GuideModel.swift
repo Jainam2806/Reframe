@@ -91,6 +91,9 @@ public final class GuideModel {
     /// Another photo to frame like. Product mode does not listen to it.
     var copied: CopiedPhoto?
     @ObservationIgnored var copyNumber = 0
+    /// A photo from the library to open. Numbers under zero never meet those of new photos.
+    var olderShot: TakenPhoto?
+    @ObservationIgnored var olderNumber = 0
     @ObservationIgnored var handOverEnd: Task<Void, Never>?
     @ObservationIgnored var teaching: Task<Void, Never>?
     @ObservationIgnored var hasTaught = false

@@ -104,6 +104,7 @@ extension GuideModel {
     func startFresh() {
         if preferences.isShootingProducts { preferences.isShootingProducts = false }
         isQuiet = false
+        forgetOlder()
         startOver()
         endHandOver()
         endLesson()

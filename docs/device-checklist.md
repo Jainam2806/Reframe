@@ -215,6 +215,8 @@ Switched off until this list says that it is quick enough.
 - [ ] The very first photo flies to the corner before Photos asks for access
 - [ ] Share a Natural photo from Reframe and the same one from Photos, a minute later. If the first looks softer, plain photos should be shared from Photos
 - [ ] Open a photo, tap the small round picture and pick another look: the photo changes within half a second, and "Save this version too" puts it into Photos. Compare its sharpness with the first one: it is made from the quick version
+- [ ] Edit a photo from last year, one with 48 megapixels and one that is still in iCloud: each opens, and the new version lands in Photos next to the old one, with the place of the old one and its day, if the file knows it. A panorama says that it is too large. After closing, the advice and the volume buttons work at once
+- [ ] Share a photo from the library that has a place, changed and unchanged, to a computer: the file has no place in it
 - [ ] The share sheet opens within a second, and Instagram takes the photo as Post, Square and Story
 - [ ] The looks suit your friends' skin, in sun and in the shade
 

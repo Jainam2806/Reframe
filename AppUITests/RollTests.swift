@@ -73,6 +73,18 @@ final class RollTests: AppTestCase {
         XCTAssertTrue(app.segmentedControls["shape"].waitForExistence(timeout: 5))
     }
 
+    func testAnOlderPhotoCanBeEdited() {
+        let app = launch("--edit=photo")
+        XCTAssertTrue(app.buttons["photo-look"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["save-version"].exists)
+        app.buttons["border-film"].tap()
+        let save = app.buttons["save-version"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        save.tap()
+        XCTAssertTrue(save.wait(for: \.label, toEqual: "Saved in Photos", timeout: 10))
+        keepScreenshot(of: app, named: "older")
+    }
+
     func testAPhotoTurnsWithThePhone() {
         let app = launch("--tilt=-90")
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))

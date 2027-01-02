@@ -1,6 +1,7 @@
 import CoreImage
 import ImageIO
 import ReframeCore
+import SceneAnalysis
 import Testing
 import UIKit
 
@@ -9,7 +10,7 @@ import UIKit
 @Suite("Finishing a photo file")
 struct PhotoFinisherTests {
     /// A sideways file like the camera writes: wide pixels and a note that says to turn them.
-    private func original() throws -> Data {
+    private func original(place: [CFString: Any]? = nil) throws -> Data {
         let size = CGSize(width: 800, height: 600)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -19,10 +20,11 @@ struct PhotoFinisherTests {
         }
         let data = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
-        let notes: [CFString: Any] = [
+        var notes: [CFString: Any] = [
             kCGImagePropertyOrientation: 6,
             kCGImagePropertyExifDictionary: [kCGImagePropertyExifLensModel: "Test lens"],
         ]
+        notes[kCGImagePropertyGPSDictionary] = place
         CGImageDestinationAddImage(destination, try #require(picture.cgImage), notes as CFDictionary)
         #expect(CGImageDestinationFinalize(destination))
         return data as Data
@@ -31,6 +33,34 @@ struct PhotoFinisherTests {
     private func properties(of data: Data) throws -> [CFString: Any] {
         let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
         return try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+    }
+
+    @Test("where a photo was taken is never shared, also when nothing else changes")
+    func place() async throws {
+        let place: [CFString: Any] = [
+            kCGImagePropertyGPSLatitude: 10.5, kCGImagePropertyGPSLatitudeRef: "S",
+            kCGImagePropertyGPSLongitude: 20.25, kCGImagePropertyGPSLongitudeRef: "E",
+        ]
+        let photo = try original(place: place)
+        #expect(try properties(of: photo)[kCGImagePropertyGPSDictionary] != nil)
+        for finish in [PhotoFinish(), PhotoFinish(border: .white)] {
+            let version = try #require(await PhotoFinisher().version(of: photo, as: finish, longestSide: nil))
+            #expect(try properties(of: version)[kCGImagePropertyGPSDictionary] == nil)
+        }
+        let facts = try #require(await StillReader().facts(of: photo))
+        #expect(facts.place?.latitude == -10.5 && facts.place?.longitude == 20.25 && facts.place?.altitude == nil)
+        #expect(facts.width * facts.height == 480_000 && facts.picture != nil && facts.side == .back)
+    }
+
+    @Test("an untouched photo stays as it is, and another kind of file becomes the kind it is shared as")
+    func untouched() async throws {
+        let finisher = PhotoFinisher()
+        let photo = try original()
+        let shared = try #require(await finisher.version(of: photo, as: PhotoFinish(), longestSide: nil))
+        #expect(shared != photo)
+        // A Mac without the encoder falls back to the old kind.
+        guard PhotoFile(data: shared).fileExtension == "heic" else { return }
+        #expect(await finisher.version(of: shared, as: PhotoFinish(), longestSide: nil) == shared)
     }
 
     @Test("comes out upright, in the right shape and with its notes")
