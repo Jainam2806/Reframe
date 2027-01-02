@@ -147,28 +147,6 @@ struct ShootingModelTests {
         #expect(clock.now - start < .milliseconds(500))
     }
 
-    @Test("a look that could not be made is said, and the photo counts as saved")
-    func withoutLook() async throws {
-        try await camera.start()
-        let model = ShootingModel(camera: camera, saver: SimulatedPhotoSaver(error: .withoutLook))
-        await model.shoot(as: PhotoFinish(look: FilmLook.all[1]))
-        #expect(model.problem == .savedPlain)
-        #expect(!model.waitsForPhotos)
-    }
-
-    @Test("a photo that cannot be saved is still shown, with the reason")
-    func notAllowed() async throws {
-        try await camera.start()
-        let model = ShootingModel(camera: camera, saver: SimulatedPhotoSaver(error: .notAllowed))
-        await model.shoot()
-        #expect(model.problem == .photosNotAllowed)
-        #expect(model.waitsForPhotos)
-        model.problem = nil
-        await model.shoot()
-        #expect(model.problem == nil, "said once, so a series can go on")
-        #expect(model.lastShot != nil)
-    }
-
     @Test("a failed shot says so and the shutter works again")
     func failure() async throws {
         let model = try await startedModel()

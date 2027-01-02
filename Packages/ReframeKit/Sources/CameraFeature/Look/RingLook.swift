@@ -97,7 +97,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 .calm(while: isPosing)
         }
         .overlay(alignment: .top) { topControls.calm(while: shooting.isDialOpen || timer.isRunning) }
-        .overlay(alignment: .bottomLeading) { measurements }
+        .overlay(alignment: .bottomLeading) { Measurements(guide: guide) }
         .overlay(alignment: .bottomLeading) { copiedPhoto.calm(while: shooting.isDialOpen || isPosing) }
         .overlay(alignment: .bottom) { Watching { shopControls }.calm(while: shooting.isDialOpen) }
         .overlay(alignment: .bottomTrailing) { tipButton.calm(while: shooting.isDialOpen || isPosing) }
@@ -247,7 +247,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             LastShotButton(
                 image: shelf.resting?.image,
                 hasShot: shooting.lastShot != nil,
-                waitsForPhotos: shooting.waitsForPhotos,
+                hasMark: shooting.holdsPhotosBack,
                 hold: guide.hold,
                 action: { openLastShot(showsStart: false) }
             )
@@ -349,21 +349,6 @@ extension RingLook {
         }
     }
 
-    @ViewBuilder fileprivate var measurements: some View {
-        if guide.preferences.showsDebug {
-            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                DebugReadout(snapshot: guide.telemetry.snapshot())
-            }
-            .foregroundStyle(.white)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .padding(10)
-            .background(.black.opacity(0.6), in: .rect(cornerRadius: 10))
-            .fixedSize()
-            .padding(16)
-            .allowsHitTesting(false)
-        }
-    }
-
     @ViewBuilder fileprivate var copiedPhoto: some View {
         if let copied = guide.copied, !isShowingLooks, !guide.preferences.isShootingProducts {
             CopiedPhotoView(photo: copied, hold: guide.hold) { guide.stopCopying() }
@@ -381,10 +366,14 @@ extension RingLook {
                 startTime: showsStart ? guide.lessonTime * 0.4 : nil
             )
             guide.endHandOver()
-        } else if let photos = URL(string: "photos-redirect://") {
-            openURL(photos)
+        } else if shooting.holdsPhotosBack {
+            Task { if await shooting.bringLeftover() { openPhotos() } }
+        } else {
+            openPhotos()
         }
     }
+
+    private func openPhotos() { if let photos = URL(string: "photos-redirect://") { openURL(photos) } }
 
     /// The Action button or Siri asked for the camera, not for what lies over it.
     fileprivate func clearTheWay() {

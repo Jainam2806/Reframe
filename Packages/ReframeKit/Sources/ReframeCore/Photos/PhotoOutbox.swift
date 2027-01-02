@@ -37,6 +37,7 @@ public struct PhotoOutbox: Sendable {
         public var finish: PhotoFinish?
         public var place: PhotoPlace?
 
+        var name: String { url.lastPathComponent }
         public var lacksItsLook: Bool { finished == nil && finish?.changesNothing == false }
     }
 
@@ -147,6 +148,10 @@ public struct WaitingShots: Equatable, Sendable {
     public var saved = 0
     /// These are saved too, but their look could not be made.
     public var withoutLook = 0
+    /// These are still only on this phone.
+    public var left = 0
+    /// Photos may not be added, so they stay until somebody allows it.
+    public var isNotAllowed = false
 
     public init() {}
 }
@@ -161,8 +166,9 @@ public protocol PhotoSaver: Sendable {
     func save(oneOf photos: AsyncStream<PhotoFile>, as finish: PhotoFinish?, best: @Sendable () async -> Int)
         async -> SavedSeries
     /// Tries again with shots that could not be saved before.
+    /// - Parameter asking: Whether to ask for Photos, if nobody has answered that yet.
     @discardableResult
-    func saveWaiting() async -> WaitingShots
+    func saveWaiting(asking: Bool) async -> WaitingShots
     /// Asks for the access that an album of its own needs. Returns whether the person agreed.
     func allowAlbum() async -> Bool
 }

@@ -290,7 +290,7 @@ extension View {
     fileprivate func problemAlert(shooting: ShootingModel, openSettings: @escaping () -> Void) -> some View {
         let isShowing = Binding(get: { shooting.problem != nil }, set: { if !$0 { shooting.problem = nil } })
         return alert(problemTitle(shooting.problem), isPresented: isShowing) {
-            if shooting.problem == .photosNotAllowed {
+            if shooting.problem?.needsSettings == true {
                 Button("Open Settings", action: openSettings)
                 Button("Later", role: .cancel) {}
             } else {
@@ -304,6 +304,7 @@ extension View {
     private func problemTitle(_ problem: ShootingModel.Problem?) -> LocalizedStringKey {
         switch problem {
         case .photosNotAllowed: "Your photo is waiting"
+        case .waiting(let count, _): count == 1 ? "One photo is waiting" : "\(count) photos are waiting"
         case .notSaved: "Photos couldn’t save this one"
         case .savedPlain: "Saved without the look"
         case .lost: "This photo could not be saved"
@@ -315,6 +316,10 @@ extension View {
         switch problem {
         case .photosNotAllowed:
             "Allow Reframe to add photos in Settings. This one is safe and is added the next time you open Reframe."
+        case .waiting(_, isAllowed: false):
+            "Allow Reframe to add photos in Settings. Until then they are safe here, as long as you keep Reframe."
+        case .waiting(_, isAllowed: true):
+            "Photos could not take them yet. Check that your iPhone has free space, then tap again."
         case .notSaved:
             "Reframe kept it and tries again next time you open the app. Check that your iPhone has free space."
         case .savedPlain:

@@ -251,3 +251,23 @@ private struct LogFile: Transferable {
             .suggestedFileName("Reframe log.txt")
     }
 }
+
+/// The readout over the picture, when somebody has asked for it.
+struct Measurements: View {
+    let guide: GuideModel
+
+    var body: some View {
+        if guide.preferences.showsDebug {
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                DebugReadout(snapshot: guide.telemetry.snapshot())
+            }
+            .foregroundStyle(.white)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(10)
+            .background(.black.opacity(0.6), in: .rect(cornerRadius: 10))
+            .fixedSize()
+            .padding(16)
+            .allowsHitTesting(false)
+        }
+    }
+}

@@ -91,7 +91,7 @@ struct ThreePhotosTests {
             return SavedSeries(isWhole: isFull)
         }
 
-        func saveWaiting() -> WaitingShots { WaitingShots() }
+        func saveWaiting(asking: Bool) -> WaitingShots { WaitingShots() }
         func allowAlbum() -> Bool { true }
     }
 

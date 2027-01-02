@@ -19,7 +19,8 @@ public actor PhotoKeeper: PhotoSaver {
     private let outbox: PhotoOutbox
     private let finisher: any PhotoFinishing
     /// Shots on their way to the library right now. Saving one twice would leave a double.
-    private var moving: Set<URL> = []
+    /// By name, because the system can write the path to one folder in two ways.
+    private var moving: Set<String> = []
     /// So long the first photo flies to its corner. The question about Photos would cover that.
     private let flight: Duration
 
@@ -46,8 +47,8 @@ public actor PhotoKeeper: PhotoSaver {
             if finish?.changesNothing == false { throw .withoutLook }
             return
         }
-        moving.insert(item.url)
-        defer { moving.remove(item.url) }
+        moving.insert(item.name)
+        defer { moving.remove(item.name) }
         let ready = await developed(item)
         guard await isAllowed(asking: true) else { throw .notAllowed }
         try await moveToLibrary(ready)
@@ -61,11 +62,11 @@ public actor PhotoKeeper: PhotoSaver {
     ) async -> SavedSeries {
         var result = SavedSeries()
         var items: [PhotoOutbox.Item] = []
-        defer { for item in items { moving.remove(item.url) } }
+        defer { for item in items { moving.remove(item.name) } }
         for await photo in photos {
             if !result.isWhole, let item = try? outbox.add(photo, finish: finish) {
                 items.append(item)
-                moving.insert(item.url)
+                moving.insert(item.name)
                 continue
             }
             // No room for all of them. Then each one goes the usual way, so none is lost.
@@ -78,7 +79,7 @@ public actor PhotoKeeper: PhotoSaver {
             let chosen = items[items.indices.contains(index) ? index : 0]
             for item in items where item.url != chosen.url {
                 outbox.remove(item)
-                moving.remove(item.url)
+                moving.remove(item.name)
             }
             items = [chosen]
         }
@@ -108,16 +109,25 @@ public actor PhotoKeeper: PhotoSaver {
         }
     }
 
-    public func saveWaiting() async -> WaitingShots {
+    public func saveWaiting(asking: Bool) async -> WaitingShots {
         outbox.tidy()
-        guard await isAllowed(asking: false) else { return WaitingShots() }
         var result = WaitingShots()
+        // Nobody is asked for anything when nothing waits.
+        let isNeeded = asking && !outbox.waiting().isEmpty
+        guard await isAllowed(asking: isNeeded, isSafe: false) else {
+            result.left = outbox.waiting().count { !moving.contains($0.name) }
+            result.isNotAllowed = true
+            return result
+        }
         // The list is from now, and while one is on its way another call may have saved the rest.
-        for item in outbox.waiting() where !moving.contains(item.url) && outbox.holds(item) {
-            moving.insert(item.url)
-            defer { moving.remove(item.url) }
+        for item in outbox.waiting() where !moving.contains(item.name) && outbox.holds(item) {
+            moving.insert(item.name)
+            defer { moving.remove(item.name) }
             let ready = await developed(item)
-            guard (try? await moveToLibrary(ready)) != nil else { continue }
+            guard (try? await moveToLibrary(ready)) != nil else {
+                result.left += 1
+                continue
+            }
             result.saved += 1
             if ready.lacksItsLook { result.withoutLook += 1 }
         }
@@ -138,7 +148,7 @@ public actor PhotoKeeper: PhotoSaver {
 
     public func allowAlbum() async -> Bool { await library.allowAlbum() }
 
-    /// - Parameter isSafe: The photo is in the outbox already, so the question can wait a moment.
+    /// - Parameter isSafe: A new photo is in the outbox already, so the question can wait until it has landed.
     private func isAllowed(asking: Bool, isSafe: Bool = true) async -> Bool {
         if let isAllowed = library.isAllowed { return isAllowed }
         guard asking else { return false }
