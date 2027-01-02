@@ -201,6 +201,7 @@ struct LastShotView: View {
                 .background { Ground().clipShape(.capsule) }
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, 16)
         .accessibilityHint("Opens Settings")
     }
