@@ -149,7 +149,7 @@ struct ReasonTests {
         case .feetAreCutOff: box.maxY >= 0.985
         case .isPartlyOut: gaps.contains { $0 < 0.005 }
         case .someoneIsCutOff: box.x < 0.04 || box.maxX > 0.96
-        case .nearTheEdge: gaps.contains { $0 < 0.05 }
+        case .nearTheEdge: gaps.contains { $0 < 0.05 } || move == .tiltDown && gaps[3] < 0.1
         case .littleRoomAbove: box.y < 0.06 && move == .tiltUp
         case .muchRoomAbove: box.y > 0.12 && move == .tiltDown
         case .headIsHigh: box.y < 0.33 && move == .tiltUp

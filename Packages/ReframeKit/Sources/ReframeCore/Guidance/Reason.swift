@@ -82,7 +82,10 @@ extension Reason {
         }
         if move == .tiltDown {
             if suggestion.choices.lacksFeet { return .feetAreCutOff }
-            let isNearTheBottom = !suggestion.choices.isCutOff && 1 - box.maxY < tuning.edgeRoom
+            let strip = suggestion.choices.isWhole ? tuning.groundBelow : tuning.edgeRoom
+            // A group that comes closer needs the room below for its feet first.
+            let isNearTheBottom =
+                !suggestion.choices.isCutOff && (suggestion.choices.isLost || 1 - box.maxY < strip)
             return isNearTheBottom || suggestion.choices.losesFeet ? .nearTheEdge : .muchRoomAbove
         }
         if box.y < tuning.headroom { return box.y < 0.005 ? .isPartlyOut : .littleRoomAbove }

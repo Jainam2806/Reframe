@@ -86,12 +86,7 @@ extension Subject {
 
     /// Heads and feet of everybody are there. A head alone is not a whole person.
     fileprivate func isWhole(pictureRatio: Double) -> Bool {
-        !people.isEmpty
-            && people.allSatisfy { person in
-                person.box.maxY < 0.97
-                    && person.face.map { person.box.height > $0.height * 5.5 }
-                        ?? (person.box.height > person.box.width * pictureRatio * 1.6)
-            }
+        !people.isEmpty && people.allSatisfy { $0.isWhole(pictureRatio: pictureRatio) }
     }
 
     /// The top of the head in the middle of everybody.

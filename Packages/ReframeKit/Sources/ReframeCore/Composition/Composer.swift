@@ -29,6 +29,10 @@ public struct FrameSuggestion: Equatable, Sendable {
     struct Choices: Equatable, Sendable {
         /// A small whole person, who is part of a wider view.
         var isInAView = false
+        /// In the picture from head to toe.
+        var isWhole = false
+        /// Several friends who are all too small to be recognised.
+        var isLost = false
         var isCutOff = false
         var losesFeet = false
         /// And they are not there at this moment, which is no time for a photo.
@@ -64,6 +68,14 @@ public enum Composer {
         public var tallestPerson = 0.82
         /// Below this, a whole person is part of a view, and only their place from left to right matters.
         public var personInAView = 0.42
+        /// Three friends or more are what the photo is about, and smaller than this nobody can tell who they are.
+        public var smallGroup = 0.33...0.4
+        /// The faces of people who stand are smaller than this then. At a table they are larger.
+        public var smallFaces = 0.045
+        /// A group this wide fills the picture, however small everybody is.
+        public var wideGroup = 0.6
+        /// The most empty ground below somebody's feet that aiming down should give.
+        public var groundBelow = 0.1
         /// Once a size or a cut has been judged, it takes this much more to judge the opposite.
         /// Bodies are measured with a tremble, and advice must not tremble along.
         public var stubbornness = 0.12
@@ -152,7 +164,7 @@ public enum Composer {
     ) -> FrameSuggestion {
         var tuning = tuning
         if pictureRatio > 1 { tuning.enlargeFaces() }
-        var size = sizeAdvice(for: subject, side: side, after: previous, tuning: tuning)
+        var size = sizeAdvice(for: subject, side: side, after: previous, pictureRatio: pictureRatio, tuning: tuning)
         if side == .back {
             bringBackFeet(of: subject, after: previous, pictureRatio: pictureRatio, advice: &size, tuning: tuning)
         }
@@ -228,8 +240,10 @@ public enum Composer {
                 return max(min(eyeLine, lowest), top)
             }
             let bottom = 1 - tuning.edgeRoom - below
-            // Someone small keeps their height in the view, as long as head and feet have room.
-            let wanted = size.choices.isInAView ? anchor.y : eyeLine
+            // Someone small keeps their height in the view, as long as head and feet have room. Anybody else who is
+            // whole goes up only until a strip of ground is below them: more of it is worth less than the view above.
+            let onTheGround = size.choices.isWhole ? min(anchor.y, 1 - tuning.groundBelow - below) : 0
+            let wanted = size.choices.isInAView ? anchor.y : max(eyeLine, onTheGround)
             return max(min(wanted, bottom), top)
         case .object:
             let lines = [1.0 / 3, 0.5, 2.0 / 3]
@@ -254,6 +268,7 @@ public enum Composer {
         for subject: Subject,
         side: CameraSide,
         after previous: FrameSuggestion.Choices?,
+        pictureRatio: Double,
         tuning: Tuning
     ) -> SizeAdvice {
         switch subject.kind {
@@ -262,12 +277,20 @@ public enum Composer {
         case .object:
             return fitted(max(subject.box.width, subject.box.height), to: tuning.objectSize, subject, tuning)
         case .people:
+            let last = previous
             let previous = previous ?? FrameSuggestion.Choices()
             let isCutOff = subject.box.maxY >= tuning.cutBelow - (previous.isCutOff ? 0.02 : 0)
             // Nobody can step back from their own arm.
             var advice =
                 side == .front
-                ? SizeAdvice() : peopleAdvice(for: subject, isCutOff: isCutOff, after: previous, tuning: tuning)
+                ? SizeAdvice()
+                : peopleAdvice(
+                    for: subject,
+                    isCutOff: isCutOff,
+                    pictureRatio: pictureRatio,
+                    after: last,
+                    tuning: tuning
+                )
             advice.choices.isCutOff = isCutOff
             let margin = tuning.cutAtTheSide
             let isAtTheEdge = subject.losesPeople(
@@ -286,12 +309,23 @@ public enum Composer {
     private static func peopleAdvice(
         for subject: Subject,
         isCutOff: Bool,
-        after previous: FrameSuggestion.Choices,
+        pictureRatio: Double,
+        after last: FrameSuggestion.Choices?,
         tuning: Tuning
     ) -> SizeAdvice {
+        let previous = last ?? FrameSuggestion.Choices()
         let tallest = subject.people.map(\.box.height).max() ?? subject.box.height
         func wholePerson() -> SizeAdvice {
-            var advice = fitted(tallest, to: 0...tuning.tallestPerson, subject, tuning)
+            // Somebody smaller may sit behind them or be half hidden. Of two who are equally tall, either is as good.
+            let least = tallest * (previous.isWhole ? 0.9 : 0.95)
+            let isWhole = subject.people.contains {
+                $0.box.height >= least && $0.isWhole(pictureRatio: pictureRatio, before: last?.isWhole)
+            }
+            let isLost = isWhole && isLost(subject, tallest: tallest, before: previous.isLost, tuning: tuning)
+            let wanted = isLost ? tuning.smallGroup.upperBound : 0
+            var advice = fitted(tallest, to: wanted...tuning.tallestPerson, subject, tuning)
+            advice.choices.isLost = isLost
+            advice.choices.isWhole = isWhole
             let limit = tuning.personInAView * (previous.isInAView ? 1 + tuning.stubbornness : 1)
             advice.choices.isInAView = tallest < limit
             return advice
@@ -305,6 +339,16 @@ public enum Composer {
             return tallest < face * 2 ? fitted(face, to: tuning.faceHeight, subject, tuning) : wholePerson()
         }
         return fitted(face, to: tuning.faceHeightHalfLength, subject, tuning)
+    }
+
+    /// A group that shows its faces, so small that nobody can be recognised. In front of a temple or a range of
+    /// mountains that stands complete above them, they are small for a reason.
+    private static func isLost(_ group: Subject, tallest: Double, before wasLost: Bool, tuning: Tuning) -> Bool {
+        let slack = wasLost ? 1 + tuning.stubbornness : 1
+        // Once it was said, a look at the view does not take it back.
+        let isTooSmallToSee = group.faceHeight.map { $0 < tuning.smallFaces * slack } ?? wasLost
+        return group.people.count > 2 && isTooSmallToSee && tallest < tuning.smallGroup.lowerBound * slack
+            && group.box.width < tuning.wideGroup * slack && (group.viewTop ?? 0) < (wasLost ? 0.035 : 0.025)
     }
 
     /// The scale that brings a measure into its range and keeps the whole width in the frame.

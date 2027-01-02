@@ -27,11 +27,13 @@ public enum ViewAbove: Codable, Equatable, Sendable {
         guard last > first else { return .nothing }
         func value(_ column: Int, _ row: Int) -> Int { Int(brightness[row * width + column]) }
 
+        var edges: [Int?] = []
         var tops: [(column: Int, row: Int)] = []
         var darker = 0
         var bands = 0
         for column in 0..<width {
             let edge = (1...last).first { abs(value(column, $0 + 1) - value(column, $0 - 1)) > contrast }
+            edges.append(edge)
             guard let edge, edge >= first else { continue }
             tops.append((column, edge))
             let sky = value(column, edge - 1)
@@ -46,7 +48,25 @@ public enum ViewAbove: Codable, Equatable, Sendable {
             bands * 2 < tops.count, !isStraight(tops)
         else { return .nothing }
         // A wire or a bird is higher than the roof and no part of it.
-        return .top(Double(tops.map(\.row).sorted()[tops.count / 20]) / Double(height))
+        let top = tops.map(\.row).sorted()[tops.count / 20]
+        return top * 10 < height && goesOnOutside(edges, top: top, height: height)
+            ? .nothing : .top(Double(top) / Double(height))
+    }
+
+    /// A slope that is highest at the side of the picture, right below its edge, has its top somewhere outside.
+    private static func goesOnOutside(_ edges: [Int?], top: Int, height: Int) -> Bool {
+        let side = edges.count / 10
+        return [edges, edges.reversed()].contains { columns in
+            guard columns.prefix(side).filter({ $0.map { $0 <= top + 2 } ?? false }).count * 2 >= side else {
+                return false
+            }
+            // It rises towards the side without a jump. A tree that stands there ends in one, and says nothing about a
+            // roof, also when its crown is round.
+            return [(2, height / 10), (height / 10, height / 5)].allSatisfy { start, limit in
+                guard let next = columns.first(where: { $0.map { $0 > top + start } ?? true }) else { return true }
+                return next.map { $0 <= top + limit } ?? false
+            }
+        }
     }
 
     /// The edge between a wall and the ceiling, seen from any side. A long flat roof looks the same and is not kept.
