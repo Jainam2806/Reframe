@@ -57,7 +57,7 @@ public final class GuideModel {
     var spokenLine: String? {
         guard isGuiding else { return nil }
         if isTooHot { return "The phone is too warm for advice. Photos still work." }
-        return GuidanceWords.spoken(for: guidance, isCrooked: asksToStraighten) ?? hint
+        return GuidanceWords.spoken(for: guidance, isCrooked: asksToStraighten, wheel: straightening) ?? hint
     }
 
     var explanation: Explanation?

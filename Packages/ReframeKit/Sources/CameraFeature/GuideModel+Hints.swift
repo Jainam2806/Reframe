@@ -37,6 +37,14 @@ extension GuideModel {
         tellAloud("Advice is back", for: .seconds(1.2))
     }
 
+    /// For VoiceOver, after it has said that the photo is right.
+    var spokenHint: String? { isGuiding ? GuidanceWords.spokenBeside(guidance) : nil }
+
+    func sayWho() {
+        let words = peopleInView.map(GuidanceWords.people) ?? "Still looking"
+        tellAloud(words, for: .seconds(1.5))
+    }
+
     /// What to do when nothing is found, for people who have not seen the guidance work yet.
     var hint: String? {
         guard isSearching else { return nil }

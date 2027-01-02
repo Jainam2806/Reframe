@@ -26,7 +26,14 @@ struct GuidanceWordsTests {
 
     @Test("VoiceOver gets a full sentence for every move")
     func spoken() {
-        #expect(Set(Move.allCases.map { GuidanceWords.spoken(for: $0) }).count == Move.allCases.count)
+        for side in [CameraSide.back, .front] {
+            let all = Move.allCases.flatMap { move in
+                [false, true].map { GuidanceWords.spoken(for: move, side: side, isSmall: $0) }
+            }
+            // Turning the phone has no small version.
+            #expect(Set(all).count == all.count - 2)
+        }
+        #expect(GuidanceWords.spoken(for: .turnLeft, isSmall: true) == "Turn the phone a bit to the left")
     }
 
     @Test("whoever is sent backwards is told to look first, and nobody else is")
@@ -69,7 +76,37 @@ struct GuidanceWordsTests {
 
         #expect(GuidanceWords.spoken(for: moving, isCrooked: true) == "Tilt the phone up")
         #expect(GuidanceWords.spoken(for: aligned, isCrooked: true) == "Straighten the phone")
-        #expect(GuidanceWords.spoken(for: aligned, isCrooked: false)?.hasPrefix("Lined up") == true)
+        #expect(
+            GuidanceWords.spoken(for: aligned, isCrooked: true, wheel: .left)
+                == "Turn the phone a little to the left, like a wheel"
+        )
+        #expect(GuidanceWords.spoken(for: aligned, isCrooked: false) == "Lined up. Take the photo.")
         #expect(GuidanceWords.spoken(for: .nothing, isCrooked: false) == nil)
+    }
+
+    @Test("a hint that comes and goes does not start the good news again")
+    func hintBeside() {
+        var aligned = GuidanceState(isAligned: true)
+        let before = GuidanceWords.spoken(for: aligned, isCrooked: false)
+        #expect(GuidanceWords.spokenBeside(aligned) == nil)
+        aligned.hint = .passerBy
+        #expect(GuidanceWords.spoken(for: aligned, isCrooked: false) == before)
+        #expect(GuidanceWords.spokenBeside(aligned)?.contains("Somebody else") == true)
+        aligned.isAligned = false
+        #expect(GuidanceWords.spokenBeside(aligned) == nil)
+    }
+
+    @Test("the last words that VoiceOver said are true")
+    func lastWords() {
+        var lines = SpokenLines()
+        let start = ContinuousClock.now
+        let said = [("Lined up", 0), ("Lined up", 1), ("Turn left", 1.4), ("Lined up", 2.8), ("Lined up", 7)]
+            .map { line, time in lines.isNew(line, at: start + .seconds(time)) }
+        #expect(said == [true, false, true, true, true])
+    }
+
+    @Test("people are counted in words")
+    func people() {
+        #expect([0, 1, 5].map(GuidanceWords.people) == ["Nobody in view", "1 person", "5 people"])
     }
 }

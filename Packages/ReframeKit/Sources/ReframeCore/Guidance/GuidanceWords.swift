@@ -101,32 +101,7 @@ public enum GuidanceWords {
         return state.isStuck ? "Look behind you first, or just shoot" : "Look behind you first"
     }
 
-    /// The same line as a full sentence for VoiceOver, which has no picture to lean on.
-    public static func spoken(for state: GuidanceState, isCrooked: Bool) -> String? {
-        if let advice = state.advice { return spoken(for: advice.move, side: state.side) }
-        if isCrooked { return "Straighten the phone" }
-        if state.isAligned { return "Lined up. Take the photo." + (state.hint.map { " " + spoken(for: $0) } ?? "") }
-        return state.hint.map(spoken(for:)) ?? (state.isHolding ? hold : state.isDecided ? decided : nil)
-    }
-
-    public static func spoken(for move: Move, side: CameraSide = .back) -> String {
-        if side == .front, let direction = direction(of: move) { return "Move the phone \(direction)" }
-        if side == .front, move == .stepBack { return "Hold the phone further away" }
-        return switch move {
-        case .turnLeft: "Turn the phone to the left"
-        case .turnRight: "Turn the phone to the right"
-        case .tiltUp: "Tilt the phone up"
-        case .tiltDown: "Tilt the phone down"
-        case .comeCloser: "Come closer"
-        case .zoomIn: "Zoom in"
-        case .stepBack: "Step back, and look behind you first"
-        case .zoomOut: "Zoom out"
-        case .turnSideways: "Turn the phone sideways"
-        case .turnUpright: "Hold the phone upright"
-        }
-    }
-
-    private static func direction(of move: Move) -> String? {
+    static func direction(of move: Move) -> String? {
         switch move {
         case .turnLeft: "left"
         case .turnRight: "right"

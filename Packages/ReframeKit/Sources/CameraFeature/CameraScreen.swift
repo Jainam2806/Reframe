@@ -236,19 +236,28 @@ private struct SpokenAdvice: ViewModifier {
     let guide: GuideModel
     let isLive: Bool
 
-    /// When each line was last read out.
-    @State private var spoken: [String: ContinuousClock.Instant] = [:]
+    @State private var lines = SpokenLines()
 
-    func body(content: Content) -> some View { content.task(id: guide.spokenLine) { await announce() } }
+    func body(content: Content) -> some View {
+        content
+            .task(id: guide.spokenLine) { await announce() }
+            .task(id: guide.spokenHint) { await announceHint() }
+    }
 
     /// Once it has settled, and without repeating itself for a while.
     private func announce() async {
         guard UIAccessibility.isVoiceOverRunning, let line = guide.spokenLine, isLive else { return }
         if !guide.guidance.isAligned { try? await Task.sleep(for: .seconds(0.6)) }
         guard !Task.isCancelled else { return }
-        if let last = spoken[line], last.duration(to: .now) < .seconds(4) { return }
-        spoken[line] = .now
-        AccessibilityNotification.Announcement(line).post()
+        if lines.isNew(line) { AccessibilityNotification.Announcement(line).post() }
+    }
+
+    /// After "Lined up", so that it does not take the place of it.
+    private func announceHint() async {
+        guard UIAccessibility.isVoiceOverRunning, let hint = guide.spokenHint, isLive else { return }
+        try? await Task.sleep(for: .seconds(2.5))
+        guard !Task.isCancelled else { return }
+        AccessibilityNotification.Announcement(hint).post()
     }
 }
 
