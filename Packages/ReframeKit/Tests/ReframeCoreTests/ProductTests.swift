@@ -97,6 +97,33 @@ struct ProductTests {
         #expect(count > 5)
     }
 
+    @Test(
+        "without macro a small product is zoomed in on, because closer would be blurred",
+        arguments: [nil, true, false]
+    )
+    func noMacro(focusesClose: Bool?) {
+        // Large enough that somebody would normally walk the last bit.
+        let box = FrameRect(centre: .centre, width: 0.45, height: 0.35)
+        func move(atZoom zoom: Double) -> Move? {
+            var engine = GuidanceEngine(product: ProductStyle())
+            var state = GuidanceState(side: .back)
+            for index in 0..<5 {
+                var reading = SceneReading(time: Double(index) / 10, objects: [Subject(object: box)], zoom: zoom)
+                reading.focusesClose = focusesClose
+                state = engine.update(reading)
+            }
+            return state.advice?.move
+        }
+        #expect(move(atZoom: 1) == (focusesClose == false ? .zoomIn : .comeCloser))
+        // At the end of a good zoom there is only walking left.
+        #expect(move(atZoom: 6) == .comeCloser)
+        // A friend is never that close.
+        var people = GuidanceEngine()
+        var reading = SceneReading(time: 0, bodies: [FrameRect(centre: .centre, width: 0.2, height: 0.5)])
+        reading.focusesClose = focusesClose
+        #expect(people.update(reading).advice?.move != .zoomIn)
+    }
+
     @Test("an earring and a full tray get advice too")
     func extremes() {
         for box in [FrameRect(x: 0.45, y: 0.4, width: 0.05, height: 0.04), .full] {

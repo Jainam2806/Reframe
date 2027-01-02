@@ -148,7 +148,8 @@ extension CameraSession {
         relay.setCamera(
             side: device.position == .front ? .front : .back,
             angle: uprightAngle,
-            mainLensFactor: Self.mainLensFactor(of: device)
+            mainLensFactor: Self.mainLensFactor(of: device),
+            focusesClose: Self.focusesClose(device)
         )
     }
 
@@ -156,6 +157,13 @@ extension CameraSession {
         let factor = CGFloat(Self.mainLensFactor(of: device))
         // A failed lock only means the view starts wider than usual, so the camera still opens.
         withLock(on: device) { $0.videoZoomFactor = min(factor, $0.maxAvailableVideoZoomFactor) }
+    }
+
+    /// An ultra wide lens that can focus is what iPhones use for macro photos.
+    static func focusesClose(_ device: AVCaptureDevice) -> Bool {
+        device.constituentDevices.contains {
+            $0.deviceType == .builtInUltraWideCamera && $0.isFocusModeSupported(.continuousAutoFocus)
+        }
     }
 
     static func mainLensFactor(of device: AVCaptureDevice) -> Double {

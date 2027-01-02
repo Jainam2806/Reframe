@@ -223,6 +223,7 @@ Switched off until this list says that it is quick enough.
 
 ## v0.4 Product photos
 
+- [ ] On a friend's iPhone without macro, such as an iPhone 13: a ring hears "Zoom in" and not "Step closer" from an arm's length away, and the photo is sharp. Then hold the phone so near that the ring is blurred: note whether it still says "Now"
 - [ ] A product away from the middle, with the phone upright and sideways: the dot sits on the product
 - [ ] A cup, a shirt and a pair of shoes each get a frame around the whole product and nothing else
 - [ ] Ten different products come out the same size in the grid of a feed

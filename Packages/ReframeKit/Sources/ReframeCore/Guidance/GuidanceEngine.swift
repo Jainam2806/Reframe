@@ -14,6 +14,7 @@ public struct GuidanceEngine: Sendable {
     private var move: Move?
     private var isSmall = false
     private var zoom = 1.0
+    private var focusesClose = true
     private var closeSince: Double?
     private var lastSure = -Double.infinity
     var isAligned = false
@@ -61,6 +62,7 @@ public struct GuidanceEngine: Sendable {
         let scene = aboutTheSubject(resume(with: scene))
         if scene.zoom != zoom { jump.land() }
         zoom = scene.zoom
+        focusesClose = scene.focusesClose ?? true
         guard let result = tracker.update(scene), isLikeTheTarget(result.subject) else {
             return nobody(in: scene, isStraight: isStraight, elevation: elevation)
         }
@@ -231,6 +233,9 @@ public struct GuidanceEngine: Sendable {
             let limits = tuning.zoomOutInstead
             return zoom >= (move == .zoomOut ? limits.lowerBound : limits.upperBound) ? .zoomOut : .stepBack
         }
+        // Step closer to a ring or a plate, and a camera without macro has nothing sharp to show.
+        // Past 5x walking is the smaller evil, because little of the sensor is left.
+        if product != nil, !focusesClose, zoom < 5 { return .zoomIn }
         let limit = move == .zoomIn ? tuning.zoomInstead.upperBound : tuning.zoomInstead.lowerBound
         return scale < limit ? .zoomIn : .comeCloser
     }

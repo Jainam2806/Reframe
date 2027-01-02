@@ -17,6 +17,8 @@ public struct VideoFrame: @unchecked Sendable {
     public let zoom: Double
     /// Stops brighter or darker than the camera would choose, because somebody asked for it.
     public let brightness: Double
+    /// False when a thing that is a hand's width away stays blurred.
+    public let focusesClose: Bool
 
     /// How the raw frame has to be turned for the way the phone is held. The front camera shows a mirror picture.
     public func orientation(for hold: DeviceHold) -> CGImagePropertyOrientation {
@@ -47,6 +49,7 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         var side = CameraSide.back
         var angle = 90.0
         var mainLensFactor = 1.0
+        var focusesClose = true
     }
 
     private struct State {
@@ -88,8 +91,15 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         state.withLock { $0.interval = interval }
     }
 
-    func setCamera(side: CameraSide, angle: Double, mainLensFactor: Double) {
-        state.withLock { $0.camera = Camera(side: side, angle: angle, mainLensFactor: mainLensFactor) }
+    func setCamera(side: CameraSide, angle: Double, mainLensFactor: Double, focusesClose: Bool) {
+        state.withLock {
+            $0.camera = Camera(
+                side: side,
+                angle: angle,
+                mainLensFactor: mainLensFactor,
+                focusesClose: focusesClose
+            )
+        }
     }
 
     func captureOutput(
@@ -126,7 +136,8 @@ final class FrameRelay: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             // What the connection has turned by itself is done. Apple asks for this on every phone.
             angle: SensorMap.angleLeft(of: camera.angle, afterTurning: Double(connection.videoRotationAngle)),
             zoom: factor / camera.mainLensFactor,
-            brightness: device.map { Double($0.exposureTargetBias) } ?? 0
+            brightness: device.map { Double($0.exposureTargetBias) } ?? 0,
+            focusesClose: camera.focusesClose
         )
         for listener in listeners { listener.continuation.yield(frame) }
     }
