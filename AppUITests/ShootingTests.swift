@@ -150,7 +150,7 @@ final class ShootingTests: AppTestCase {
         let picture = viewfinder(in: app)
         XCTAssertTrue(picture.waitForExistence(timeout: 30))
         // Where the person stands.
-        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.6)).doubleTap()
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.6)).doubleTap()
         let button = app.buttons["let-go"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         keepScreenshot(of: app, named: "following")

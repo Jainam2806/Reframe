@@ -12,6 +12,14 @@ extension GuidanceEngine {
         public var goodEnough = 0.085
         /// A light that went on like this goes off a little later.
         public var noLongerGoodEnough = 0.11
+        /// Where people stand well, be it the middle or a third. Most people like the middle best, so which one it is
+        /// stays their choice. Once the light is on they may move a little more.
+        public var betweenTheThirds = 0.3...0.7
+        public var stillBetweenTheThirds = 0.27...0.73
+        /// How far from our own choice they may then be, across, or up in a portrait.
+        public var fineAcross = 0.2
+        /// What is above the heads in a selfie is often why it is taken.
+        public var fineAboveSelfies = 0.17
         /// A move that has started goes on until its error is this small, so the next one starts clean.
         public var finish = 0.018
         /// While walking, only an aim that is off by this much is worth interrupting for.

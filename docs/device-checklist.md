@@ -74,7 +74,10 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] A long row of friends in an upright picture gets "Turn sideways" once
 - [ ] The shutter stays lit while friends jump
 - [ ] A friend who is tiny in front of a mountain is found and goes to one side. Note how far away they still are found.
-- [ ] A friend in the middle of a doorway, an arch or a temple front may stay in the middle. In front of open views they still go to a third.
+- [ ] A friend in the middle of a doorway, an arch or a temple front may stay in the middle, and a little beside that line it says which way. In front of an open view they may stand in the middle or at a third, as they like.
+- [ ] A friend from the waist up with a hand's width of sky above the head: no "Aim up". A friend who sits cross-legged on a rock: no "Aim down"
+- [ ] A friend from the waist up in front of a single tall tower, a statue or a lighthouse: no "Aim down" that cuts off its top
+- [ ] A selfie with a monument beside you: "Now", as long as no face is at the edge
 - [ ] A parent with a toddler, also from behind, are framed together, and a stranger ten steps behind them is not
 - [ ] A face that fills the picture from half a metre: "Very close" comes, and at arm's length with 2x it does not. Measure the distance where it starts
 - [ ] A stranger walking past does not take the advice away from your friend

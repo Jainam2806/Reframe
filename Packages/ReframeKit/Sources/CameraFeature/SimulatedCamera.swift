@@ -175,11 +175,15 @@ public struct SimulatedSceneSource: SceneSource {
     private var later: (faces: [FrameRect], bodies: [FrameRect])?
     private let followed = Followed()
 
+    /// How far the person in the simulator stands from where `SimulatedScene` draws them by itself. In the middle there
+    /// would be nothing to say.
+    public static let aside = 0.32
+
     /// The person in `SimulatedScene`, a little away from the best place.
     public init() {
         self.init(
-            faces: [FrameRect(x: 0.455, y: 0.47, width: 0.06, height: 0.045)],
-            bodies: [FrameRect(x: 0.42, y: 0.46, width: 0.13, height: 0.325)]
+            faces: [FrameRect(x: 0.455 + Self.aside, y: 0.47, width: 0.06, height: 0.045)],
+            bodies: [FrameRect(x: 0.42 + Self.aside, y: 0.46, width: 0.13, height: 0.325)]
         )
     }
 

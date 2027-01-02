@@ -11,7 +11,7 @@ public struct GuidanceEngine: Sendable {
     public let target: FramingTarget?
     var tracker: SubjectTracker
     private var last: FrameSuggestion?
-    private var move: Move?
+    private(set) var move: Move?
     private var isSmall = false
     private var zoom = 1.0
     private var focusesClose = true
@@ -79,7 +79,7 @@ public struct GuidanceEngine: Sendable {
         lookFar(&subject, in: scene, elevation: elevation)
         if target != nil { subject = faces.complete(subject) }
         let suggestion = suggestion(for: subject, in: scene)
-        let isWaiting = isWaitingForGaze(subject, in: scene, with: suggestion)
+        let isWaiting = axis.isWondering || isWaitingForGaze(subject, in: scene, with: suggestion)
         last = suggestion
         room.wait(for: subject, isCut: suggestion.choices.losesPeople, in: scene, tuning: tuning)
 
@@ -90,7 +90,8 @@ public struct GuidanceEngine: Sendable {
         if !isAligned { jump.land() }
         // Only up and down are forgiven, or a phone that moves away would keep the light.
         let counting = isJumping ? errors.filter { !$0.move.isUpOrDown } : errors
-        let isGoodEnough = isGoodEnough(suggestion, of: subject, errors: counting)
+        let side = isJumping && jump.isAside(subject) ? nil : scene.side
+        let isGoodEnough = isGoodEnough(suggestion, of: subject, errors: counting, on: side)
         let error = counting.map(\.size).max() ?? 0
         updateAlignment(
             // Nothing is right while feet are missing.
@@ -100,7 +101,7 @@ public struct GuidanceEngine: Sendable {
             isStraight: isStraight,
             at: scene.time
         )
-        let clear = worthSaying(errors, needsRoom: suggestion.needsRoom, isWaiting: isWaiting, in: scene)
+        let clear = worthSaying(errors, suggestion, about: subject, isWaiting: isWaiting, in: scene)
         var state = GuidanceState(
             subject: subject.box,
             frame: suggestion.frame,
@@ -119,7 +120,10 @@ public struct GuidanceEngine: Sendable {
         let was = axis.isHeld
         let isNow = axis.holds(subject, symmetry: scene.symmetry, tuning: tuning)
         // The middle was only better because of the mirror line.
-        if was, !isNow { last = nil }
+        if was, !isNow {
+            last = nil
+            if move?.isAcross == true { move = nil }
+        }
         return isNow
     }
 
@@ -199,7 +203,8 @@ public struct GuidanceEngine: Sendable {
         // Someone who is walking is not interrupted.
         guard isOffered || turnSince == nil && !isAligned && move?.isSizing != true else { return false }
         let slack = isOffered ? tuning.rowSlack : 0
-        guard scene.hold == .portrait, subject.people.count >= tuning.rowOfPeople,
+        // In front of a temple the height is the reason to hold it upright.
+        guard scene.hold == .portrait, subject.viewTop == nil, subject.people.count >= tuning.rowOfPeople,
             subject.box.width >= tuning.rowWidth - slack,
             let tallest = subject.people.map(\.stature).max(), tallest <= tuning.rowHeight + slack
         else { return false }
@@ -209,7 +214,7 @@ public struct GuidanceEngine: Sendable {
 
     // MARK: - Advice
 
-    fileprivate struct MoveError {
+    struct MoveError {
         let move: Move
         let size: Double
     }
@@ -278,17 +283,18 @@ public struct GuidanceEngine: Sendable {
 extension GuidanceEngine {
     private mutating func worthSaying(
         _ errors: [MoveError],
-        needsRoom: Bool,
+        _ suggestion: FrameSuggestion,
+        about subject: Subject,
         isWaiting: Bool,
         in scene: SceneReading
     ) -> [MoveError] {
         patience.note(isAligned: isAligned, on: scene.side, at: scene.time)
         // Aiming cannot fix a subject that does not fit, and somebody has decided that it does not have to.
-        if needsRoom, patience.accepts(.stepBack) { return [] }
+        if suggestion.needsRoom, patience.accepts(.stepBack) { return [] }
         return errors.filter { error in
             // Not to one side now and to the other in a second.
             if isWaiting, move?.isAcross != true, error.move.isAcross { return false }
-            return !patience.accepts(error.move)
+            return !patience.accepts(error.move) && !isTaste(error, suggestion, of: subject, on: scene.side)
         }
     }
 
@@ -334,30 +340,6 @@ extension GuidanceEngine {
         state.reason = target == nil ? .wideGroup : .likeThePhoto
         state.count(subject)
         return state
-    }
-
-    /// Whether to leave a picture alone in which nobody has been told to move yet.
-    fileprivate func isGoodEnough(_ suggestion: FrameSuggestion, of subject: Subject, errors: [MoveError]) -> Bool {
-        let choices = suggestion.choices
-        // What somebody was told to change is not suddenly right because they did not.
-        guard !patience.isDecided else { return false }
-        guard product == nil, target == nil, move == nil, !choices.losesPeople, !choices.lacksFeet else { return false }
-        // Somebody on the mirror line of a doorway is on it or is not.
-        let across = subject.isOnAxis ? tuning.arrive : tuning.goodEnough
-        let limit = isAligned ? tuning.noLongerGoodEnough / tuning.goodEnough : 1
-        let isNear = errors.allSatisfy { error in
-            switch error.move {
-            case .turnLeft, .turnRight: error.size <= across * limit
-            case .tiltUp, .tiltDown: error.size <= tuning.goodEnough * limit
-            default: error.size <= (isAligned ? tuning.leave : tuning.arrive)
-            }
-        }
-        // Taste ends where something touches the edge.
-        let box = subject.box
-        let edge = tuning.composer.edgeRoom / 2
-        guard isNear, box.y >= edge, subject.viewTop.map({ $0 >= edge }) ?? true else { return false }
-        if subject.kind == .object { return box.x >= edge && box.maxX <= 1 - edge && box.maxY <= 1 - edge }
-        return !subject.leavesHalfOut(margin: tuning.composer.cutAtTheSide.lowerBound, room: tuning.composer.edgeRoom)
     }
 
     fileprivate mutating func updateAlignment(

@@ -53,7 +53,7 @@ struct ReframeApp: App {
             _shooting = State(initialValue: shooting)
         }
 
-        private var picture: some View { StillLookPreview { SimulatedScene() } }
+        private var picture: some View { StillLookPreview { SimulatedScene(aside: SimulatedSceneSource.aside) } }
 
         private static var signingProfile: Data? { Data.simulatedProfile(launchArguments: CommandLine.arguments) }
     #else
