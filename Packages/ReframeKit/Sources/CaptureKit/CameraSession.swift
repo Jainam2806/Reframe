@@ -86,7 +86,7 @@ public actor CameraSession: PhotoCamera {
     public func start() throws(CameraError) {
         if !isConfigured {
             try configure()
-            listenToFocus()
+            if let device = input?.device { settle(on: device) }
             observeSession()
             isConfigured = true
         }

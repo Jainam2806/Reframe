@@ -80,6 +80,9 @@ extension CameraSession {
             : AVCapturePhotoSettings()
         settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
         settings.photoQualityPrioritization = .quality
+        if photoOutput.isContentAwareDistortionCorrectionEnabled {
+            settings.isAutoContentAwareDistortionCorrectionEnabled = true
+        }
         let mode: AVCaptureDevice.FlashMode =
             switch flash {
             case .auto: .auto

@@ -78,11 +78,36 @@ extension CameraSession {
 
     func preparePhotoOutput(for device: AVCaptureDevice) {
         photoOutput.maxPhotoQualityPrioritization = .quality
-        if let size = Self.photoSize(for: device) { photoOutput.maxPhotoDimensions = size }
+        setPhotoSize(for: device)
+        correctWideFaces()
         // Shots are taken from just before the press, may overlap, and finish processing in Photos.
         if photoOutput.isResponsiveCaptureSupported { photoOutput.isResponsiveCaptureEnabled = true }
         if photoOutput.isFastCapturePrioritizationSupported { photoOutput.isFastCapturePrioritizationEnabled = true }
         updateDeferredDelivery()
+    }
+
+    /// Call after every change is through, because a camera may only then have its final format. Most of the time
+    /// nothing is left to do, and then it costs nothing.
+    func settle(on device: AVCaptureDevice) {
+        setPhotoSize(for: device)
+        correctWideFaces()
+        listenToFocus()
+    }
+
+    /// Faces near the edge of a wide photo are pulled apart. This puts them right, as Apple's own app does.
+    private func correctWideFaces() {
+        let isOffered = photoOutput.isContentAwareDistortionCorrectionSupported
+        guard photoOutput.isContentAwareDistortionCorrectionEnabled != isOffered else { return }
+        photoOutput.isContentAwareDistortionCorrectionEnabled = isOffered
+        telemetry.log("wide faces are put right: \(isOffered)")
+    }
+
+    private func setPhotoSize(for device: AVCaptureDevice) {
+        guard let size = Self.photoSize(for: device) else { return }
+        let current = photoOutput.maxPhotoDimensions
+        guard size.width != current.width || size.height != current.height else { return }
+        photoOutput.maxPhotoDimensions = size
+        telemetry.log("photo size \(size.width) x \(size.height)")
     }
 
     /// Photos finishes quick versions later, but only when Reframe may add them.
