@@ -14,6 +14,7 @@ struct SettingsView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(EndReminder.self) private var reminder
     @State private var isAlbumRefused = false
     @State private var diaries: [URL] = []
 
@@ -80,6 +81,7 @@ struct SettingsView: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("opens-until")
                     }
+                    remindRow
                 } footer: {
                     Text(about)
                 }
@@ -119,6 +121,20 @@ struct SettingsView: View {
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.selection, trigger: guide.preferences.showsDebug)
         .onChange(of: guide.preferences.showsDebug) { _, isOn in if !isOn { telemetry.diary?.file.deleteAll() } }
+    }
+
+    @ViewBuilder private var remindRow: some View {
+        switch reminder.loudness {
+        case .quiet:
+            Button("Remind me the evening before") { Task { await reminder.ask() } }
+                .accessibilityIdentifier("remind")
+        case .off:
+            Button("No reminder, because notifications are off") {
+                if let settings = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(settings) }
+            }
+            .accessibilityHint("Opens Settings")
+        case .seen, nil: EmptyView()
+        }
     }
 
     private var about: LocalizedStringKey {

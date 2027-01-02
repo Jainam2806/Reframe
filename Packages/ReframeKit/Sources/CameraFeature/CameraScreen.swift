@@ -12,6 +12,7 @@ public struct CameraScreen<Preview: View>: View {
     private let timer: SelfTimer
     private let quickOpen: QuickOpen
     private let version: AppVersion
+    private let reminder: EndReminder
     private let preview: Preview
 
     @Environment(\.scenePhase) private var scenePhase
@@ -30,6 +31,7 @@ public struct CameraScreen<Preview: View>: View {
         timer: SelfTimer,
         quickOpen: QuickOpen,
         version: AppVersion,
+        reminder: EndReminder,
         @ViewBuilder preview: () -> Preview
     ) {
         self.model = model
@@ -39,6 +41,7 @@ public struct CameraScreen<Preview: View>: View {
         self.timer = timer
         self.quickOpen = quickOpen
         self.version = version
+        self.reminder = reminder
         self.preview = preview()
     }
 
@@ -102,6 +105,7 @@ public struct CameraScreen<Preview: View>: View {
         .modifier(StaysAwake(isNeeded: isInView && scenePhase == .active, guide: guide))
         .modifier(SpokenAdvice(guide: guide, isLive: isLive))
         .modifier(SaysWhenItEnds(version: version, guide: guide, isFree: isFree))
+        .environment(reminder)
         .onChange(of: guide.spokenNotice) { _, notice in
             if let notice { AccessibilityNotification.Announcement(notice.words).post() }
         }
@@ -114,7 +118,9 @@ public struct CameraScreen<Preview: View>: View {
         .problemAlert(shooting: shooting) { perform(.openSettings) }
         .task(id: scenePhase) {
             switch scenePhase {
-            case .active: await model.activate()
+            case .active:
+                await model.activate()
+                await reminder.plan()
             case .background:
                 shooting.leave()
                 await model.deactivate()

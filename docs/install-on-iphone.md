@@ -32,7 +32,7 @@ Both are also in Spotlight and in the Shortcuts app.
 
 ## Every 7 days
 
-A free Apple ID signs an app for 7 days. After that it does not open until it is signed again. Settings in Reframe shows the day, and it reminds you once a day when three days or fewer are left. Your settings stay as long as you use the same Apple ID and leave the bundle ID alone.
+A free Apple ID signs an app for 7 days. After that it does not open until it is signed again. Settings in Reframe shows the day, and it reminds you in the last two days. For days when nobody opens it, a message comes the evening before. It is quiet and waits in Notification Center, until you tap **Remind me the evening before** in Settings. Your settings stay as long as you use the same Apple ID and leave the bundle ID alone.
 
 - **By itself:** turn on auto refresh for Reframe in Sideloadly. Leave the laptop on and the iPhone on the same Wi-Fi, or plug it in. Wi-Fi needs **Sync with this iPhone over Wi-Fi** switched on in iTunes, and Sideloadly only finds an iPhone whose screen is on. So look on day 5 or 6 whether it worked.
 - **By hand:** install the newest `.ipa` again the same way. Do not delete the app first.

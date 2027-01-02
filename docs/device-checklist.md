@@ -32,6 +32,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] Leave the app and return: the green camera light goes off, then the picture comes back
 - [ ] Put the phone in a pocket with Reframe open: the screen goes dark within about four minutes, or as long as Auto-Lock allows after that
 - [ ] Take a FaceTime or WhatsApp video call: Reframe says the camera is busy, then recovers
+- [ ] The evening before the seven days end, a quiet message waits in Notification Center. After **Remind me the evening before** in Settings it shows up at once. After a renewal and one look at Reframe the old one is gone
 
 ## v0.1 Guided camera
 
