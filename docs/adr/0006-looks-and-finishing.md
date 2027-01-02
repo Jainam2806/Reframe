@@ -14,6 +14,7 @@ v0.3 adds film looks, borders, a date stamp and shapes for posting. The plan exp
 - **Every size is a share of the photo.** That is what makes the small live picture and the large file match. A test on a Mac compares both.
 - **The original is saved first and stays.** The finished version is added as an edit, so "Revert" in Photos takes the look off. If Photos refuses that, it gets both as two photos.
 - **The date is drawn with seven segments**, like the cameras that burned it into the film. No font has to be shipped.
+- **The focus follows whoever was tapped.** People move after a tap, because Reframe asks them to. iOS 27 keeps the tapped subject sharp by itself, as long as [an output listens](https://developer.apple.com/documentation/avfoundation/avcapturedevice/iscontinuousautofocustrackingenabled). Where a camera cannot do that, it focuses once, and looks after itself again one second after the system says that the picture has changed. Either way a tap is over at the latest eight seconds after the last touch, and holding locks for good.
 - **A cut goes around the person.** The guidance knows who the photo is about, so 9:16 never cuts them in half when it can be avoided.
 
 ## Consequences

@@ -16,6 +16,8 @@ extension CameraSession {
         session.addOutput(photoOutput)
         preparePhotoOutput(for: device)
         addFrameOutput()
+        addFocusOutput()
+        listenToFocus()
     }
 
     /// Small frames for the guidance. Without them the camera still takes photos, so a refusal is no error.
