@@ -22,6 +22,8 @@ public actor CameraSession: PhotoCamera {
     var input: AVCaptureDeviceInput?
     let photoOutput = AVCapturePhotoOutput()
     let frameOutput = AVCaptureVideoDataOutput()
+    let focusOutput = AVCaptureMetadataOutput()
+    let focusListener = FocusListener()
     let frameQueue = DispatchQueue(label: "reframe.frames", qos: .userInitiated)
     nonisolated let relay: FrameRelay
     let telemetry: Telemetry
@@ -35,7 +37,7 @@ public actor CameraSession: PhotoCamera {
     var waitingForShots: [CheckedContinuation<Void, Never>] = []
     var focusReset: Task<Void, Never>?
     var isFocusLocked = false
-    private var observers: NotificationTokens?
+    private var observers: [NotificationTokens] = []
     private var lensStatus: NSKeyValueObservation?
 
     /// Whether the app wants a picture now. The system can report errors after a stop.
@@ -84,6 +86,7 @@ public actor CameraSession: PhotoCamera {
     public func start() throws(CameraError) {
         if !isConfigured {
             try configure()
+            listenToFocus()
             observeSession()
             isConfigured = true
         }
@@ -120,7 +123,7 @@ public actor CameraSession: PhotoCamera {
 
     /// Registers before the session starts, so nothing it reports is missed.
     private func observeSession() {
-        observers = NotificationTokens(
+        let sessionNews = NotificationTokens(
             object: session,
             [
                 AVCaptureSession.wasInterruptedNotification: { [weak self] note in
@@ -137,6 +140,15 @@ public actor CameraSession: PhotoCamera {
                 },
             ]
         )
+        let movement = NotificationTokens(
+            object: nil,
+            [
+                AVCaptureDevice.subjectAreaDidChangeNotification: { [weak self] _ in
+                    Task { await self?.pictureHasMoved() }
+                }
+            ]
+        )
+        observers = [sessionNews, movement]
     }
 
     /// Looks once after each start whether the back lens is clean. More often would cost battery.
@@ -206,7 +218,7 @@ public actor CameraSession: PhotoCamera {
 private final class NotificationTokens: @unchecked Sendable {
     private let tokens: [any NSObjectProtocol]
 
-    init(object: AnyObject, _ handlers: [Notification.Name: @Sendable (Notification) -> Void]) {
+    init(object: AnyObject?, _ handlers: [Notification.Name: @Sendable (Notification) -> Void]) {
         tokens = handlers.map { name, handler in
             NotificationCenter.default.addObserver(forName: name, object: object, queue: nil, using: handler)
         }

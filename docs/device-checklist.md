@@ -108,6 +108,9 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The small selfie that flies to its corner is upright, in all four holds
 - [ ] Take a photo with a look, swipe to Natural and press again at once, then the other way round: all of them arrive
 - [ ] Tapping focuses there, and holding keeps focus and brightness locked
+- [ ] Open the app and tap nothing: advice appears within two seconds, and the shutter works. The log says "focus can follow: true"
+- [ ] Tap a friend three steps away, walk two steps closer and take the photo within five seconds, also with the long lens: the eyes are sharp
+- [ ] Tap a friend and turn the phone as told: the brightness does not jump
 - [ ] Pinching zooms smoothly
 - [ ] Leave the app right after a photo: the photo still arrives
 - [ ] Take a call while zoomed in: the number on the zoom button is still right afterwards
