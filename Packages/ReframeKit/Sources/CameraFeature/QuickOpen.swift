@@ -60,7 +60,7 @@ extension ShootingModel {
     /// Call when the app is back, before the camera is told anything.
     ///
     /// Whoever asks for the camera with a button, or comes back after a while, gets the plain one: people, the main
-    /// camera, no timer and nothing locked.
+    /// camera, no timer, nothing locked and no flash that was meant for one moment.
     func comeBack(
         to guide: GuideModel,
         timer: SelfTimer,
@@ -76,6 +76,7 @@ extension ShootingModel {
         guide.startFresh()
         timer.startFresh()
         forgetSettings()
+        restoreFlash(from: guide)
         // A button says which camera it means.
         needsMainCamera = isLongAgo && quickOpen.wish(at: time) == nil
     }

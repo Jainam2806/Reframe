@@ -67,16 +67,6 @@ struct FlashButton: View {
     }
 }
 
-extension FlashSetting {
-    var words: String {
-        switch self {
-        case .auto: "Flash automatic"
-        case .on: "Flash on"
-        case .off: "Flash off"
-        }
-    }
-}
-
 /// One button for each lens. The one in use shows the exact zoom.
 struct LensRow: View {
     let shooting: ShootingModel

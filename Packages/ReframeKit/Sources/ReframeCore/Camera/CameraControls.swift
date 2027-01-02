@@ -3,13 +3,14 @@ public enum CameraSide: String, Codable, Hashable, Sendable {
 }
 
 public enum FlashSetting: String, CaseIterable, Sendable {
-    case auto, on, off
+    case auto, off, on
 
+    /// Off comes first. People look for it in a dark restaurant, and must not flash the table on the way there.
     public var next: FlashSetting {
         switch self {
-        case .auto: .on
-        case .on: .off
-        case .off: .auto
+        case .auto: .off
+        case .off: .on
+        case .on: .auto
         }
     }
 }

@@ -117,11 +117,11 @@ struct PhotoOutboxTests {
 
 @Suite("Camera controls")
 struct CameraControlTests {
-    @Test("flash steps through auto, on and off")
+    @Test("flash steps through auto, off and on")
     func flash() {
-        #expect(FlashSetting.auto.next == .on)
-        #expect(FlashSetting.on.next == .off)
-        #expect(FlashSetting.off.next == .auto)
+        #expect(FlashSetting.auto.next == .off)
+        #expect(FlashSetting.off.next == .on)
+        #expect(FlashSetting.on.next == .auto)
     }
 
     @Test("a tap reaches the right corner of the sensor")

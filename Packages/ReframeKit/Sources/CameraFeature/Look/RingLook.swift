@@ -116,10 +116,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             IconButton(title: "Settings", symbol: "gearshape", hold: guide.hold) { isShowingSettings = true }
                 .accessibilityIdentifier("settings")
             if shooting.abilities.hasFlash {
-                FlashButton(flash: shooting.flash, hold: guide.hold) {
-                    shooting.flash = shooting.flash.next
-                    guide.tell(shooting.flash.words)
-                }
+                FlashButton(flash: shooting.flash, hold: guide.hold) { shooting.stepFlash(guide) }
             }
             TimerButton(setting: timer.setting, hold: guide.hold) {
                 timer.cancel()

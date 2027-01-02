@@ -97,7 +97,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] With almost no free space, a photo still ends up in Photos or Reframe says that it could not
 - [ ] The shutter feels instant (target 200 ms), also for five quick presses
 - [ ] The saved photo shows what the view showed, at every zoom
-- [ ] Flash on, off and automatic all do what they say
+- [ ] Flash on, off and automatic all do what they say. One tap switches it off, and it is still off the next day
 - [ ] The volume buttons and Camera Control take a photo
 - [ ] A light press on Camera Control offers zoom, brightness and the looks. Each one moves the picture and the buttons on the screen, with both cameras, and picking on the screen moves Camera Control
 - [ ] A friend who closes their eyes in the photo: "Someone blinked" shows within two seconds

@@ -31,7 +31,7 @@ public final class ShootingModel {
             if isCovered != oldValue { Task { await camera.enableDial(isOn) } }
         }
     }
-    public var flash: FlashSetting = .auto
+    public internal(set) var flash: FlashSetting = .auto
     /// Goes up when a button or Siri opened the camera, so sheets make way for it.
     var quickOpens = 0
     /// Goes up with every press of the shutter, so the picture can blink.
