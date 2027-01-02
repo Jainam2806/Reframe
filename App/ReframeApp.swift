@@ -18,7 +18,10 @@ struct ReframeApp: App {
     @State private var tips: TipModel
     @State private var timer = SelfTimer(voice: Voice())
     private let quickOpen = QuickOpen.shared
-    private let version = AppVersion(infoDictionary: Bundle.main.infoDictionary, profile: ReframeApp.signingProfile)
+    private let version = ReframeApp.version
+    @State private var reminder = EndReminder(version: ReframeApp.version, giver: EndNotice())
+
+    private static let version = AppVersion(infoDictionary: Bundle.main.infoDictionary, profile: signingProfile)
 
     #if targetEnvironment(simulator)
         // The simulator has no camera, so it runs the same screens on a drawn scene.
@@ -112,7 +115,8 @@ struct ReframeApp: App {
                 tips: tips,
                 timer: timer,
                 quickOpen: quickOpen,
-                version: version
+                version: version,
+                reminder: reminder
             ) {
                 picture
             }

@@ -42,7 +42,7 @@ struct AppVersionTests {
         #expect(AppVersion(infoDictionary: nil).opensUntil == nil)
     }
 
-    @Test("reminds in the last three days, and never before or after")
+    @Test("reminds in the last two days, and never before or after")
     func reminder() throws {
         let end = try Date("2027-01-11T09:30:00Z", strategy: .iso8601)
         let version = AppVersion(number: "1", build: "1", opensUntil: end)
@@ -52,9 +52,9 @@ struct AppVersionTests {
         func reminder(_ hoursLeft: Double) -> String? {
             version.reminder(at: end.addingTimeInterval(-hoursLeft * 3_600), calendar: calendar)
         }
-        #expect(reminder(80) == nil)
+        #expect(reminder(50) == nil)
         // It ends on Monday at three in the afternoon there.
-        #expect(reminder(60) == "Install Reframe again before Monday")
+        #expect(reminder(47) == "Install Reframe again before Monday")
         #expect(reminder(40) == "Install Reframe again before Monday")
         #expect(reminder(38) == "Install Reframe again today")
         #expect(reminder(1) == "Install Reframe again today")
@@ -62,5 +62,18 @@ struct AppVersionTests {
         #expect(version.end(after: end.addingTimeInterval(-1)) == end)
         #expect(version.end(after: end) == nil)
         #expect(AppVersion(number: "1", build: "1").reminder(at: end) == nil)
+    }
+
+    @Test("people who do not open the app are reminded the evening before")
+    func evening() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Kolkata"))
+        func date(_ text: String) throws -> Date { try Date(text, strategy: .iso8601) }
+        // Two in the night on Monday there.
+        let version = AppVersion(number: "1", build: "1", opensUntil: try date("2027-01-10T20:30:00Z"))
+        let evening = try date("2027-01-10T12:30:00Z")
+        #expect(version.eveningBefore(after: try date("2027-01-04T08:00:00Z"), calendar: calendar) == evening)
+        #expect(version.eveningBefore(after: evening, calendar: calendar) == nil)
+        #expect(AppVersion(number: "1", build: "1").eveningBefore(after: evening, calendar: calendar) == nil)
     }
 }

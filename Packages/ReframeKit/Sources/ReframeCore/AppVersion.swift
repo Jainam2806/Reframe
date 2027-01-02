@@ -29,7 +29,7 @@ public struct AppVersion: Equatable, Sendable {
 
     /// What to say in the last days, for people who are far from the computer and those who forget. Nil before that.
     public func reminder(at now: Date, calendar: Calendar = .current) -> String? {
-        guard let opensUntil = end(after: now), opensUntil < now.addingTimeInterval(3 * 86_400) else { return nil }
+        guard let opensUntil = end(after: now), opensUntil < now.addingTimeInterval(2 * 86_400) else { return nil }
         // It may end in the night, so the day before is the last one that is safe.
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
         if opensUntil < calendar.startOfDay(for: tomorrow).addingTimeInterval(86_400) {
@@ -40,6 +40,16 @@ public struct AppVersion: Equatable, Sendable {
         english.locale = Locale(identifier: "en_US_POSIX")
         let day = english.weekdaySymbols[calendar.component(.weekday, from: opensUntil) - 1]
         return "Install Reframe again before \(day)"
+    }
+
+    /// When to remind people who do not open the app: the evening before the last day. Nil once that has passed,
+    /// because the app is open then and says it itself.
+    public func eveningBefore(after now: Date, calendar: Calendar = .current) -> Date? {
+        guard let end = end(after: now),
+            let dayBefore = calendar.date(byAdding: .day, value: -1, to: end),
+            let evening = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: dayBefore)
+        else { return nil }
+        return evening > now ? evening : nil
     }
 
     /// The profile is signed, and the list of values stands in the middle of it as plain text.

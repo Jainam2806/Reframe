@@ -147,6 +147,9 @@ final class LaunchTests: AppTestCase {
         let end = app.descendants(matching: .any)["opens-until"]
         if !end.exists { app.collectionViews.firstMatch.swipeUp() }
         XCTAssertTrue(end.waitForExistence(timeout: 5))
+        let remind = app.buttons["remind"]
+        if !remind.waitForExistence(timeout: 3) { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(remind.waitForExistence(timeout: 5))
         if !app.buttons["share-log"].exists { version.press(forDuration: 1.2) }
         app.collectionViews.firstMatch.swipeUp()
         XCTAssertTrue(app.buttons["share-log"].waitForExistence(timeout: 10))
