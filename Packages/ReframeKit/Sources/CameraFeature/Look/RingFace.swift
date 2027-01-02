@@ -10,6 +10,8 @@ struct RingFace: View {
     /// Goes up when the shot lines up, which plays the moment.
     var lineUps = 0
     var showsMarks = true
+    /// The share of the timer that is left. The ring is a clock then, and not a guide.
+    var timeLeft: Double?
 
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,10 +20,10 @@ struct RingFace: View {
     private static let button: CGFloat = 94
 
     var body: some View {
-        let gauge = RingGauge(state: state)
+        let gauge = timeLeft.map(RingGauge.init(timeLeft:)) ?? RingGauge(state: state)
         ZStack {
             halo
-            if showsMarks { marks(gauge) }
+            if showsMarks || timeLeft != nil { marks(gauge) }
             face
             glyph
         }
@@ -33,11 +35,17 @@ struct RingFace: View {
     /// The marks, and what they do in the moment everything is right: they snap inward and send one ring out.
     private func marks(_ gauge: RingGauge) -> some View {
         ZStack {
-            RingMarks(fill: gauge.fill, heading: gauge.heading, turn: turn)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: gauge.fill)
-                // A new direction fades in. Sweeping there would point at everything in between.
-                .id(gauge.heading)
-                .transition(.opacity)
+            // The signal colour is about the framing alone, so the time is in ink.
+            RingMarks(
+                fill: gauge.fill,
+                heading: gauge.heading,
+                turn: turn,
+                lit: timeLeft == nil ? palette.signal : palette.ink
+            )
+            .animation(reduceMotion ? nil : .smooth(duration: timeLeft == nil ? 0.18 : 0.3), value: gauge.fill)
+            // A new direction fades in. Sweeping there would point at everything in between.
+            .id(Meaning(heading: gauge.heading, isClock: timeLeft != nil))
+            .transition(.opacity)
         }
         .keyframeAnimator(initialValue: LockMotion(), trigger: lineUps) { [reduceMotion, palette] ring, motion in
             ring
@@ -112,7 +120,13 @@ extension Move {
     }
 }
 
-/// The one place where guidance is allowed to bounce.
+/// What the lit marks stand for. Another meaning is another ring.
+private struct Meaning: Hashable {
+    let heading: Double?
+    let isClock: Bool
+}
+
+/// The one place where guidance is allowed to bounce, together with the word.
 private struct LockMotion {
     /// How far the marks move inward, as a share of the ring.
     var push = 0.0
@@ -125,6 +139,7 @@ private struct RingMarks: View, @MainActor Animatable {
     var fill: Double
     let heading: Double?
     let turn: Double
+    let lit: Tint
 
     @Environment(\.palette) private var palette
     @Environment(\.colorSchemeContrast) private var contrast
@@ -150,7 +165,7 @@ private struct RingMarks: View, @MainActor Animatable {
                 let style = StrokeStyle(lineWidth: 3, lineCap: .round)
                 let unlit = Color(palette.ink).opacity((contrast == .increased ? 0.5 : 0.28) * (1 - strength))
                 context.stroke(placed, with: .color(unlit), style: style)
-                context.stroke(placed, with: .color(Color(palette.signal).opacity(strength)), style: style)
+                context.stroke(placed, with: .color(Color(lit).opacity(strength)), style: style)
             }
         }
         .accessibilityHidden(true)

@@ -6,10 +6,13 @@ struct ShutterRing: View {
     let guide: GuideModel
     let shotCount: Int
     let isCounting: Bool
+    /// The share of the timer that is left.
+    let timeLeft: Double?
     let isEnabled: Bool
     let action: @MainActor () -> Void
 
-    private var state: GuidanceState { guide.shownGuidance }
+    /// While the timer runs nobody is guided. Whoever pressed is on the way to the others.
+    private var state: GuidanceState { isCounting ? .nothing : guide.shownGuidance }
 
     var body: some View {
         let gauge = RingGauge(state: state)
@@ -19,17 +22,19 @@ struct ShutterRing: View {
                 symbol: symbol,
                 turn: guide.hold.contentRotation,
                 lineUps: guide.lineUps,
-                showsMarks: guide.isGuiding
+                showsMarks: guide.isGuiding,
+                timeLeft: timeLeft
             )
             .contentShape(.circle)
         }
         .buttonStyle(ShutterPress())
         .disabled(!isEnabled)
-        .sensoryFeedback(.impact(weight: .medium, intensity: 0.9), trigger: guide.lineUps)
+        .sensoryFeedback(trigger: guide.lineUps) { _, _ in isCounting ? nil : .impact(weight: .medium, intensity: 0.9) }
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.7), trigger: shotCount)
-        // Light ticks while getting closer, for eyes that are on the subject. None on the way back.
+        // Ticks that grow while getting closer, for eyes that are on the subject. None on the way back.
         .sensoryFeedback(trigger: Int(gauge.fill * 5)) { old, new in
-            new > old && state.advice != nil && old > 0 ? .selection : nil
+            new > old && state.advice != nil
+                ? .impact(flexibility: .soft, intensity: 0.3 + 0.6 * gauge.fill) : nil
         }
         .accessibilityLabel(isCounting ? "Stop the timer" : "Take photo")
         .accessibilityValue(guide.spokenLine ?? "")

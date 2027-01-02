@@ -52,6 +52,22 @@ struct AdviceWords: View {
     }
 }
 
+/// "Now" is the word everybody waits for, so it comes larger, in the same moment as the marks snap in.
+struct Lands: ViewModifier {
+    let caption: String?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let isNow = caption == GuidanceWords.aligned
+        content
+            .fontWidth(isNow || caption == GuidanceWords.hold ? .expanded : nil)
+            // Only drawn larger. A larger font would push the shutter away at the worst moment.
+            .scaleEffect(isNow ? 1.3 : 1)
+            .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.25), value: isNow)
+    }
+}
+
 /// Shows that the silence is meant, and ends it.
 private struct QuietButton: View {
     let action: () -> Void
