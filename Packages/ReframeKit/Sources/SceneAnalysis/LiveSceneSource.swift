@@ -63,6 +63,7 @@ public final class LiveSceneSource: SceneSource {
                     guard rest.isDue(at: frame.time, isPhoneStill: isStill.withLock { $0 }) else { continue }
                     var reading = await read(frame, orientation: orientation, pace: &pace)
                     reading.zoom = frame.zoom
+                    reading.focusesClose = frame.focusesClose
                     reading.hold = hold
                     if frame.brightness < 0 { reading.light = nil }
                     if let isOutdoors = reading.isOutdoors, isOutdoors != wasOutdoors {

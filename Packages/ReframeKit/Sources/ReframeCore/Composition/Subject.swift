@@ -154,6 +154,8 @@ public struct SceneReading: Codable, Equatable, Sendable {
     public var mergers: [Merger.Finding]?
     /// The zoom this frame was taken with, 1 for the main lens.
     public var zoom: Double
+    /// False when the camera cannot focus on something a hand's width away. Nil when nobody knows.
+    public var focusesClose: Bool?
     /// How the phone was held for this frame, if the source knows.
     public var hold: DeviceHold?
 
