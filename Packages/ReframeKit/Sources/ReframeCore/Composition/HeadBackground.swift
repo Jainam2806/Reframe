@@ -112,13 +112,18 @@ private struct GreyPicture {
             guard let start = line.first, let end = line.last, end - start <= max(3, head.width * 2 / 3) else {
                 continue
             }
-            // In a forest, in front of boards or a curtain, the next one waits a step further. It may be fainter.
+            // In a forest, in front of boards or a curtain, the next one waits a step further. It may be fainter, but
+            // not as faint as a wire far behind a dark post.
+            let clear = [88, 66, 44].first { contrast in
+                line.contains { goesUp(from: $0, rows: rows, reach: reach, isDark: isDark, contrast) }
+            }
+            let fainter = max(Self.contrast / 2, (clear ?? 0) / 3)
             let around = max(reach + 1, left - 2 * head.width)...min(width - reach - 2, right + 2 * head.width)
             let next = around.filter { column in
                 guard column < start - 2 || column > end + 2 else { return false }
                 // Folds that are as far apart as the reach would hide each other.
                 return [reach, max(2, reach * 2 / 3)].contains {
-                    goesUp(from: column, rows: rows, reach: $0, isDark: isDark, Self.contrast / 2)
+                    goesUp(from: column, rows: rows, reach: $0, isDark: isDark, fainter)
                 }
             }
             guard next.count < 3 else { return nil }
