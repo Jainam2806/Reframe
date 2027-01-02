@@ -64,6 +64,7 @@ public final class LiveSceneSource: SceneSource {
                     var reading = await read(frame, orientation: orientation, pace: &pace)
                     reading.zoom = frame.zoom
                     reading.hold = hold
+                    if frame.brightness < 0 { reading.light = nil }
                     if let isOutdoors = reading.isOutdoors, isOutdoors != wasOutdoors {
                         wasOutdoors = isOutdoors
                         telemetry.log("outdoors: \(isOutdoors)")

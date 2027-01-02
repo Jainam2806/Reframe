@@ -99,11 +99,15 @@ public struct LightFacts: Equatable, Sendable {
         }
     }
 
+    /// The camera brightens a dark place as much as it can. What is still darker than this has too little light, also
+    /// to find anybody in it.
+    public static let dark = 0.16
+
     /// A tip that needs no second opinion.
     ///
     /// A dark face in front of something bright is not one of them: in front of snow, dark skin in the best light
     /// measures the same as fair skin in the shade. Only looking at the picture can tell them apart.
-    public var certainTip: PhotoTip? { overall < 0.16 ? .tooDark : nil }
+    public var certainTip: PhotoTip? { overall < Self.dark ? .tooDark : nil }
 
     /// The same facts in words, for the language model.
     public var words: String {

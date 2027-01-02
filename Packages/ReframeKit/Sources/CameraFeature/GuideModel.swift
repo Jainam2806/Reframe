@@ -63,14 +63,6 @@ public final class GuideModel {
     var explanation: Explanation?
     @ObservationIgnored var explanationEnd: Task<Void, Never>?
 
-    /// What to do when nothing is found, for people who have not seen the guidance work yet.
-    var hint: String? {
-        guard isSearching else { return nil }
-        if let copyHint, !preferences.isShootingProducts { return copyHint }
-        if preferences.isShootingProducts { return preferences.hasLinedUp ? nil : "Point at a product" }
-        return preferences.hasLinedUp ? GuidanceWords.nothingToSay : "Point at a person or a view"
-    }
-
     /// True after a while with nothing to guide.
     private(set) var isSearching = false
     @ObservationIgnored private var nothingSince: ContinuousClock.Instant?
@@ -122,6 +114,7 @@ public final class GuideModel {
     @ObservationIgnored var lastUse = ContinuousClock.now
     /// The phone is too hot to look at the picture.
     private(set) var isTooHot = false
+    var isDark = false
     private var lastLineUp: ContinuousClock.Instant?
     @ObservationIgnored private var noticeEnd: Task<Void, Never>?
     /// The last words about a look since the app was opened.
@@ -188,6 +181,7 @@ public final class GuideModel {
             // A picture from before the phone was turned would put everything in the wrong place.
             if let seen = reading.hold, seen != hold { continue }
             if zoom != reading.zoom { zoom = reading.zoom }
+            note(light: reading.light, side: reading.side)
             if await changeWhatToLookFor() { continue }
             engine.diary = preferences.showsDebug ? telemetry.diary : nil
             let next = engine.update(reading, isStraight: !asksToStraighten, elevation: elevation)

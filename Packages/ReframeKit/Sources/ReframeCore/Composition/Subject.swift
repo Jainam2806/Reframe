@@ -138,6 +138,9 @@ public struct SceneReading: Codable, Equatable, Sendable {
     public var skyline: Skyline?
     /// Nil in the frames where nobody looked.
     public var isOutdoors: Bool?
+    /// How bright the picture is on average, 0 to 1, when nobody is in it. Nil in the frames where nobody looked, and
+    /// when somebody made it darker on purpose.
+    public var light: Double?
     /// What seems to grow out of heads. Nil in the frames where nobody looked.
     public var mergers: [Merger.Finding]?
     /// The zoom this frame was taken with, 1 for the main lens.

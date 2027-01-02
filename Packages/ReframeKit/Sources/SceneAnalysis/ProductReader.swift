@@ -112,18 +112,26 @@ enum SmallPicture {
     }
 
     /// What a view is made of: a horizon, or mountains under a plain sky.
-    static func farAway(
-        in pixels: CVPixelBuffer,
-        orientation: CGImagePropertyOrientation
-    ) -> (horizons: [HorizonLine], skyline: Skyline?)? {
+    static func farAway(in pixels: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> FarAway? {
         let size = size(isLandscape: isLandscape(pixels, orientation: orientation))
-        guard let grey = brightness(of: pixels, orientation: orientation, size: size) else { return nil }
+        guard let grey = brightness(of: pixels, orientation: orientation, size: size), !grey.isEmpty else { return nil }
         var skyline = Skyline.find(brightness: grey, width: size.width, height: size.height)
         if let end = skyline?.row {
             let colours = dots(of: pixels, orientation: orientation, size: size, format: .RGBA8)
             skyline?.isBlue = Skyline.isBlue(colours: colours ?? [], width: size.width, above: end)
         }
-        return (HorizonLine.find(brightness: grey, width: size.width, height: size.height), skyline)
+        return FarAway(
+            horizons: HorizonLine.find(brightness: grey, width: size.width, height: size.height),
+            skyline: skyline,
+            light: Double(grey.reduce(0) { $0 + Int($1) }) / Double(grey.count) / 255
+        )
+    }
+
+    struct FarAway {
+        let horizons: [HorizonLine]
+        let skyline: Skyline?
+        /// How bright it is on average, 0 to 1.
+        let light: Double
     }
 
     /// What seems to grow out of somebody's head, and the top of what stands complete above everybody.
