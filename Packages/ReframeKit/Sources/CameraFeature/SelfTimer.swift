@@ -134,6 +134,12 @@ public final class SelfTimer {
     }
 }
 
+/// A press that gets its photo a little later. After two seconds the phone may point at the ground.
+struct WaitingPress {
+    var time = ContinuousClock.now
+    let shoot: @MainActor () -> Void
+}
+
 extension ShootingModel {
     /// - Parameters:
     ///   - isPosed: Nobody waits for a certain moment, so three photos of a group are better than one.
@@ -155,6 +161,15 @@ extension ShootingModel {
         await shoot(as: guide.finish(), watchesEyes: guide.watchesEyes, moment: moment, tell: tell)
     }
 
+    /// Whether a press gets a photo, now or as soon as one of those before it is done.
+    var hearsPresses: Bool { canShoot || !isSwitching && waitingPress == nil }
+
+    func takeWaitingPress() {
+        guard let press = waitingPress, canShoot else { return }
+        waitingPress = nil
+        if press.time.duration(to: .now) < .seconds(2) { press.shoot() }
+    }
+
     /// The shutter, the volume buttons, the Camera Control and VoiceOver all end here.
     func press(_ timer: SelfTimer, guide: GuideModel) {
         guide.lastUse = .now
@@ -163,9 +178,16 @@ extension ShootingModel {
             return
         }
         guard timer.setting != .off || timer.isRunning else {
+            // Nobody presses for nothing. A photo that comes half a second late is better than none.
+            guard canShoot || isSwitching else {
+                // It stands for a photo and not for the button, which may start the timer by then.
+                waitingPress = waitingPress ?? WaitingPress { [weak self] in Task { await self?.shoot(for: guide) } }
+                return
+            }
             Task { await shoot(for: guide) }
             return
         }
+        waitingPress = nil
         if timer.setting == .long { guide.learn(.groupTimer) }
         timer.press(
             SelfTimer.Job {

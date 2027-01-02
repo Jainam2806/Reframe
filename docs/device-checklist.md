@@ -96,7 +96,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] "Reframe" a photo without a look and compare its sharpness with the original in Photos. It is made from the quick version
 - [ ] Swiping back and forth between Natural and another look does not make the picture stutter
 - [ ] With almost no free space, a photo still ends up in Photos or Reframe says that it could not
-- [ ] The shutter feels instant (target 200 ms), also for five quick presses
+- [ ] The shutter feels instant (target 200 ms). Five quick presses give five photos, with a look too
 - [ ] The saved photo shows what the view showed, at every zoom
 - [ ] Flash on, off and automatic all do what they say. One tap switches it off, and it is still off the next day
 - [ ] The volume buttons and Camera Control take a photo

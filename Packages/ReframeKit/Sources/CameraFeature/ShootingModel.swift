@@ -18,6 +18,7 @@ public final class ShootingModel {
             // Nor should the Camera Control change what nobody sees.
             let isOn = !isCovered
             if isCovered != oldValue { Task { await camera.enableDial(isOn) } }
+            if isCovered { waitingPress = nil }
         }
     }
     public internal(set) var flash: FlashSetting = .auto
@@ -57,7 +58,9 @@ public final class ShootingModel {
     let finisher: (any PhotoFinishing)?
     let eyes: (any EyeReader)?
     let beginWork: @MainActor () -> @MainActor () -> Void
-    var inFlight = 0
+    var inFlight = 0 { didSet { takeWaitingPress() } }
+    /// One press that came while the camera had its hands full.
+    var waitingPress: WaitingPress?
     private var focusCount = 0
     private var pinchStart: Double?
     private var brightnessStart: Double?
@@ -321,6 +324,7 @@ public final class ShootingModel {
         guard !isSwitching else { return }
         isSwitching = true
         defer { isSwitching = false }
+        waitingPress = nil
         focus = nil
         brightness = 0
         // Or an old lock would be back together with this camera.
