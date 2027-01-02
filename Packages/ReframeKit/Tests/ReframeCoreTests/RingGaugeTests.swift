@@ -6,6 +6,16 @@ import Testing
 struct RingGaugeTests {
     private func lit(_ gauge: RingGauge) -> [Int] { (0..<RingGauge.count).filter(gauge.isLit) }
 
+    @Test("as a timer it starts full, goes out evenly on both sides, and the top is last")
+    func clock() {
+        #expect(lit(RingGauge(timeLeft: 1)).count == RingGauge.count)
+        let counts = stride(from: 10, through: 1, by: -1).map { lit(RingGauge(timeLeft: Double($0) / 10)).count }
+        #expect(zip(counts, counts.dropFirst()).allSatisfy { $0 > $1 }, "\(counts)")
+        let last = lit(RingGauge(timeLeft: 0.1))
+        #expect(last.contains(0) && last.allSatisfy { $0 <= 4 || $0 >= RingGauge.count - 4 }, "\(last)")
+        #expect(last.filter { $0 != 0 }.allSatisfy { last.contains(RingGauge.count - $0) })
+    }
+
     @Test("a crooked phone or a friend who left is no reason to hold still")
     func noReasonToHold() {
         func play(isStraight: Bool, leavesAfter: Int = .max) -> [GuidanceState] {

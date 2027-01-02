@@ -189,8 +189,9 @@ struct RingLook<Picture: View, Notice: View>: View {
             .opacity(guide.hold.isLandscape ? 0 : 1)
             .accessibilityHidden(caption == nil && !guide.isQuiet || guide.hold.isLandscape)
             .rotationEffect(.degrees(guide.hold == .upsideDown ? 180 : 0))
-            .padding(.vertical, 3)
             .animation(.settle, value: caption)
+            .modifier(Lands(caption: caption))
+            .padding(.vertical, 3)
     }
 
     /// Held sideways, the words move to the edge of the picture that is now at the bottom.
@@ -241,6 +242,7 @@ struct RingLook<Picture: View, Notice: View>: View {
                 guide: guide,
                 shotCount: shooting.shotCount,
                 isCounting: timer.isRunning,
+                timeLeft: timer.shareLeft,
                 isEnabled: takesPresses && (shooting.hearsPresses || timer.isRunning),
                 action: shoot
             )

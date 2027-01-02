@@ -28,6 +28,9 @@ public struct RingGauge: Equatable, Sendable {
         self.init(heading: advice.move.heading, fill: 0.12 + 0.73 * (1 - advice.amount))
     }
 
+    /// The ring as a clock: full at first, and the last light is at the top.
+    public init(timeLeft: Double) { self.init(heading: 0, fill: min(max(timeLeft, 0), 1)) }
+
     /// How brightly a mark shines, 0 to 1. The end of the light is soft, so it glides instead of jumping.
     public func strength(of mark: Int) -> Double {
         guard fill > 0 else { return 0 }

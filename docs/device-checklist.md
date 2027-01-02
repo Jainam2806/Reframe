@@ -153,6 +153,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 
 - [ ] At a railing, tap the magnifier next to "Step closer": the photo gets the size that the words asked for
 - [ ] With a pole behind a head, "Now" and the small words below in the picture can be told apart at a glance
+- [ ] Move slowly toward "Now" with the eyes on the friend: the ticks can be felt growing, and the last tap is clearly another one
+- [ ] Set the timer: the ring goes out evenly around the shutter, in white, and reaches the top with the photo
 - [ ] Put the phone up, set 10 seconds and join the others: the digits are above your heads, and afterwards it says "Got it", loud enough to hear from ten steps away. Close your eyes for the photo: it says so and takes one more
 - [ ] Follow the advice to "Now", take the photo and open it: "Before" shows how it looked when the advice began, upright and not mirrored, also in a selfie
 - [ ] Take a photo with the phone a few degrees crooked, open it and tap "Reframe": the horizon is straight, also in a selfie and held sideways. "Save this version too" puts a second photo into Photos, and Revert there shows the whole one

@@ -22,6 +22,10 @@ public final class SelfTimer {
 
     public var setting = TimerSetting.off
     public private(set) var secondsLeft: Int?
+    /// Where this count began.
+    private var total = 1
+    /// The share of the time that is left, for the ring.
+    var shareLeft: Double? { secondsLeft.map { Double($0) / Double(max(total, 1)) } ?? (isHeld ? 0.02 : nil) }
     /// Said once in each countdown at most. More would be a stream of orders.
     private(set) var said: CallOut?
     /// The count is over, and the camera is not ready yet.
@@ -56,7 +60,7 @@ public final class SelfTimer {
             work = Task { _ = await job.fire() }
             return
         }
-        secondsLeft = setting.rawValue
+        (secondsLeft, total) = (setting.rawValue, setting.rawValue)
         // Whoever holds the phone sees how it went. The others can only hear it.
         work = Task { [isFar = setting == .long] in await isFar ? pose(for: job) : takeOne(job) }
     }
@@ -99,6 +103,7 @@ public final class SelfTimer {
     /// - Returns: False when it was stopped.
     private func count(from seconds: Int, _ job: Job) async -> Bool {
         said = nil
+        total = seconds
         let start = ContinuousClock.now
         var before: CallOut?
         for left in stride(from: seconds, to: 0, by: -1) {
