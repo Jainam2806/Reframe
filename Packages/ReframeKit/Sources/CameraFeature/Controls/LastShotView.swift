@@ -75,12 +75,14 @@ struct LastShotView: View {
             }
             if let shot, spares.contains(shot.id) {
                 KeepButton {
-                    let version = finish(of: shot)
+                    let version = finish(of: shot).simplest(isUpright: isUpright(shot))
                     Task { if await keep(shot, version) { edits.keep(version, of: shot) } }
                 }
             } else if waitsForPhotos {
                 photosAccess
-            } else if let shot, let version = edits.version(of: shot), !undecided.contains(shot.id) {
+            } else if let shot, let version = edits.version(of: shot, isUpright: isUpright(shot)),
+                !undecided.contains(shot.id)
+            {
                 SaveVersionButton(isSaved: edits.isSaved(version, of: shot)) { save(version, of: shot) }
                     .disabled(edits.saving.contains(shot.id))
             }
@@ -102,6 +104,10 @@ struct LastShotView: View {
     }
 
     private var shot: TakenPhoto? { shots.first { $0.id == current } ?? shots.last }
+
+    private func isUpright(_ shot: TakenPhoto) -> Bool {
+        UIImage(data: shot.quickData).map { $0.size.height > $0.size.width } ?? false
+    }
 
     private var place: Int { shots.firstIndex { $0.id == shot?.id } ?? 0 }
 
@@ -202,7 +208,7 @@ struct LastShotView: View {
         return VStack(spacing: 16) {
             Picker("Shape", selection: finish.shape) {
                 Text("Full").tag(PhotoShape.original)
-                Text("Post").tag(PhotoShape.portrait)
+                Text("Post").tag(shot.finish.product == nil ? PhotoShape.post : .portrait)
                 Text("Square").tag(PhotoShape.square)
                 Text("Story").tag(PhotoShape.story)
             }

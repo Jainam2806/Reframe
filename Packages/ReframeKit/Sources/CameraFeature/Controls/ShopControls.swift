@@ -63,7 +63,7 @@ extension PhotoShape {
     var words: String {
         switch self {
         case .original: String(localized: "Full")
-        case .portrait: "Post"
+        case .post, .portrait: "Post"
         case .square: "Square"
         case .story: "Story"
         }

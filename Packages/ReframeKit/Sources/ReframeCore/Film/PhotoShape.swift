@@ -1,6 +1,9 @@
 /// The shapes people post in.
 public enum PhotoShape: String, CaseIterable, Codable, Sendable {
     case original
+    /// The tallest that Instagram shows without cutting, and what the camera takes upright.
+    case post
+    /// A shop keeps the older, shorter post, so its feed stays even.
     case portrait
     case square
     case story
@@ -9,6 +12,7 @@ public enum PhotoShape: String, CaseIterable, Codable, Sendable {
     public var ratio: Double? {
         switch self {
         case .original: nil
+        case .post: 3.0 / 4
         case .portrait: 4.0 / 5
         case .square: 1
         case .story: 9.0 / 16
