@@ -61,7 +61,9 @@ struct ShotPage: View {
                 return
             }
             let next = await ScreenImage.decode(data, longestSide: 900)
-            if !Task.isCancelled { before = next }
+            // It is kept the way most photos are saved.
+            guard !Task.isCancelled else { return }
+            before = shot.isMirrored ? next?.withHorizontallyFlippedOrientation() : next
         }
         .task { quick = await ScreenImage.decode(shot.quickData, longestSide: 900) }
         .task(id: Work(finish: finish, distance: min(distance, 2))) { await develop() }

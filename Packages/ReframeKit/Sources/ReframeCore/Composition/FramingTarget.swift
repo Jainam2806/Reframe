@@ -6,6 +6,8 @@ public struct FramingTarget: Codable, Equatable, Sendable {
     public let ratio: Double
     /// Who the photo is about for each camera. In a selfie a friend further back counts too.
     private var subjects: [CameraSide: Subject]
+    /// The front camera saves what the screen shows, and not the other way round.
+    public var savesTheMirror = false
     /// Everybody and everything that stands out in the photo.
     private let boxes: [FrameRect]
 
@@ -62,14 +64,15 @@ public struct FramingTarget: Codable, Equatable, Sendable {
         subjects[side] ?? subjects.values.first ?? Subject(object: .full)
     }
 
-    /// Where everybody has to be in the picture of this camera. The front one shows a mirror, and its photos are not
-    /// mirrored. A photo of another shape sits in the middle, with the rest of the picture around it.
+    /// Where everybody has to be in the picture of this camera. The front one shows a mirror, and most of its
+    /// photos are not mirrored. A photo of another shape sits in the middle, with the rest of the picture around it.
     func goal(for side: CameraSide, pictureRatio: Double) -> Subject {
         let width = min(1, ratio / pictureRatio)
         let height = min(1, pictureRatio / ratio)
+        let isTurned = side == .front && !savesTheMirror
         return subject(for: side).moved { box in
             FrameRect(
-                x: (1 - width) / 2 + (side == .front ? 1 - box.maxX : box.x) * width,
+                x: (1 - width) / 2 + (isTurned ? 1 - box.maxX : box.x) * width,
                 y: (1 - height) / 2 + box.y * height,
                 width: box.width * width,
                 height: box.height * height

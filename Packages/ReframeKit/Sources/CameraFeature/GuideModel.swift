@@ -356,6 +356,7 @@ extension GuideModel {
             subject: subject,
             product: product
         )
+        finish.savesTheMirror = preferences.savesTheMirror
         finish.isForTheAlbum = product != nil && preferences.usesTheAlbum
         return finish
     }
@@ -371,9 +372,10 @@ extension GuideModel {
         return exact ?? preferences.product.shape.crop(ofRatio: ratio)
     }
 
-    /// The front camera shows a mirror picture and saves the real one.
+    /// The front camera shows a mirror picture and saves the real one, unless somebody prefers the mirror.
     private var subjectInThePhoto: FrameRect? {
-        guard let subject = guidance.subject, guidance.side == .front else { return guidance.subject }
+        guard let subject = guidance.subject, guidance.side == .front, !preferences.savesTheMirror
+        else { return guidance.subject }
         return FrameRect(x: 1 - subject.maxX, y: subject.y, width: subject.width, height: subject.height)
     }
 }

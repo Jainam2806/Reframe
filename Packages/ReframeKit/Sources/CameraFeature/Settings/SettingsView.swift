@@ -63,6 +63,12 @@ struct SettingsView: View {
                     )
                 }
                 Section {
+                    Toggle("Mirror selfies", isOn: $guide.preferences.mirrorsSelfies)
+                        .accessibilityIdentifier("mirror")
+                } footer: {
+                    Text("Saves selfies as you saw them on the screen. Writing in them then reads backwards.")
+                }
+                Section {
                     Toggle("Save where photos were taken", isOn: $guide.preferences.savesPlaces)
                         .accessibilityIdentifier("places")
                 } footer: {

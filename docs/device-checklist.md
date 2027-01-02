@@ -111,6 +111,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The front camera's picture is upright, and a tap focuses where you tap, not on the other side
 - [ ] A selfie with a film look on: the live picture is upright, and "left" and "right" are right. Newer front sensors stand upright and older ones lie on their side, so try it on a friend's older iPhone too
 - [ ] The small selfie that flies to its corner is upright, in all four holds
+- [ ] Settings > Mirror selfies, then a selfie with writing behind you, in all four holds, with and without a look: in Photos the writing reads backwards, as on the screen, and the photo is upright. "Before" and "Reframe" on it fit too. Look again after Photos has finished the photo. With a white border and no look, the bright parts still glow at the right place. Switch to the front camera and press at once: that photo arrives. Switched off again, the next selfie reads right
 - [ ] Take a photo with a look, swipe to Natural and press again at once, then the other way round: all of them arrive
 - [ ] Tapping focuses there, and holding keeps focus and brightness locked
 - [ ] Open the app and tap nothing: advice appears within two seconds, and the shutter works. The log says "focus can follow: true"

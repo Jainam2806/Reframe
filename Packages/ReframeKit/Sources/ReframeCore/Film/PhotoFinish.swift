@@ -15,6 +15,9 @@ public struct PhotoFinish: Equatable, Sendable {
     public var recut: Recut?
     /// How crooked the phone was held, in degrees clockwise. Only known while the app runs.
     public var tilt: Double?
+    /// A selfie is saved as the screen showed it. The camera does it and the file says so itself, so nothing is left to
+    /// do about it, and it is only known while the app runs.
+    public var savesTheMirror = false
     /// Also put the photo into the album for the shop.
     public var isForTheAlbum = false
 

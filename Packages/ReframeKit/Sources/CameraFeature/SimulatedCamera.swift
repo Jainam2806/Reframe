@@ -88,8 +88,12 @@ public actor SimulatedCamera: PhotoCamera {
 
     public func brighten(by stops: Double) { brightness = stops }
 
-    public func takePhoto(flash: FlashSetting, whole: Bool) throws(CaptureError) -> CapturedPhoto {
+    /// Whether the last photo was to be saved as in a mirror.
+    public private(set) var isMirrored = false
+
+    public func takePhoto(flash: FlashSetting, whole: Bool, mirrored: Bool) throws(CaptureError) -> CapturedPhoto {
         finishesPhotos = whole
+        isMirrored = mirrored
         guard isRunning else { throw .notReady }
         if failsToShoot { throw .failed }
         photosTaken += 1

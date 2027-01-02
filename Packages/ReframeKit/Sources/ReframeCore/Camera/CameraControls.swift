@@ -86,8 +86,10 @@ public protocol PhotoCamera: CameraService {
     /// Photos with a look are finished right away, so the camera has to deliver the whole photo at once. Call it again
     /// when Photos was allowed, because that decides what is possible.
     func prepareToFinishPhotos(_ isOn: Bool) async
-    /// - Parameter whole: The same as `prepareToFinishPhotos`, for a look that was changed just before the press.
-    func takePhoto(flash: FlashSetting, whole: Bool) async throws(CaptureError) -> CapturedPhoto
+    /// - Parameters:
+    ///   - whole: The same as `prepareToFinishPhotos`, for a look that was changed just before the press.
+    ///   - mirrored: Saves a selfie as the screen shows it. Only the front camera listens to it.
+    func takePhoto(flash: FlashSetting, whole: Bool, mirrored: Bool) async throws(CaptureError) -> CapturedPhoto
     /// One short, soft flash of the light, so people in front of the phone see that it counts.
     func signal() async
 }

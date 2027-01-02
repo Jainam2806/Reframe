@@ -18,7 +18,7 @@ final class ShotShelf {
         var hold = DeviceHold.portrait
         /// The part of the picture that the photo kept.
         var kept = FrameRect.full
-        /// The live picture of the front camera is a mirror, and its photo is not.
+        /// The live picture of the front camera is a mirror, and its photo is mostly not.
         var isMirrored = false
     }
 
@@ -62,11 +62,11 @@ final class ShotShelf {
 
 extension ShotShelf.Place {
     @MainActor
-    init(guide: GuideModel, shooting: ShootingModel) {
+    init(of shot: TakenPhoto, guide: GuideModel) {
         self.init(
             hold: guide.hold,
             kept: guide.keptPart ?? .full,
-            isMirrored: shooting.abilities.side == .front
+            isMirrored: shot.isTurnedRound
         )
     }
 }

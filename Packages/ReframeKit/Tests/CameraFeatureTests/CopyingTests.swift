@@ -123,6 +123,9 @@ struct CopyingTests {
         await shooting.shoot(as: finish)
         let selfie = try #require(shooting.lastShot)
         #expect(await alone.recut(of: selfie) == Recut(turn: -4), "it looks the other way")
+        finish.savesTheMirror = true
+        await shooting.shoot(as: finish)
+        #expect(await alone.recut(of: try #require(shooting.lastShot)) == Recut(turn: 4), "a mirror turns it back")
         await shooting.shoot()
         #expect(await alone.recut(of: try #require(shooting.lastShot)) == nil)
         finish.product = ProductStyle()
