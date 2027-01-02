@@ -127,12 +127,51 @@ struct PhotoChip: View {
     }
 }
 
+/// The shapes people post in. A shop has a post of its own.
+struct ShapePicker: View {
+    @Binding var selection: PhotoShape
+    let isProduct: Bool
+
+    var body: some View {
+        Picker("Shape", selection: $selection) {
+            Text("Full").tag(PhotoShape.original)
+            Text("Post").tag(isProduct ? PhotoShape.portrait : .post)
+            Text("Square").tag(PhotoShape.square)
+            Text("Story").tag(PhotoShape.story)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("shape")
+    }
+}
+
+/// Opens the looks for a photo that is taken already.
+struct LookToggle: View {
+    let look: FilmLook
+    let isOn: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            LookSwatch(look: look)
+                .frame(width: 32, height: 32)
+                .overlay { Circle().stroke(.white, lineWidth: isOn ? 2.5 : 0).padding(-4) }
+                .frame(width: 44, height: Metrics.target)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Look")
+        .accessibilityValue(look.name)
+        .accessibilityHint(isOn ? "Shows the shapes" : "Shows the looks")
+        .accessibilityIdentifier("photo-look")
+    }
+}
+
 /// The borders as small pictures of themselves.
 struct BorderRow: View {
     @Binding var selection: PhotoBorder
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             ForEach(PhotoBorder.allCases, id: \.self) { border in
                 let isSelected = border == selection
                 Button {
@@ -145,7 +184,7 @@ struct BorderRow: View {
                                 .stroke(.white, lineWidth: isSelected ? 2.5 : 0)
                                 .padding(-4)
                         }
-                        .frame(width: 46, height: Metrics.target)
+                        .frame(width: 44, height: Metrics.target)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

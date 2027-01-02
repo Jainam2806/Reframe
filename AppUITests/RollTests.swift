@@ -53,6 +53,26 @@ final class RollTests: AppTestCase {
         keepScreenshot(of: app, named: "reframed")
     }
 
+    func testAPhotoGetsAnotherLook() {
+        let app = launch("--scene=empty")
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))
+        app.buttons["shutter"].tap()
+        XCTAssertTrue(app.buttons["last-shot"].waitForExistence(timeout: 10))
+        app.buttons["last-shot"].tap()
+        let looks = app.buttons["photo-look"]
+        XCTAssertTrue(looks.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["save-version"].exists)
+        looks.tap()
+        let second = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'look-'")).element(boundBy: 1)
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        second.tap()
+        XCTAssertTrue(second.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons["save-version"].waitForExistence(timeout: 10))
+        keepScreenshot(of: app, named: "relook")
+        looks.tap()
+        XCTAssertTrue(app.segmentedControls["shape"].waitForExistence(timeout: 5))
+    }
+
     func testAPhotoTurnsWithThePhone() {
         let app = launch("--tilt=-90")
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))

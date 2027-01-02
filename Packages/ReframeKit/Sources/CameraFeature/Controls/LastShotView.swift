@@ -19,6 +19,8 @@ struct LastShotView: View {
     @State private var current: Int?
     @Binding private var edits: ShotEdits
     @State private var isZoomed = false
+    /// The looks take the place of the shapes.
+    @State private var isShowingLooks = false
     let findRecut: (TakenPhoto) async -> Recut?
     /// Returns whether it worked.
     let saveVersion: (TakenPhoto, PhotoFinish) async -> Bool
@@ -199,6 +201,34 @@ struct LastShotView: View {
         .accessibilityHint("Opens Settings")
     }
 
+    @ViewBuilder private func shareButton(for shot: TakenPhoto, as finish: PhotoFinish) -> some View {
+        if let finisher {
+            ShareLink(
+                item: SharedPhoto(
+                    original: shot.photo.file.data,
+                    finish: finish,
+                    finisher: finisher
+                ),
+                preview: SharePreview(
+                    "Photo",
+                    image: Image(uiImage: UIImage(data: shot.quickData) ?? UIImage())
+                )
+            ) {
+                ViewThatFits(in: .horizontal) {
+                    Label("Share", systemImage: "square.and.arrow.up").fixedSize()
+                    Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
+                }
+                .fontWeight(.semibold)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            // The signal colour is for the moment to shoot alone.
+            .tint(Color(palette.ink))
+            .foregroundStyle(Color(palette.body))
+            .accessibilityIdentifier("share")
+        }
+    }
+
     private func tray(for shot: TakenPhoto) -> some View {
         let finish = Binding {
             self.finish(of: shot)
@@ -206,43 +236,27 @@ struct LastShotView: View {
             edits.finishes[shot.id] = $0
         }
         return VStack(spacing: 16) {
-            Picker("Shape", selection: finish.shape) {
-                Text("Full").tag(PhotoShape.original)
-                Text("Post").tag(shot.finish.product == nil ? PhotoShape.post : .portrait)
-                Text("Square").tag(PhotoShape.square)
-                Text("Story").tag(PhotoShape.story)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("shape")
-            HStack(spacing: 0) {
-                BorderRow(selection: finish.border)
-                Spacer(minLength: 8)
-                if let finisher {
-                    ShareLink(
-                        item: SharedPhoto(
-                            original: shot.photo.file.data,
-                            finish: finish.wrappedValue,
-                            finisher: finisher
-                        ),
-                        preview: SharePreview(
-                            "Photo",
-                            image: Image(uiImage: UIImage(data: shot.quickData) ?? UIImage())
-                        )
-                    ) {
-                        ViewThatFits(in: .horizontal) {
-                            Label("Share", systemImage: "square.and.arrow.up").fixedSize()
-                            Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
-                        }
-                        .fontWeight(.semibold)
-                        .padding(.horizontal, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    // The signal colour is for the moment to shoot alone.
-                    .tint(Color(palette.ink))
-                    .foregroundStyle(Color(palette.body))
-                    .accessibilityIdentifier("share")
+            if isShowingLooks {
+                LookStrip(selection: finish.wrappedValue.look, hold: hold, hasGround: false) {
+                    finish.wrappedValue.look = $0
                 }
+                .padding(.horizontal, -16)
+                // The next photo has a look of its own to scroll to.
+                .id(shot.id)
+                .transition(.opacity)
+            } else {
+                ShapePicker(selection: finish.shape, isProduct: shot.finish.product != nil).transition(.opacity)
+            }
+            HStack(spacing: 0) {
+                LookToggle(look: finish.wrappedValue.look, isOn: isShowingLooks) {
+                    // The photo above makes room in the same move.
+                    withAnimation(reduceMotion ? nil : .respond) { isShowingLooks.toggle() }
+                }
+                // On a small screen the borders scroll.
+                ScrollView(.horizontal) { BorderRow(selection: finish.border) }
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                shareButton(for: shot, as: finish.wrappedValue).layoutPriority(1)
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
