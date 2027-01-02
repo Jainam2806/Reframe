@@ -60,6 +60,47 @@ struct LensZoomTests {
         #expect(stops.map(\.deviceFactor) == [1, 2, 4, 8])
     }
 
+    /// What the system reports for the phones of friends: where the lenses change, and where the sensor crops sharply.
+    struct Phone: Sendable {
+        let name: String
+        var hasUltraWide = true
+        var changes: [Double] = [2]
+        var crops: [Double] = []
+        let labels: [String]
+    }
+
+    @Test(
+        "other iPhones get the buttons of their own lenses",
+        arguments: [
+            Phone(name: "one lens", hasUltraWide: false, changes: [], labels: ["1"]),
+            Phone(
+                name: "one lens with a sharp crop",
+                hasUltraWide: false,
+                changes: [],
+                crops: [2],
+                labels: ["1", "2"]
+            ),
+            Phone(name: "two lenses", labels: [".5", "1"]),
+            Phone(name: "two lenses with a sharp crop", crops: [4], labels: [".5", "1", "2"]),
+            Phone(name: "three lenses", changes: [2, 6], labels: [".5", "1", "3"]),
+            Phone(
+                name: "three lenses, the longest at 5",
+                changes: [2, 10],
+                crops: [4],
+                labels: [".5", "1", "2", "5"]
+            ),
+        ]
+    )
+    func friendsPhones(phone: Phone) {
+        let stops = LensZoom.stops(
+            startsAtUltraWide: phone.hasUltraWide,
+            switchOverFactors: phone.changes,
+            sharpCropFactors: phone.crops,
+            maximum: 30
+        )
+        #expect(stops.map(\.label) == phone.labels)
+    }
+
     @Test("a single lens has one stop, and unreachable or doubled ones are left out")
     func fewStops() {
         #expect(LensZoom.stops(startsAtUltraWide: false, switchOverFactors: [], maximum: 5).map(\.label) == ["1"])

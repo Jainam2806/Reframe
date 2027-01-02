@@ -25,6 +25,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The live picture shows, upright and not stretched
 - [ ] The view matches 1x in Apple's Camera app
 - [ ] The picture shows within 1.5 seconds of opening the app
+- [ ] On a friend's iPhone without the Action button: Back Tap opens the camera, as the install guide says
 - [ ] Set the Action button to "Open the camera": a press opens the live picture, from the Home Screen, from another app and with a photo open in Reframe
 - [ ] "Take a selfie" on the Action button or with Siri opens the front camera, also when Reframe was not running
 - [ ] Say no to the camera: Reframe points to Settings, and works after allowing it there
