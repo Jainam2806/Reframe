@@ -30,6 +30,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] Say no to the camera: Reframe points to Settings, and works after allowing it there
 - [ ] Settings shows "Opens until" with a day about a week after the install. After Sideloadly has refreshed the app by itself, the day has moved
 - [ ] Leave the app and return: the green camera light goes off, then the picture comes back
+- [ ] Put the phone in a pocket with Reframe open: the screen goes dark within about four minutes, or as long as Auto-Lock allows after that
 - [ ] Take a FaceTime or WhatsApp video call: Reframe says the camera is busy, then recovers
 
 ## v0.1 Guided camera

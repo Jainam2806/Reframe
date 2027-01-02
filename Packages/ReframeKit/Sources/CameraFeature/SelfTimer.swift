@@ -157,6 +157,7 @@ extension ShootingModel {
 
     /// The shutter, the volume buttons, the Camera Control and VoiceOver all end here.
     func press(_ timer: SelfTimer, guide: GuideModel) {
+        guide.lastUse = .now
         guard !pause.isAsleep else {
             pause.press = { [weak self] in self?.press(timer, guide: guide) }
             return

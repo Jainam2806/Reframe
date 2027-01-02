@@ -50,3 +50,13 @@ extension GuideModel {
         return words
     }
 }
+
+extension GuideModel {
+    enum Straightening { case turnLeft, turnRight }
+
+    /// Which way to turn the phone to straighten it, or nil when there is nothing to straighten.
+    var straightening: Straightening? {
+        guard isStraightening, case .horizon(let tilt) = level else { return nil }
+        return tilt > 0 ? .turnLeft : .turnRight
+    }
+}

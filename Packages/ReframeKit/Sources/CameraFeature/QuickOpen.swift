@@ -67,8 +67,11 @@ extension ShootingModel {
         for quickOpen: QuickOpen,
         at time: ContinuousClock.Instant = .now
     ) {
-        let isLongAgo = pause.since.map { $0.duration(to: time) > Self.memory } ?? false
+        let away = pause.since?.duration(to: time)
+        let isLongAgo = away.map { $0 > Self.memory } ?? false
         pause.since = nil
+        // Last, because a fresh start takes the phone back from whoever was handed it.
+        defer { guide.comeBack(after: away) }
         guard isLongAgo || quickOpen.wish(at: time) != nil else { return }
         guide.startFresh()
         timer.startFresh()
@@ -105,6 +108,10 @@ extension GuideModel {
     }
 
     /// People frame without touching the screen, so it has to stay on while the phone is in a hand. On a table it may
-    /// go dark after a while.
-    func isInHand(at time: ContinuousClock.Instant = .now) -> Bool { lastMove.duration(to: time) < .seconds(120) }
+    /// go dark after a while, and so it may in a pocket and in a moving car, where nothing is found for minutes.
+    func isInHand(at time: ContinuousClock.Instant = .now) -> Bool {
+        // Without the guidance nobody looks for anything, and somebody may wait for a sunset.
+        let isUsed = !isWatching || isTooHot || lastUse.duration(to: time) < .seconds(180)
+        return isUsed && lastMove.duration(to: time) < .seconds(120)
+    }
 }
