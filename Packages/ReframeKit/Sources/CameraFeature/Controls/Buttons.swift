@@ -4,14 +4,18 @@ import UIKit
 
 /// Shows that the guidance follows what the person tapped, and ends that.
 struct LetGoButton: View {
+    /// Next to four other buttons there may only be room for the cross.
+    let isShort: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            // Next to four other buttons there may only be room for the cross.
-            ViewThatFits(in: .horizontal) {
-                Label("Following", systemImage: "xmark").labelStyle(TrailingIcon()).fixedSize()
-                Image(systemName: "xmark")
+            Group {
+                if isShort {
+                    Image(systemName: "xmark")
+                } else {
+                    Label("Following", systemImage: "xmark").labelStyle(TrailingIcon()).fixedSize()
+                }
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)

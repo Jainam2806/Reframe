@@ -78,6 +78,7 @@ struct KeepButton: View {
                 .background { Ground().clipShape(.capsule) }
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityIdentifier("keep")
     }
 }
@@ -100,6 +101,7 @@ struct SaveVersionButton: View {
             .background { Ground().clipShape(.capsule) }
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .disabled(isSaved)
         .accessibilityIdentifier("save-version")
     }

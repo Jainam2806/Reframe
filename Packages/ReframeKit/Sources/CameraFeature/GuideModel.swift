@@ -18,21 +18,17 @@ public final class GuideModel {
     private var isCrooked = false
     public private(set) var hold: DeviceHold = .portrait
 
-    public private(set) var guidance = GuidanceState.nothing
+    public private(set) var guidance = GuidanceState.nothing {
+        didSet { if guidance.isChosen != isFollowing { isFollowing = guidance.isChosen } }
+    }
+    /// Changes far less often than the guidance, so the buttons are not drawn again with each new picture.
+    private(set) var isFollowing = false
 
     /// What to draw of it. Product photos are watched for their cut even when nobody wants advice.
     var shownGuidance: GuidanceState { isGuiding ? guidance : .nothing }
 
     /// True while there is a reason to look at the picture.
     var isWatching: Bool { preferences.showsGuidance || preferences.isShootingProducts }
-
-    /// How the zoom can fix a size that is wrong, so that a tap on the words is enough.
-    struct SizeFix: Equatable {
-        /// How much more of the view the better frame takes in. Under 1 means less.
-        var share: Double
-        /// The zoom that this was measured at. A second tap on the same advice then changes nothing.
-        var zoom: Double
-    }
 
     var sizeFix: SizeFix? {
         guard isGuiding, notice == nil, guidance.advice?.move.isSizing == true,

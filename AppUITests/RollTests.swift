@@ -85,6 +85,18 @@ final class RollTests: AppTestCase {
         keepScreenshot(of: app, named: "older")
     }
 
+    func testAnOpenedPhotoWorksAtTheLargestTextSize() {
+        let app = launch("--edit=photo", largestText: true)
+        XCTAssertTrue(app.buttons["photo-look"].waitForExistence(timeout: 30))
+        app.buttons["border-white"].tap()
+        let save = app.buttons["save-version"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertTrue(isInReach(save))
+        XCTAssertTrue(isInReach(app.buttons["share"]))
+        keepScreenshot(of: app, named: "opened-largest-text")
+        XCTAssertGreaterThan(app.images["photo"].firstMatch.frame.height, 200, "the photo is what people came for")
+    }
+
     func testAPhotoTurnsWithThePhone() {
         let app = launch("--tilt=-90")
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 30))

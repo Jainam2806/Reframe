@@ -1,6 +1,14 @@
 import ReframeCore
 
 extension GuideModel {
+    /// How the zoom can fix a size that is wrong, so that a tap on the words is enough.
+    struct SizeFix: Equatable {
+        /// How much more of the view the better frame takes in. Under 1 means less.
+        var share: Double
+        /// The zoom that this was measured at. A second tap on the same advice then changes nothing.
+        var zoom: Double
+    }
+
     struct SpokenNotice: Equatable {
         let words: String
         let number: Int

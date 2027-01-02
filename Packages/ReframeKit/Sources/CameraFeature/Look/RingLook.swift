@@ -109,35 +109,13 @@ struct RingLook<Picture: View, Notice: View>: View {
     }
 
     private var topControls: some View {
-        HStack(spacing: 4) {
-            IconButton(title: "Settings", symbol: "gearshape", hold: guide.hold) { isShowingSettings = true }
-                .accessibilityIdentifier("settings")
-            if shooting.abilities.hasFlash {
-                FlashButton(flash: shooting.flash, hold: guide.hold) { shooting.stepFlash(guide) }
-            }
-            TimerButton(setting: timer.setting, hold: guide.hold) {
-                timer.cancel()
-                timer.setting = timer.setting.next
-                guide.tell(timer.setting.words)
-            }
-            Spacer()
-            Watching {
-                if guide.guidance.isChosen {
-                    LetGoButton { guide.letGo() }
-                        .transition(.opacity)
-                    Spacer()
-                }
-            }
-            IconButton(title: "Looks", symbol: "camera.filters", hold: guide.hold) { isShowingLooks.toggle() }
-                .overlay(alignment: .topTrailing) {
-                    // A look that a finger switched on by accident would go unnoticed.
-                    if guide.preferences.currentLook != .natural { LookIsOn().padding(6) }
-                }
-                .accessibilityValue(guide.preferences.currentLook.name)
-                .accessibilityIdentifier("looks")
-        }
-        .padding(12)
-        .environment(\.isOverPicture, true)
+        TopControls(
+            guide: guide,
+            shooting: shooting,
+            timer: timer,
+            openSettings: { isShowingSettings = true },
+            toggleLooks: { isShowingLooks.toggle() }
+        )
     }
 
     /// Says that product mode is on. The hint about the background sits right above.
