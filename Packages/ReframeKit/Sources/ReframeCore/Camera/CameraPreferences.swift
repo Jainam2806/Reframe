@@ -29,6 +29,18 @@ public struct CameraPreferences: Equatable, Sendable {
     public var hasSwipedLooks = false
     /// What was taught already.
     public var lessons = Lessons()
+    /// Which look was named when the app opened, and when.
+    public var namedLook: NamedLook?
+
+    public struct NamedLook: Codable, Equatable, Sendable {
+        public let id: String
+        public let date: Date
+
+        public init(id: String, date: Date) {
+            self.id = id
+            self.date = date
+        }
+    }
 
     public init(
         grid: GridStyle = .off,
@@ -82,6 +94,7 @@ public struct PreferencesStore {
         static let hasLinedUp = "guide.hasLinedUp"
         static let hasSwipedLooks = "guide.hasSwipedLooks"
         static let lessons = "guide.lessons"
+        static let namedLook = "photo.namedLook"
     }
 
     private let defaults: UserDefaults
@@ -127,6 +140,9 @@ public struct PreferencesStore {
         {
             preferences.lessons = lessons
         }
+        if let data = defaults.data(forKey: Key.namedLook) {
+            preferences.namedLook = try? JSONDecoder().decode(CameraPreferences.NamedLook.self, from: data)
+        }
         return preferences
     }
 
@@ -147,5 +163,6 @@ public struct PreferencesStore {
         defaults.set(preferences.hasLinedUp, forKey: Key.hasLinedUp)
         defaults.set(preferences.hasSwipedLooks, forKey: Key.hasSwipedLooks)
         defaults.set(try? JSONEncoder().encode(preferences.lessons), forKey: Key.lessons)
+        defaults.set(preferences.namedLook.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.namedLook)
     }
 }

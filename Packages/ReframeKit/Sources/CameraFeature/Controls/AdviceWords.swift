@@ -20,6 +20,19 @@ struct AdviceWords: View {
     }
 
     @ViewBuilder private var words: some View {
+        if guide.isQuiet, caption == nil {
+            QuietButton { guide.speakAgain() }
+        } else if caption != nil, guide.canBeQuiet {
+            spoken
+                // The button under it does nothing any more when the finger leaves.
+                .simultaneousGesture(LongPressGesture().onEnded { _ in guide.beQuiet() })
+                .accessibilityAction(named: "Quiet until next time") { guide.beQuiet() }
+        } else {
+            spoken
+        }
+    }
+
+    @ViewBuilder private var spoken: some View {
         if let caption, guide.reason != nil {
             // VoiceOver reads the new words by itself, because they are the button's own.
             Button {
@@ -36,6 +49,25 @@ struct AdviceWords: View {
                 .contentTransition(.opacity)
                 .accessibilityIdentifier(caption == nil ? "" : "caption")
         }
+    }
+}
+
+/// Shows that the silence is meant, and ends it.
+private struct QuietButton: View {
+    let action: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            Label("Quiet", systemImage: "zzz")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color(palette.quietInk))
+                .contentShape(.rect.inset(by: -12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Brings the advice back")
+        .accessibilityIdentifier("quiet")
     }
 }
 

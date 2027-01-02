@@ -19,7 +19,7 @@ struct ShutterRing: View {
                 symbol: symbol,
                 turn: guide.hold.contentRotation,
                 lineUps: guide.lineUps,
-                showsMarks: guide.preferences.showsGuidance
+                showsMarks: guide.isGuiding
             )
             .contentShape(.circle)
         }

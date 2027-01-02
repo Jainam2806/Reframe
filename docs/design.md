@@ -29,7 +29,7 @@ The first screen plays exactly this with a drawn friend and the real guidance ru
 
 Signal never decorates. If it is on the screen, it means something about the framing. Every pair is tested for contrast in `PaletteTests`. Colour never carries a message alone: each state also has a word, a symbol and a tap.
 
-When nothing is found, a quiet line says what to point at, until the first shot has lined up. Turning the guidance off is in Settings, because a stray tap used to silence the app for good.
+When nothing is found, a quiet line says what to point at, until the first shot has lined up. Turning the guidance off is in Settings, because a stray tap used to silence the app for good. Holding the words brings quiet for a while: "Quiet" stands in their place, a tap on it or a break of ten minutes brings them back.
 
 The picture starts out without a grid. The level leaves once the phone is straight. What a button did shows for a moment where the word is.
 

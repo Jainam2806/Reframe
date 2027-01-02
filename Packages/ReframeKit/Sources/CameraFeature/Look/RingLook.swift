@@ -206,7 +206,7 @@ struct RingLook<Picture: View, Notice: View>: View {
             .minimumScaleFactor(0.6)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .opacity(guide.hold.isLandscape ? 0 : 1)
-            .accessibilityHidden(caption == nil || guide.hold.isLandscape)
+            .accessibilityHidden(caption == nil && !guide.isQuiet || guide.hold.isLandscape)
             .rotationEffect(.degrees(guide.hold == .upsideDown ? 180 : 0))
             .padding(.vertical, 3)
             .animation(.settle, value: caption)
@@ -214,7 +214,7 @@ struct RingLook<Picture: View, Notice: View>: View {
 
     /// Held sideways, the words move to the edge of the picture that is now at the bottom.
     @ViewBuilder private var turnedWords: some View {
-        if guide.hold.isLandscape, caption != nil, !tips.isShowing {
+        if guide.hold.isLandscape, caption != nil || guide.isQuiet, !tips.isShowing {
             GeometryReader { space in
                 VStack(spacing: 2) {
                     AdviceWords(guide: guide, shooting: shooting, caption: caption).font(.title3.bold())

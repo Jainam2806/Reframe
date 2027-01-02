@@ -1,13 +1,43 @@
 import ReframeCore
 
 extension GuideModel {
+    struct SpokenNotice: Equatable {
+        let words: String
+        let number: Int
+    }
+
+    var isGuiding: Bool { preferences.showsGuidance && !isQuiet }
+
+    /// Whether to say when somebody blinked. Without guidance nobody wants words, and products have no eyes.
+    /// A break from the words still wants a photo with open eyes.
+    var watchesEyes: Bool { preferences.showsGuidance && !preferences.isShootingProducts }
+
+    /// Every product needs its marks, and a stranger with the phone needs the words.
+    var canBeQuiet: Bool { isGuiding && !preferences.isShootingProducts && !isHandedOver }
+
+    /// Somebody wants to shoot without being told anything. It ends with a tap, or the next time the app is used, so
+    /// nobody loses the guidance for good.
+    func beQuiet() {
+        guard canBeQuiet else { return }
+        isQuiet = true
+        endLesson()
+        tellAloud("Quiet until next time", for: .seconds(1.2))
+    }
+
+    func speakAgain() {
+        isQuiet = false
+        tellAloud("Advice is back", for: .seconds(1.2))
+    }
+
     /// What to do when nothing is found, for people who have not seen the guidance work yet.
     var hint: String? {
         guard isSearching else { return nil }
         if isDark, !preferences.isShootingProducts { return GuidanceWords.tooDark }
         if let copyHint, !preferences.isShootingProducts { return copyHint }
         if preferences.isShootingProducts { return preferences.hasLinedUp ? nil : "Point at a product" }
-        return preferences.hasLinedUp ? GuidanceWords.nothingToSay : "Point at a person or a view"
+        guard preferences.hasLinedUp else { return "Point at a person or a view" }
+        // A comfort for a moment. After that it would be one more thing to read.
+        return hasComforted ? nil : GuidanceWords.nothingToSay
     }
 
     /// - Parameter light: 0 to 1, or nil when nobody looked. The front camera is never asked.
