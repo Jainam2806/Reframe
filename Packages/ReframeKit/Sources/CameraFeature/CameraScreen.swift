@@ -121,7 +121,10 @@ public struct CameraScreen<Preview: View>: View {
             default: break
             }
         }
-        .onAppear { shooting.followDial { guide.preferences.currentLook = $0 } }
+        .onAppear {
+            shooting.followDial { guide.preferences.currentLook = $0 }
+            shooting.restoreFlash(from: guide)
+        }
         .task(id: guide.preferences.currentLook) {
             await shooting.offerLooks(selected: guide.preferences.currentLook)
         }
