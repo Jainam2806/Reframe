@@ -79,7 +79,13 @@ struct RingLook<Picture: View, Notice: View>: View {
     // MARK: - Picture
 
     private var framedPicture: some View {
-        PictureSurface(shooting: shooting, isLive: isLive, hold: guide.hold, choose: guide.choose(at:isAnything:)) {
+        PictureSurface(
+            shooting: shooting,
+            isLive: isLive,
+            hold: guide.hold,
+            choose: guide.choose(at:isAnything:),
+            sayWho: guide.sayWho
+        ) {
             picture
         } swipe: { isForward in
             guide.swipeLook(isForward: isForward)

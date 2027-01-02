@@ -10,6 +10,8 @@ struct PictureSurface<Picture: View>: View {
     let hold: DeviceHold
     /// The place, and whether something that Reframe does not know counts too.
     let choose: (FramePoint, Bool) -> Void
+    /// Says how many people are in view, for those who cannot see it.
+    let sayWho: () -> Void
     @ViewBuilder let picture: Picture
     /// To the next look, or back.
     let swipe: (Bool) -> Void
@@ -38,6 +40,7 @@ struct PictureSurface<Picture: View>: View {
                 .accessibilityValue(spokenState)
                 .accessibilityIdentifier("viewfinder")
                 .accessibilityAdjustableAction(changeLight)
+                .accessibilityAction(named: "Who is in view", sayWho)
                 .accessibilityAction(named: "Next look") { swipe(true) }
                 .accessibilityAction(named: "Previous look") { swipe(false) }
                 .accessibilityHidden(!isLive)

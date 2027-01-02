@@ -52,11 +52,9 @@ extension GuideModel {
 }
 
 extension GuideModel {
-    enum Straightening { case turnLeft, turnRight }
-
     /// Which way to turn the phone to straighten it, or nil when there is nothing to straighten.
-    var straightening: Straightening? {
+    var straightening: GuidanceWords.Wheel? {
         guard isStraightening, case .horizon(let tilt) = level else { return nil }
-        return tilt > 0 ? .turnLeft : .turnRight
+        return tilt > 0 ? .left : .right
     }
 }

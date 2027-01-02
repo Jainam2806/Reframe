@@ -40,7 +40,7 @@ struct ShutterRing: View {
     private var symbol: String? {
         if isCounting { return "xmark" }
         if let straightening = guide.straightening {
-            return straightening == .turnLeft ? "rotate.left" : "rotate.right"
+            return straightening == .left ? "rotate.left" : "rotate.right"
         }
         return state.isAligned ? "checkmark" : state.advice?.move.symbol
     }

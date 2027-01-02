@@ -128,6 +128,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] Take a call while zoomed in: the number on the zoom button is still right afterwards
 - [ ] The last photo opens sharp
 - [ ] VoiceOver can take a guided photo from start to finish
+- [ ] VoiceOver with the cursor on the shutter says each advice once, not twice, and "Lined up" always comes last when it is right
+- [ ] VoiceOver says which way to turn a crooked phone, and the action "Who is in view" on the camera view counts the people
 - [ ] Breathe on the back lens and open Reframe: it says "Wipe the lens" once. With a clean lens it never does.
 
 ### Endurance
