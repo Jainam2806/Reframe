@@ -29,7 +29,7 @@ extension CameraSession {
         focusReset?.cancel()
         try change(to: device)
         // After the change is through, because only then the new camera has its final format.
-        listenToFocus()
+        settle(on: device)
         return abilities()
     }
 
