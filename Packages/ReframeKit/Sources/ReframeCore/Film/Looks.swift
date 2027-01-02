@@ -23,7 +23,7 @@ extension FilmLook {
             HueShift(hue: 135, reach: 45, turn: -4, saturation: 0.82),
         ]
         look.grain = Grain(amount: 0.18, size: 0.8)
-        look.glow = Glow(amount: 0.12, radius: 0.012, threshold: 0.8)
+        look.glow = Glow(amount: 0.1, radius: 0.005, threshold: 0.8)
         look.vignette = 0.12
     }
 
@@ -40,7 +40,7 @@ extension FilmLook {
             HueShift(hue: 135, reach: 45, turn: -4, saturation: 0.78),
         ]
         look.grain = Grain(amount: 0.24, size: 0.95)
-        look.glow = Glow(amount: 0.32, radius: 0.018, threshold: 0.72)
+        look.glow = Glow(amount: 0.2, radius: 0.006, threshold: 0.72)
         look.vignette = 0.16
     }
 
@@ -56,7 +56,7 @@ extension FilmLook {
             HueShift(hue: 140, reach: 50, turn: -8, saturation: 0.62),
         ]
         look.grain = Grain(amount: 0.28, size: 1)
-        look.glow = Glow(amount: 0.18, radius: 0.016, threshold: 0.78)
+        look.glow = Glow(amount: 0.13, radius: 0.006, threshold: 0.78)
         look.vignette = 0.1
     }
 
@@ -73,7 +73,7 @@ extension FilmLook {
             HueShift(hue: 135, reach: 50, turn: 4, saturation: 0.72, light: -0.03),
         ]
         look.grain = Grain(amount: 0.26, size: 0.95)
-        look.glow = Glow(amount: 0.08, radius: 0.012, threshold: 0.82)
+        look.glow = Glow(amount: 0.08, radius: 0.005, threshold: 0.82)
         look.vignette = 0.18
     }
 
@@ -89,7 +89,7 @@ extension FilmLook {
             HueShift(hue: 50, reach: 45, light: 0.035),
         ]
         look.grain = Grain(amount: 0.42, size: 1.1)
-        look.glow = Glow(amount: 0.1, radius: 0.014, threshold: 0.8)
+        look.glow = Glow(amount: 0.1, radius: 0.006, threshold: 0.8)
         look.vignette = 0.2
     }
 

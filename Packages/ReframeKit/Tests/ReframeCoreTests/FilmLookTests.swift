@@ -38,6 +38,15 @@ struct FilmLookTests {
         #expect(lights[32] > 0.94, "white stays white")
     }
 
+    @Test("a night sky does not turn into a colour", arguments: FilmLook.all)
+    func nightSky(look: FilmLook) {
+        for grey in [0.0, 0.03] {
+            let sky = look.develop(Tint(red: grey, green: grey, blue: grey))
+            let colours = [sky.red, sky.green, sky.blue]
+            #expect((colours.max() ?? 1) - (colours.min() ?? 0) < 0.05, "\(look.name): \(colours)")
+        }
+    }
+
     @Test("skin of every shade keeps its hue and its brightness", arguments: FilmLook.all.filter { $0.id != "silver" })
     func skin(look: FilmLook) {
         for skin in Self.skins {

@@ -51,6 +51,29 @@ struct LookRendererTests {
         CGRect(x: 0.1, y: 0.6, width: 0.3, height: 0.3), CGRect(x: 0.6, y: 0.6, width: 0.3, height: 0.3),
     ]
 
+    @Test("dark hair in front of snow stays dark, except right at the edge", arguments: FilmLook.all)
+    func glowOfSnow(look: FilmLook) {
+        let size = CGSize(width: 1_000, height: 750)
+        let hair = CIImage(color: CIColor(red: 0.1, green: 0.1, blue: 0.1))
+            .cropped(to: CGRect(x: 0, y: 0, width: 500, height: size.height))
+        let snow = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: CGRect(origin: .zero, size: size))
+        let picture = hair.composited(over: snow)
+        var plain = look
+        plain.glow.amount = 0
+        plain.grain.amount = 0
+        var glowing = look
+        glowing.grain.amount = 0
+        // One to two hundredths of the long side away from the snow.
+        let near = CGRect(x: 0.48, y: 0.4, width: 0.01, height: 0.2)
+        let before = average(LookRenderer(look: plain).render(picture), in: near)
+        let after = average(LookRenderer(look: glowing).render(picture), in: near)
+        for (dark, lit) in zip(before, after) { #expect(lit - dark < 0.06, "\(look.name)") }
+        guard look.id == "dusk" else { return }
+        let edge = CGRect(x: 0.495, y: 0.4, width: 0.005, height: 0.2)
+        let red = average(LookRenderer(look: glowing).render(picture), in: edge)[0]
+        #expect(red - average(LookRenderer(look: plain).render(picture), in: edge)[0] > 0.03, "the edge still glows")
+    }
+
     @Test("the small preview and the large photo look the same", arguments: FilmLook.all)
     func previewMatchesPhoto(look: FilmLook) {
         let renderer = LookRenderer(look: look)
