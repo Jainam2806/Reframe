@@ -47,6 +47,7 @@ extension ShootingModel {
         pause.since = pause.since ?? time
         pause.isAsleep = true
         pause.press = nil
+        waitingPress = nil
     }
 
     /// Call when the camera is on and set. A press that came before gets its photo now.
