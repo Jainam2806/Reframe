@@ -42,6 +42,21 @@ struct EditsTests {
         #expect(edits.version(of: shot) == nil)
     }
 
+    @Test("an upright photo as a post is the photo that Photos has already, unless it has a border")
+    func uprightPost() {
+        let shot = TakenPhoto(photo: shot(people: 1).photo, finish: PhotoFinish(), number: 7)
+        var edits = ShotEdits()
+        edits.finishes[7] = PhotoFinish(shape: .post)
+        #expect(edits.version(of: shot, isUpright: true) == nil)
+        #expect(edits.version(of: shot, isUpright: false)?.shape == .post)
+        edits.finishes[7] = PhotoFinish(shape: .post, border: .film)
+        #expect(edits.version(of: shot, isUpright: true)?.shape == .post)
+
+        edits.finishes[7] = PhotoFinish(shape: .post)
+        edits.keep(PhotoFinish(shape: .post), of: shot)
+        #expect(edits.version(of: shot, isUpright: true) == nil, "a spare that was kept as a post")
+    }
+
     @Test("a mountain and a selfie cannot be taken again with me")
     func takenAgain() {
         #expect(shot(people: 1).canBeTakenAgain && shot(people: nil).canBeTakenAgain)

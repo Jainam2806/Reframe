@@ -30,9 +30,10 @@ struct ShotEdits: Equatable {
     private var kept: [Int: PhotoFinish] = [:]
 
     /// The version that Photos may not have. Nil when it shows what is there already.
-    func version(of shot: TakenPhoto) -> PhotoFinish? {
-        let version = finishes[shot.id] ?? shot.finish
-        return version == kept[shot.id] ?? shot.finish ? nil : version
+    /// - Parameter isUpright: An upright photo already has the shape of a post.
+    func version(of shot: TakenPhoto, isUpright: Bool = false) -> PhotoFinish? {
+        let version = (finishes[shot.id] ?? shot.finish).simplest(isUpright: isUpright)
+        return version == (kept[shot.id] ?? shot.finish).simplest(isUpright: isUpright) ? nil : version
     }
 
     mutating func keep(_ version: PhotoFinish, of shot: TakenPhoto) { kept[shot.id] = version }
@@ -41,6 +42,16 @@ struct ShotEdits: Equatable {
 
     mutating func note(_ version: PhotoFinish, isSavedFor shot: TakenPhoto) {
         saved[shot.id, default: []].append(version)
+    }
+}
+
+extension PhotoFinish {
+    /// Without a cut that takes nothing away, so nobody gets the same photo twice.
+    func simplest(isUpright: Bool) -> PhotoFinish {
+        guard isUpright, shape == .post, border == .none, recut == nil else { return self }
+        var finish = self
+        finish.shape = .original
+        return finish
     }
 }
 

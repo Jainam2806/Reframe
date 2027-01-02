@@ -14,6 +14,13 @@ struct FinishTests {
         #expect(abs(crop.centre.x - 0.5) < 1e-9 && abs(crop.centre.y - 0.5) < 1e-9)
     }
 
+    @Test("an upright photo is posted whole, and only a sideways one is cut")
+    func post() {
+        #expect(PhotoShape.post.crop(ofRatio: 3.0 / 4) == .full)
+        let cut = PhotoShape.post.crop(ofRatio: 4.0 / 3)
+        #expect(cut.height == 1 && abs(cut.width - 9.0 / 16) < 1e-9)
+    }
+
     @Test("the cut goes around the person and not through them")
     func aroundTheSubject() {
         let person = FrameRect(x: 0.72, y: 0.3, width: 0.2, height: 0.6)
