@@ -233,6 +233,30 @@ struct ViewAboveTests {
         #expect(ViewAbove.find(brightness: grey, width: width, height: height, people: tall) == .nothing)
     }
 
+    @Test("a slope that goes on outside the picture has no top in it, a spire right below the edge has")
+    func slope() throws {
+        #expect(top { x, y in y > 0.05 + 0.5 * x * x ? 90 : 200 } == nil)
+        #expect(top { x, y in y > 0.05 + 0.5 * (1 - x) * (1 - x) ? 90 : 200 } == nil)
+        let room = try #require(top { x, y in y > 0.15 + 0.5 * x * x ? 90 : 200 }, "all of it is in the picture")
+        #expect(abs(room - 0.15) < 0.03)
+        let spire = try #require(top { x, y in y > 0.05 + 0.9 * abs(x - 0.5) ? 90 : 200 })
+        #expect(spire < 0.1)
+    }
+
+    @Test("a tree at the side that runs out of the picture does not hide the temple", arguments: [0.05, 0.06, 0.08])
+    func treeAtTheSide(start: Double) {
+        let found = top { x, y in
+            if x > 0.94 { return (Int(x * 96) + Int(y * 64)).isMultiple(of: 2) ? 50 : 110 }
+            return y > start + 0.9 * abs(x - 0.5) ? 90 : 200
+        }
+        #expect(found != nil)
+        let round = top { x, y in
+            let crown = 0.15 - (max(0, 0.15 * 0.15 - x * x)).squareRoot()
+            return x < 0.15 && y > 0.06 + crown || y > start + 0.15 + 0.9 * abs(x - 0.5) ? 90 : 200
+        }
+        #expect(round != nil, "a round crown")
+    }
+
     @Test("a ceiling, a curtain rail, an awning and a cloud do not")
     func rooms() {
         #expect(top { _, y in y > 0.11 ? 120 : 220 } == nil, "white ceiling")

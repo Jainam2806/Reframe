@@ -62,6 +62,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The ticks on the way in help and do not annoy
 - [ ] The phone taps once when lined up, and not again until after moving away
 - [ ] A friend far away in a wide landscape gets no advice to come closer
+- [ ] A friend from head to toe in front of mountains, with their feet near the bottom: no "Aim down"
+- [ ] Four friends small on a bridge or a beach: "Step closer", and it stops when their faces can be recognised
 - [ ] Someone seen from behind counts as a person
 - [ ] Two or three people together are framed as one group, also in a selfie
 - [ ] The shutter stays dark while the outer people of a group are cut off, also in a selfie
