@@ -42,9 +42,13 @@ Everything drawn over the picture is light with a dark edge, so it can be read o
 - Things you touch answer in about 0.28 seconds with a spring. Guidance moves slower and never bounces, because it has to feel calm. The one exception is the moment a shot lines up.
 - With Increase Contrast or Reduce Transparency on, the grounds behind icons turn solid and lines get thicker. With Reduce Motion on, nothing scales or slides. States still change colour, symbol and word.
 
+## Icon
+
+The ring a moment before "Now": most marks are lit, and the way that is left points to the upper right. It has 18 thick marks in place of the 60 thin ones in the app, because thin lines blur on a Home Screen. `scripts/draw-icon.py` draws it from the colours above. The screen that iOS shows while the app starts has the body colour, so nothing flashes at night.
+
 ## Changing the look
 
-Only `RingLook` knows the layout. It uses `GuideModel` and `ShootingModel`, which know nothing about it. Colours are in `Palette`. Another look is a new view and a new palette.
+Only `RingLook` knows the layout. It uses `GuideModel` and `ShootingModel`, which know nothing about it. Colours are in `Palette`, and the two that iOS needs before the app runs are in `App/Assets.xcassets`. Another look is a new view and a new palette.
 
 ## What was studied, and what it changed
 

@@ -13,6 +13,7 @@ A free iPhone camera that shows you how to frame the shot before you take it. Ev
 | Path | What is there |
 | --- | --- |
 | `App/` | App entry point, icon and privacy manifest |
+| `Config/` | What Xcode can't generate for the app's Info.plist |
 | `AppUITests/` | Tests that open the app on a simulator |
 | `Packages/ReframeKit/` | All features and logic |
 | `docs/adr/` | Why the big decisions were made |
