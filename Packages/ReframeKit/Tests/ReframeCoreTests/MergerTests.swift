@@ -64,6 +64,14 @@ struct MergerTests {
         }
     }
 
+    @Test("a thin wire next to a thick pole is no second pole")
+    func wire() {
+        var painter = Painter()
+        painter.paint(75) { x, y in abs(x - 0.39) < 0.015 && y < 0.7 }
+        painter.paint(165) { x, y in abs(x - 0.29 - y * 0.05) < 0.008 && y < 0.7 }
+        #expect(painter.look() == .standing(isRight: false))
+    }
+
     @Test("a leaning pole counts too")
     func leaning() {
         var painter = Painter()
