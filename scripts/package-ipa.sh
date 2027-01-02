@@ -13,6 +13,8 @@ archs="$(lipo -archs "$app/$(read_plist CFBundleExecutable)")"
 
 [[ "$platform" == iPhoneOS ]] || { echo "::error::Built for $platform, not iPhoneOS"; exit 1; }
 [[ "$archs" == arm64 ]] || { echo "::error::Expected arm64, found $archs"; exit 1; }
+# Without its colour the launch screen is white, which blinds people in the dark.
+[[ "$(read_plist UILaunchScreen:UIColorName)" == Body ]] || { echo "::error::The launch screen has no colour"; exit 1; }
 # The Action button and Siri read what the app can do from here.
 [[ -d "$app/Metadata.appintents" ]] || { echo "::error::The actions for the Action button are missing"; exit 1; }
 
