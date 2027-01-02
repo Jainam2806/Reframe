@@ -123,6 +123,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] A photo shared from Reframe has no place in it
 - [ ] App Privacy Report shows no network activity for Reframe
 - [ ] Set the timer, 4x and a locked focus, leave the app and open it with the Action button: everything is plain again. After a look at a message everything is as it was
+- [ ] Point at a friend by candlelight or a street lamp: the advice still works, or it says "Too dark for advice. Shoot and hold still". Write down which, and how long "exposed for" is in the log. Over about 250 ms, the phone should say "Hold still" after the press too
 - [ ] The screen stays on while you frame without touching it, and goes dark on a table after a few minutes
 - [ ] Tap the sky and drag up and down: the picture gets brighter and darker without jumping, and the photo matches
 - [ ] After a hold, dragging still changes the light

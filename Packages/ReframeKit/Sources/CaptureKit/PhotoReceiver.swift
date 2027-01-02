@@ -10,6 +10,7 @@ final class PhotoReceiver: NSObject, AVCapturePhotoCaptureDelegate, @unchecked S
     private let telemetry: Telemetry
     private let onFinish: @Sendable (CapturedPhoto?) -> Void
     private var result: CapturedPhoto?
+    private var began: ContinuousClock.Instant?
 
     init(telemetry: Telemetry, onFinish: @escaping @Sendable (CapturedPhoto?) -> Void) {
         self.telemetry = telemetry
@@ -24,9 +25,19 @@ final class PhotoReceiver: NSObject, AVCapturePhotoCaptureDelegate, @unchecked S
         willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings
     ) {
         telemetry.photoTaken()
+        began = .now
         let whole = resolvedSettings.photoDimensions
         let later = resolvedSettings.deferredPhotoProxyDimensions
         telemetry.log("photo \(whole.width) x \(whole.height), quick version \(later.width) x \(later.height)")
+    }
+
+    /// The light has been collected. Until then the phone has to be held still, which takes longer in the dark.
+    func photoOutput(
+        _ output: AVCapturePhotoOutput,
+        didCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings
+    ) {
+        guard let began else { return }
+        telemetry.log("exposed for \(Int(began.duration(to: .now) / .milliseconds(1))) ms")
     }
 
     func photoOutput(

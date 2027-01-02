@@ -24,7 +24,7 @@ public struct SceneAnalyzer: Sendable {
             scene.symmetry = SmallPicture.symmetry(of: pixels, orientation: orientation, people: scene.people)
             if scene.people.isEmpty {
                 let far = SmallPicture.farAway(in: pixels, orientation: orientation)
-                (scene.horizons, scene.skyline) = (far?.horizons, far?.skyline)
+                (scene.horizons, scene.skyline, scene.light) = (far?.horizons, far?.skyline, far?.light)
                 if pace.shouldAskWhetherOutdoors(at: time) { scene.isOutdoors = await isOutdoors(with: handler) }
             } else {
                 let above = SmallPicture.aboveHeads(in: pixels, orientation: orientation, people: scene.people)

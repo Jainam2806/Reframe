@@ -9,6 +9,8 @@ public enum GuidanceWords {
     public static let decided = "Your choice"
     /// Nothing in view that the rules know about.
     public static let nothingToSay = "No advice here. Just shoot"
+    /// Nobody can be found in the dark, and silence would look like "nothing to say".
+    public static let tooDark = "Too dark for advice. Shoot and hold still"
 
     public static func caption(for advice: GuidanceState.Advice, side: CameraSide = .back) -> String {
         if side == .front, let direction = direction(of: advice.move) {

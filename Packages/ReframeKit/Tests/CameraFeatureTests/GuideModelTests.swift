@@ -179,6 +179,36 @@ struct GuideModelTests {
         await watching.value
     }
 
+    @Test("in the dark it says that, and not to point at somebody who stands there", .timeLimit(.minutes(1)))
+    func dark() async throws {
+        let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource.empty, store: try store())
+        let watching = Task { await model.followScene() }
+        while model.caption == nil { await Task.yield() }
+        for hasLinedUp in [false, true] {
+            model.preferences.hasLinedUp = hasLinedUp
+            model.note(light: 0.1, side: .back)
+            #expect(model.caption == GuidanceWords.tooDark)
+            // A flickering lamp, and frames where nobody looked.
+            model.note(light: 0.18, side: .back)
+            model.note(light: nil, side: .back)
+            #expect(model.caption == GuidanceWords.tooDark)
+            model.note(light: 0.3, side: .back)
+            #expect(model.caption != GuidanceWords.tooDark)
+        }
+        model.note(light: 0.1, side: .back)
+        model.note(light: nil, side: .front)
+        #expect(!model.isDark)
+        watching.cancel()
+        await watching.value
+
+        // It comes with what the camera sees.
+        var night = SceneReading(time: 0)
+        night.light = 0.05
+        let walker = GuideModel(gravity: Playlist(), scene: Playlist(scenes: [night]), store: try store())
+        await walker.followScene()
+        #expect(walker.isDark)
+    }
+
     @Test("says what to point at when nothing is found, until the first shot lined up", .timeLimit(.minutes(1)))
     func hint() async throws {
         let model = GuideModel(gravity: Playlist(), scene: SimulatedSceneSource.empty, store: try store())
