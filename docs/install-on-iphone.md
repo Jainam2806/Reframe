@@ -1,6 +1,8 @@
 # Install Reframe on an iPhone from Windows
 
-You need the iPhone, its cable and about 15 minutes the first time. After that it takes a minute, or happens by itself.
+You need an **iPhone 11 or later, or an iPhone SE from 2020 or later, with iOS 27**. **Settings > General > About** shows both. An iPhone Duo is not supported yet: unfolded, the picture would stand the wrong way.
+
+You also need the cable and about 15 minutes the first time. After that it takes a minute, or happens by itself.
 
 ## Once, on the Windows laptop
 
@@ -25,10 +27,11 @@ You need the iPhone, its cable and about 15 minutes the first time. After that i
 
 ## Open it with one press
 
-- **Action button:** open **Settings > Action Button**, swipe to **Shortcut**, tap **Choose a Shortcut** and pick **Open the camera** or **Take a selfie** under Reframe.
+- **Action button** (iPhone 15 Pro, and every iPhone from the 16 on): open **Settings > Action Button**, swipe to **Shortcut**, tap **Choose a Shortcut** and pick **Open the camera** or **Take a selfie** under Reframe.
+- **Back of the iPhone** (also without that button): in the Shortcuts app, make a shortcut with **Open the camera** from Reframe. Then pick it under **Settings > Accessibility > Touch > Back Tap > Double Tap**, at the bottom of the list.
 - **Siri:** say "Take a photo with Reframe" or "Take a selfie with Reframe".
 
-Both are also in Spotlight and in the Shortcuts app.
+Both actions are also in Spotlight and in the Shortcuts app.
 
 ## Every 7 days
 
@@ -45,6 +48,7 @@ Take a friend along and do [the first ten minutes](device-checklist.md#the-first
 
 | What you see | What helps |
 | --- | --- |
+| The install ends with a word about the iOS version | Reframe needs iOS 27. Update under **Settings > General > Software Update**. An iPhone XS, XR or older cannot get it. |
 | No device in Sideloadly | Open iTunes with the iPhone connected and unlocked, tap **Trust**, then restart Sideloadly |
 | "Untrusted Developer" | Step 4 above |
 | "Developer Mode required" | Step 5 above |
