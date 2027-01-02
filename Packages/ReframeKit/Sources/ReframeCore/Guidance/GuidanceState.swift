@@ -22,6 +22,8 @@ public enum Hint: Equatable, Sendable {
     case behind(Merger)
     /// From here a nose looks larger and ears smaller than they are.
     case tooClose
+    /// Somebody who is not with them is half in the picture.
+    case passerBy
     /// The horizon cuts the picture in half, and there is more to see on one side of it.
     case halved(richer: HorizonLine.Part)
 }

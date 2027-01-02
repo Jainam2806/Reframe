@@ -19,6 +19,12 @@ struct PeopleFollower: Sendable {
         var faceSeen: Double?
         /// When more than a head was last seen.
         var bodySeen: Double
+        /// Since when both their sides are in the picture, and whether that was ever so for longer than a tremble.
+        private var insideSince: Double?
+        var wasInside = false
+        private(set) var showedHead = false
+        /// They were never whole in the picture, never showed their face and stand apart from the others.
+        var isPasserBy = false
         /// Where they were lately, measured before the box is smoothed. Smoothing lags, and lag looks like speed.
         private var trail: [Step] = []
 
@@ -76,7 +82,19 @@ struct PeopleFollower: Sendable {
             }
             person = next
             lastSeen = time
+            insideSince = next.box.x > 0.012 && next.box.maxX < 0.988 ? insideSince ?? time : nil
+            if let insideSince, time - insideSince >= 0.5 { wasInside = true }
         }
+
+        /// A body is a bit more than a quarter as wide as it is tall. Where most of that is in the picture, the head is
+        /// too, and what is missing is no reason why no face was found.
+        mutating func lookForHead(pictureRatio: Double, tuning: TrackerTuning) {
+            if person.box.width * pictureRatio > person.box.height * 0.28 * tuning.showsHead { showedHead = true }
+        }
+
+        /// Whoever was whole or showed their face once is no stranger for it later.
+        var isKnown: Bool { wasInside || faceSeen != nil }
+        var mayWalkBy: Bool { !isKnown && showedHead && (isPasserBy || insideSince == nil) }
     }
 
     /// Somebody remembered and somebody seen who may be the same.
@@ -88,6 +106,8 @@ struct PeopleFollower: Sendable {
 
     let tuning: TrackerTuning
     private(set) var tracks: [Track] = []
+    /// Where somebody known was lost from sight.
+    private var lost: [(person: Person, time: Double)] = []
     private var count = 0
 
     init(tuning: TrackerTuning) {
@@ -137,24 +157,64 @@ struct PeopleFollower: Sendable {
         for index in tracks.indices where tracks[index].lastSeen == time {
             tracks[index].wasAlone = company <= 1
         }
-        tracks = tracks.filter { time - $0.lastSeen <= patience(for: $0, among: people, group: group, chosen: chosen) }
+        let gone = tracks.filter { time - $0.lastSeen > patience(for: $0, among: people, group: group, chosen: chosen) }
+        lost.removeAll { time - $0.time > tuning.friendMemory }
+        remember(gone)
+        tracks.removeAll { track in gone.contains { $0.number == track.number } }
         for index in freePeople.sorted() {
             count += 1
             let person = people[index]
             var track = Track(number: count, person: person, firstSeen: time, lastSeen: time, bodySeen: time)
             track.absorb(person, at: time, tuning: tuning)
+            if let match = lost.firstIndex(where: { likeness($0.person, person) > 0 }) {
+                track.wasInside = true
+                lost.remove(at: match)
+            }
             tracks.append(track)
         }
+    }
+
+    /// Starts again, but still knows who was no stranger.
+    mutating func recall(from before: PeopleFollower) {
+        lost = before.lost
+        remember(before.tracks)
+    }
+
+    private mutating func remember(_ gone: [Track]) {
+        lost += gone.filter(\.isKnown).map { ($0.person, $0.lastSeen) }
     }
 
     /// Moves everyone to where a new zoom puts them.
     mutating func rescale(by ratio: Double) {
         for index in tracks.indices { tracks[index].rescale(by: ratio) }
+        lost = []
     }
 
     /// Someone chosen is looked for all over the picture, and for longer.
     private func isWaitedFor(_ track: Track, at time: Double, chosen: Int?) -> Bool {
         time - track.lastSeen <= (track.number == chosen ? tuning.longPatience : tuning.patience)
+    }
+
+    /// Finds those who walk by, however tall they are. Next to somebody the photo is about they may be a friend.
+    /// - Parameter group: Who the photo is about. When nobody is yet, it may be anybody who is known.
+    mutating func noticePassersBy(pictureRatio: Double, group: Set<Int>) {
+        for index in tracks.indices { tracks[index].lookForHead(pictureRatio: pictureRatio, tuning: tuning) }
+        let near = tracks.filter { !$0.mayWalkBy && !$0.person.isTiny }
+        let own = near.filter { group.contains($0.number) }
+        let others = group.isEmpty ? near : own
+        let showsAFace = others.contains { $0.faceSeen != nil }
+        for index in tracks.indices {
+            let track = tracks[index]
+            let box = track.person.box
+            let gaps = others.map { other in
+                box.gap(to: other.person.box) * pictureRatio / max((box.height + other.person.box.height) / 2, 0.001)
+            }
+            let limit = track.isPasserBy ? tuning.apart.lowerBound : tuning.apart.upperBound
+            // Next to somebody far in the distance, a large person is the one the photo is about.
+            let isComparable = others.contains { $0.person.box.height > box.height * 0.3 }
+            tracks[index].isPasserBy =
+                track.mayWalkBy && showsAFace && isComparable && (gaps.min() ?? 0) > limit
+        }
     }
 
     /// Someone of the group who vanishes where somebody else is now is probably behind them.

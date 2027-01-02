@@ -51,6 +51,9 @@ public struct FrameRect: Codable, Equatable, Sendable {
         return shared / (area + other.area - shared)
     }
 
+    /// The empty space between two boxes from left to right, 0 when there is none.
+    func gap(to other: FrameRect) -> Double { max(0, other.x - maxX, x - other.maxX) }
+
     /// How much of this lies inside another box, from 0 to 1.
     public func share(in other: FrameRect) -> Double {
         let across = min(maxX, other.maxX) - max(x, other.x)

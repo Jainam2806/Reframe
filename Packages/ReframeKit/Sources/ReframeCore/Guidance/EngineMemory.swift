@@ -56,6 +56,7 @@ extension GuidanceEngine {
     public mutating func pause() {
         let before = self
         reset()
+        tracker.recall(from: before.tracker)
         keepPlace(of: before)
         keepScene(of: before)
         // Nobody knows what the phone shows when the picture is back, so the light does not come on by itself.
@@ -98,6 +99,7 @@ extension GuidanceEngine {
         room = before.room
         merger = before.merger
         closeUp = before.closeUp
+        passerBy = before.passerBy
         patience = before.patience
     }
 }

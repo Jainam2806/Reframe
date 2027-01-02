@@ -29,6 +29,13 @@ public struct TrackerTuning: Sendable {
     public var beside = 0.55...0.85
     /// Someone smaller who is cut off at the side of the picture is a passer-by, and nobody turns the phone for them.
     public var cutOffShare = 0.85
+    /// Somebody cut off at the side who never showed a face is not with the others when they are this far away, and may
+    /// be once they are closer than the first. In heights of a person: about half a metre.
+    public var apart = 0.15...0.28
+    /// This much of a body across has the head in it. Of anybody who shows less, nobody knows where they look.
+    public var showsHead = 0.75
+    /// Where a friend was lost from sight, they are still a friend after this long.
+    public var friendMemory = 10.0
     public var frontJoinShare = 0.3
     public var frontLeaveShare = 0.22
     /// How far a face can move between two frames, in face widths.

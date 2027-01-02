@@ -29,7 +29,8 @@ extension GuidanceEngine {
         }
         // A close portrait can be just what the other photo is.
         if target == nil, closeUp.current(at: time) != nil { return .tooClose }
-        return merger.current(at: time).map { .behind($0) }
+        if let behind = merger.current(at: time) { return .behind(behind) }
+        return target == nil && passerBy.current(at: time) != nil ? .passerBy : nil
     }
 
     /// The horizon behind a boat or below the sun.
@@ -56,6 +57,7 @@ extension GuidanceEngine {
             let own = looks.first { look in subject.people.contains { $0.box.contains(look.head.centre) } }
             merger.note(own?.merger, at: scene.time)
         }
+        passerBy.note(tracker.seesPasserBy(beside: subject, at: scene.time) ? true : nil, at: scene.time)
         closeness.note(subject, in: scene)
         closeUp.note(closeness.isTooClose ? true : nil, at: scene.time)
         if let clutter = scene.clutter { judgeBackdrop(clutter) }
