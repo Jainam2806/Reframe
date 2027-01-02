@@ -96,9 +96,13 @@
     }
 
     extension SimulatedPhotoSaver {
-        /// `--photos=denied` acts as if adding to Photos was not allowed.
+        /// `--photos=denied` acts as if adding to Photos was not allowed. With `--waiting=3`, that many photos are left
+        /// from before.
         init(launchArguments: [String]) {
-            self.init(error: launchArguments.contains("--photos=denied") ? .notAllowed : nil)
+            var waiting = WaitingShots()
+            waiting.isNotAllowed = launchArguments.contains("--photos=denied")
+            if launchArguments.contains("--waiting=3") { waiting.left = 3 }
+            self.init(error: waiting.isNotAllowed ? .notAllowed : nil, waiting: waiting)
         }
     }
 #endif

@@ -125,7 +125,8 @@ struct LastShotButton: View {
     let image: UIImage?
     /// True a moment before the picture lands here.
     let hasShot: Bool
-    var waitsForPhotos = false
+    /// Some photos are on this phone alone.
+    var hasMark = false
     let hold: DeviceHold
     let action: () -> Void
 
@@ -150,7 +151,7 @@ struct LastShotButton: View {
             .frame(width: 46, height: 61)
             .clipShape(.rect(cornerRadius: Self.radius))
             .overlay(alignment: .topTrailing) {
-                if waitsForPhotos {
+                if hasMark {
                     Image(systemName: "exclamationmark.circle.fill")
                         .font(.body.weight(.bold))
                         .foregroundStyle(.black, .white)
@@ -161,8 +162,8 @@ struct LastShotButton: View {
             .contentShape(.rect.inset(by: -4))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(hasShot ? "Last photo" : "Open Photos")
-        .accessibilityValue(waitsForPhotos ? Text("Waiting for access to Photos") : Text(verbatim: ""))
+        .accessibilityLabel(hasShot ? "Last photo" : hasMark ? "Photos that are waiting" : "Open Photos")
+        .accessibilityValue(hasMark ? Text("Some photos are not in Photos yet") : Text(verbatim: ""))
         .accessibilityIdentifier(hasShot ? "last-shot" : "open-photos")
     }
 }

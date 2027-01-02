@@ -91,12 +91,26 @@ struct PhotoKeeperTests {
         await #expect(throws: PhotoSaveError.notAllowed) { try await keeper(library).save(photo(1), as: look) }
         #expect(waiting == 1 && library.added.isEmpty)
         // The next launch does not ask by itself.
-        #expect(await keeper(library).saveWaiting() == WaitingShots())
+        let waited = await keeper(library).saveWaiting(asking: false)
+        #expect(waited.saved == 0 && waited.left == 1 && waited.isNotAllowed, "or nobody would know about it")
         #expect(library.state.withLock(\.asked) == 1)
 
         library.state.withLock { $0.isAllowed = true }
-        #expect(await keeper(library).saveWaiting().saved == 1)
+        #expect(await keeper(library).saveWaiting(asking: false).saved == 1)
         #expect(library.added == ["1 with look"] && waiting == 0)
+    }
+
+    @Test("a photo left by a closed app waits for the question, which comes with a tap and only when it is needed")
+    func unanswered() async throws {
+        let library = Library()
+        library.state.withLock { ($0.isAllowed, $0.answer) = (nil, true) }
+        #expect(await keeper(library).saveWaiting(asking: true).left == 0)
+        #expect(library.state.withLock(\.asked) == 0, "nothing waits")
+        _ = try PhotoOutbox(folder: folder).add(photo(1))
+        #expect(await keeper(library).saveWaiting(asking: false).left == 1)
+        #expect(library.state.withLock(\.asked) == 0)
+        let waited = await keeper(library).saveWaiting(asking: true)
+        #expect(waited.saved == 1 && waited.left == 0 && library.added == ["1"])
     }
 
     @Test("when Photos fails, the photo waits for the next time")
@@ -104,10 +118,11 @@ struct PhotoKeeperTests {
         let library = Library()
         library.state.withLock { $0.fails = true }
         await #expect(throws: PhotoSaveError.failed) { try await keeper(library).save(photo(1), as: nil) }
-        #expect(await keeper(library).saveWaiting().saved == 0)
+        let waited = await keeper(library).saveWaiting(asking: false)
+        #expect(waited.saved == 0 && waited.left == 1 && !waited.isNotAllowed)
         #expect(waiting == 1)
         library.state.withLock { $0.fails = false }
-        #expect(await keeper(library).saveWaiting().saved == 1)
+        #expect(await keeper(library).saveWaiting(asking: false).saved == 1)
         #expect(library.added == ["1"] && waiting == 0)
     }
 
@@ -162,9 +177,9 @@ struct PhotoKeeperTests {
         let library = Library(pause: .milliseconds(5))
         let keeper = keeper(library)
         async let new: Void = keeper.save(photo(9), as: look)
-        async let first = keeper.saveWaiting()
-        async let second = keeper.saveWaiting()
-        async let third = keeper.saveWaiting()
+        async let first = keeper.saveWaiting(asking: false)
+        async let second = keeper.saveWaiting(asking: false)
+        async let third = keeper.saveWaiting(asking: false)
         let saved = await [first, second, third].map(\.saved).reduce(0, +)
         try await new
         #expect(saved == 6 && waiting == 0)
@@ -187,7 +202,7 @@ struct PhotoKeeperTests {
         let result = await keeper.save(oneOf: photos([1, 2, 3]), as: look) {
             #expect(PhotoOutbox(folder: folder).waiting().count == 3)
             // The camera starts again meanwhile, and that must not save all of them.
-            _ = await keeper.saveWaiting()
+            _ = await keeper.saveWaiting(asking: false)
             return 1
         }
         #expect(!result.isWhole && result.error == nil)

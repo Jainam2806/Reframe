@@ -6,17 +6,6 @@ import ReframeCore
 @MainActor
 @Observable
 public final class ShootingModel {
-    public enum Problem: Equatable, Sendable {
-        /// The shot is safe on the phone, but Photos has to be allowed before it shows up there.
-        case photosNotAllowed
-        case notSaved
-        /// The photo is in Photos, but its look or border could not be made.
-        case savedPlain
-        /// Neither the phone nor Photos could take it.
-        case lost
-        case notTaken
-    }
-
     public private(set) var abilities = CameraAbilities()
     /// The device zoom factor in use.
     public private(set) var factor = 1.0
@@ -49,6 +38,8 @@ public final class ShootingModel {
     @ObservationIgnored public var tapTime = Duration.seconds(0.4)
     /// Photos are kept on this phone until Reframe may add them.
     public internal(set) var waitsForPhotos = false
+    /// How many shots from before are still only on this phone. Nothing else would show them after a restart.
+    public internal(set) var leftover = 0
     /// Where the person tapped to focus, on the portrait screen.
     public private(set) var focus: FocusMark?
     /// Stops above or below what the camera would choose. Every new focus starts at 0.
@@ -126,9 +117,7 @@ public final class ShootingModel {
         }
         // Photos that wait can take a while.
         await wakeUp(for: quickOpen)
-        let waited = await saver.saveWaiting()
-        if waited.saved > 0 { waitsForPhotos = false }
-        if waited.withoutLook > 0 { problem = .savedPlain }
+        note(await saver.saveWaiting(asking: false))
     }
 
     /// A camera that was interrupted may have forgotten its zoom.

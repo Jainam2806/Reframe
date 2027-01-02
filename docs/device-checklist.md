@@ -85,7 +85,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 ### Photos
 
 - [ ] The first photo asks to add to Photos, and the photo arrives
-- [ ] Say no: Reframe says the photo is waiting. Allow it in Settings, open Reframe, and the photo arrives once.
+- [ ] Say no: Reframe says the photo is waiting. Close Reframe and open it again: the corner has a mark, and a tap says how many wait. Allow it in Settings, open Reframe, and the photo arrives once.
 - [ ] Photos are upright from all four ways of holding the phone, on both cameras
 - [ ] Four friends at .5, two of them at the edges: their heads look as in Apple's Camera app, and nobody near the edge is clearly cut who was whole on the screen
 - [ ] Photos without a look are 24 megapixels, also after a selfie and back, and look finished after a moment in Photos, also right after Photos was allowed for the first time

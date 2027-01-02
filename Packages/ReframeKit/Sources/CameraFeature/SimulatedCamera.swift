@@ -259,9 +259,12 @@ public actor SimulatedPhotoSaver: PhotoSaver {
     public private(set) var saved: [PhotoFile] = []
     public private(set) var finishes: [PhotoFinish] = []
     private let error: PhotoSaveError?
+    private let waiting: WaitingShots
 
-    public init(error: PhotoSaveError? = nil) {
+    /// - Parameter waiting: What is left from the last time the app was open.
+    public init(error: PhotoSaveError? = nil, waiting: WaitingShots = WaitingShots()) {
         self.error = error
+        self.waiting = waiting
     }
 
     public func save(_ photo: PhotoFile, as finish: PhotoFinish?) async throws(PhotoSaveError) {
@@ -270,7 +273,7 @@ public actor SimulatedPhotoSaver: PhotoSaver {
         if let finish { finishes.append(finish) }
     }
 
-    public func saveWaiting() -> WaitingShots { WaitingShots() }
+    public func saveWaiting(asking: Bool) -> WaitingShots { waiting }
 
     public func allowAlbum() -> Bool { error == nil }
 }

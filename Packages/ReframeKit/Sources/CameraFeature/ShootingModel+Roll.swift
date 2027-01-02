@@ -54,6 +54,8 @@ extension ShootingModel {
             return
         }
         waitsForPhotos = false
+        // Photos took this one, so it may take the ones from before as well.
+        if leftover > 0 { note(await saver.saveWaiting(asking: false)) }
         guard !hasSaved else { return }
         hasSaved = true
         // Photos may have been allowed just now, and then it can finish the next ones at full size.

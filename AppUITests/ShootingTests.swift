@@ -59,6 +59,18 @@ final class ShootingTests: AppTestCase {
         XCTAssertTrue(app.alerts.buttons["Open Settings"].exists)
     }
 
+    func testPhotosLeftFromBeforeAreNotForgotten() {
+        let app = launch("--photos=denied", "--waiting=3")
+
+        let corner = app.buttons["open-photos"]
+        XCTAssertTrue(corner.waitForExistence(timeout: 30))
+        let isMarked = NSPredicate(format: "value == 'Some photos are not in Photos yet'")
+        wait(for: [expectation(for: isMarked, evaluatedWith: corner)], timeout: 10)
+        corner.tap()
+        XCTAssertTrue(app.alerts["3 photos are waiting"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.alerts.buttons["Open Settings"].exists)
+    }
+
     func testHoldLocksTheFocusAndATapFreesIt() {
         let app = launch("--scene=empty")
 
