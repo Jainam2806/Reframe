@@ -29,6 +29,7 @@ You also need the cable and about 15 minutes the first time. After that it takes
 
 - **Action button** (iPhone 15 Pro, and every iPhone from the 16 on): open **Settings > Action Button**, swipe to **Shortcut**, tap **Choose a Shortcut** and pick **Open the camera** or **Take a selfie** under Reframe.
 - **Back of the iPhone** (also without that button): in the Shortcuts app, make a shortcut with **Open the camera** from Reframe. Then pick it under **Settings > Accessibility > Touch > Back Tap > Double Tap**, at the bottom of the list.
+- **Lock Screen:** in the Shortcuts app, make a shortcut with **Open the camera** from Reframe. Hold a finger on the Lock Screen and tap **Customize > Lock Screen**. Take away the button for the flashlight or the camera, tap the plus in its place, and pick **Shortcut** and then yours. Each Lock Screen has its own buttons. Apple's camera still opens with a swipe to the left.
 - **Siri:** say "Take a photo with Reframe" or "Take a selfie with Reframe".
 
 Both actions are also in Spotlight and in the Shortcuts app.

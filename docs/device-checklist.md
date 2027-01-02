@@ -27,6 +27,7 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] The picture shows within 1.5 seconds of opening the app
 - [ ] On a friend's iPhone without the Action button: Back Tap opens the camera, as the install guide says
 - [ ] Set the Action button to "Open the camera": a press opens the live picture, from the Home Screen, from another app and with a photo open in Reframe
+- [ ] A Lock Screen button with the shortcut "Open the camera", as the install guide says: it opens Reframe after Face ID. If it needs more than one look at the phone, note how long it takes from the press to the picture
 - [ ] "Take a selfie" on the Action button or with Siri opens the front camera, also when Reframe was not running
 - [ ] Say no to the camera: Reframe points to Settings, and works after allowing it there
 - [ ] Settings shows "Opens until" with a day about a week after the install. After Sideloadly has refreshed the app by itself, the day has moved
