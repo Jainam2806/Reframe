@@ -19,6 +19,8 @@ public struct CameraPreferences: Equatable, Sendable {
     public var savesPlaces = false
     /// Three quick photos of a group, of which the best is saved. Off until a phone has shown how quick they are.
     public var takesThree = false
+    /// Selfies are saved as the screen showed them, which is a mirror. Off, because writing then reads backwards.
+    public var mirrorsSelfies = false
     /// Whoever switches the flash off means it for more than one evening. "On" is for one moment and not kept.
     public var isFlashOff = false
     /// The hidden measurements over the picture.
@@ -68,6 +70,9 @@ public struct CameraPreferences: Equatable, Sendable {
         self.showsDebug = showsDebug
     }
 
+    /// Nobody wants the name on a product to read backwards.
+    public var savesTheMirror: Bool { mirrorsSelfies && !isShootingProducts }
+
     /// The look for the next photo.
     public var currentLook: FilmLook {
         get { isShootingProducts ? shopLook : look }
@@ -89,6 +94,7 @@ public struct PreferencesStore {
         static let usesTheAlbum = "product.usesTheAlbum"
         static let savesPlaces = "photo.savesPlaces"
         static let takesThree = "photo.takesThree"
+        static let mirrorsSelfies = "photo.mirrorsSelfies"
         static let isFlashOff = "camera.isFlashOff"
         static let showsDebug = "camera.showsDebug"
         static let hasLinedUp = "guide.hasLinedUp"
@@ -131,6 +137,7 @@ public struct PreferencesStore {
         }
         preferences.savesPlaces = defaults.bool(forKey: Key.savesPlaces)
         preferences.takesThree = defaults.bool(forKey: Key.takesThree)
+        preferences.mirrorsSelfies = defaults.bool(forKey: Key.mirrorsSelfies)
         preferences.isFlashOff = defaults.bool(forKey: Key.isFlashOff)
         preferences.showsDebug = defaults.bool(forKey: Key.showsDebug)
         preferences.hasLinedUp = defaults.bool(forKey: Key.hasLinedUp)
@@ -158,6 +165,7 @@ public struct PreferencesStore {
         defaults.set(try? JSONEncoder().encode(preferences.product), forKey: Key.product)
         defaults.set(preferences.savesPlaces, forKey: Key.savesPlaces)
         defaults.set(preferences.takesThree, forKey: Key.takesThree)
+        defaults.set(preferences.mirrorsSelfies, forKey: Key.mirrorsSelfies)
         defaults.set(preferences.isFlashOff, forKey: Key.isFlashOff)
         defaults.set(preferences.showsDebug, forKey: Key.showsDebug)
         defaults.set(preferences.hasLinedUp, forKey: Key.hasLinedUp)

@@ -79,6 +79,10 @@ public struct TakenPhoto: Equatable, Sendable, Identifiable {
     /// The small version if there is one, because it can be shown at once.
     var quickData: Data { (photo.thumbnail ?? photo.file).data }
 
+    /// The other way round than the screen was, because the front camera shows a mirror and saves the real picture.
+    var isTurnedRound: Bool { side == .front && !finish.savesTheMirror }
+    var isMirrored: Bool { side == .front && finish.savesTheMirror }
+
     /// Whether somebody who was behind the camera may want to be in it too. Whoever took a selfie is.
     var canBeTakenAgain: Bool { finish.product == nil && side == .back && people != 0 }
 

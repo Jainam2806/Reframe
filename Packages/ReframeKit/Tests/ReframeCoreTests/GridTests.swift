@@ -33,6 +33,7 @@ struct GridTests {
             showsDebug: true
         )
         chosen.isFlashOff = true
+        chosen.mirrorsSelfies = true
         chosen.namedLook = CameraPreferences.NamedLook(id: "dusk", date: Date(timeIntervalSince1970: 1_000))
         PreferencesStore(defaults: defaults).save(chosen)
         #expect(PreferencesStore(defaults: defaults).load() == chosen)

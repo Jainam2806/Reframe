@@ -15,7 +15,11 @@ struct CopiedPhoto: Equatable {
 }
 
 extension GuideModel {
-    var target: FramingTarget? { copied?.target }
+    var target: FramingTarget? {
+        var target = copied?.target
+        target?.savesTheMirror = preferences.savesTheMirror
+        return target
+    }
 
     /// Guides to the framing of a photo from now on. The last pick counts, however long it takes to load.
     /// - Returns: False when nothing in the photo is clear enough to copy, or another one was picked meanwhile.
@@ -79,8 +83,8 @@ extension GuideModel {
     func recut(of shot: TakenPhoto) async -> Recut? {
         // Products have a cut of their own.
         guard shot.finish.product == nil else { return nil }
-        // The front camera looks the other way, so it was turned the other way.
-        let tilt = shot.finish.tilt.map { shot.side == .front ? -$0 : $0 }
+        // The front camera looks the other way, so it was turned the other way. In a mirror that comes out even.
+        let tilt = shot.finish.tilt.map { shot.isTurnedRound ? -$0 : $0 }
         guard let framing = await reader?.framing(of: shot.quickData) else {
             return Recut.suggest(for: nil, tilt: tilt, ratio: 3.0 / 4)
         }

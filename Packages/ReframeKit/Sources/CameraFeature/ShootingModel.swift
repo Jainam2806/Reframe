@@ -178,7 +178,11 @@ public final class ShootingModel {
         needsWholePhotos = !finish.changesNothing
         let (takenAt, side) = (places.here, abilities.side)
         do {
-            photo = try await camera.takePhoto(flash: abilities.hasFlash ? flash : .off, whole: needsWholePhotos)
+            photo = try await camera.takePhoto(
+                flash: abilities.hasFlash ? flash : .off,
+                whole: needsWholePhotos,
+                mirrored: finish.savesTheMirror
+            )
         } catch {
             inFlight -= 1
             looks?.cancel()
@@ -209,7 +213,6 @@ public final class ShootingModel {
     /// Goes on beside the saving, because a photo is safe before anyone looks at it.
     /// - Returns: Whether somebody had their eyes closed.
     private func checkForBlinks(in shot: TakenPhoto, looks: Task<[[EyeReading]], Never>) async -> Bool {
-        let isSelfie = abilities.side == .front
         // No more pictures come when the app is left. Whatever comes afterwards shows something else.
         let limit = Task {
             try? await Task.sleep(for: Self.eyePatience)
@@ -223,7 +226,7 @@ public final class ShootingModel {
         let photo = await eyes.eyes(in: shot.photo.file)
         // Whoever has already taken another one needs no advice to do so.
         guard shotCount == shot.number,
-            BlinkCheck.count(in: isSelfie ? photo.map(\.mirrored) : photo, after: later) > 0
+            BlinkCheck.count(in: shot.isTurnedRound ? photo.map(\.mirrored) : photo, after: later) > 0
         else { return false }
         blinks += 1
         return true

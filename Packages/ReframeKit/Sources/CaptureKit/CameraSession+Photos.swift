@@ -18,7 +18,11 @@ extension CameraSession {
         session.commitConfiguration()
     }
 
-    public func takePhoto(flash: FlashSetting, whole: Bool) async throws(CaptureError) -> CapturedPhoto {
+    public func takePhoto(
+        flash: FlashSetting,
+        whole: Bool,
+        mirrored: Bool
+    ) async throws(CaptureError) -> CapturedPhoto {
         telemetry.shutterPressed()
         finishesPhotos = whole
         // A photo with a look can't be a quick version, so it waits for the ones before it. One without a look does not
@@ -38,6 +42,7 @@ extension CameraSession {
         {
             connection.videoRotationAngle = angle
         }
+        mirror(connection, mirrored && input?.device.position == .front)
 
         let settings = photoSettings(flash: flash)
         let (results, finish) = AsyncStream<CapturedPhoto?>.makeStream()
@@ -52,6 +57,14 @@ extension CameraSession {
             if let result { return result }
         }
         throw .failed
+    }
+
+    /// The file only gets a note that it is a mirror picture, as with the angle. Nothing is computed again.
+    private func mirror(_ connection: AVCaptureConnection, _ isOn: Bool) {
+        guard connection.isVideoMirroringSupported else { return }
+        // Setting it while the system decides would end the app.
+        if connection.automaticallyAdjustsVideoMirroring { connection.automaticallyAdjustsVideoMirroring = false }
+        if connection.isVideoMirrored != isOn { connection.isVideoMirrored = isOn }
     }
 
     /// Waits for photos that are still being made. Stopping or switching the camera would lose them.

@@ -33,7 +33,7 @@ extension ShootingModel {
             }
         }
 
-        let presses = await pressThree(pause: pause)
+        let presses = await pressThree(pause: pause, mirrored: finish.savesTheMirror)
         var shots: [TakenPhoto] = []
         for press in presses {
             let photo = await press.photo.value
@@ -52,7 +52,7 @@ extension ShootingModel {
         }
         add.finish()
         if shots.isEmpty { problem = .notTaken }
-        let best = await choose(from: shots, looks: looks, side: side)
+        let best = await choose(from: shots, looks: looks)
         tell(shots.isEmpty ? .failed : best.closed > 0 ? .blinked : .good)
         answer.yield(best.index)
         answer.finish()
@@ -71,7 +71,7 @@ extension ShootingModel {
 
     private typealias Press = (number: Int, photo: Task<CapturedPhoto?, Never>)
 
-    private func pressThree(pause: Duration) async -> [Press] {
+    private func pressThree(pause: Duration, mirrored: Bool) async -> [Press] {
         var presses: [Press] = []
         for _ in 0..<Self.series {
             // Whoever turns the camera around has what they wanted.
@@ -80,7 +80,7 @@ extension ShootingModel {
             shotCount += 1
             // Three flashes in a row would close more eyes than they light.
             let work = Task { [camera, needsWholePhotos] in
-                try? await camera.takePhoto(flash: .off, whole: needsWholePhotos)
+                try? await camera.takePhoto(flash: .off, whole: needsWholePhotos, mirrored: mirrored)
             }
             presses.append((shotCount, work))
             try? await Task.sleep(for: pause)
@@ -94,8 +94,7 @@ extension ShootingModel {
 
     private func choose(
         from shots: [TakenPhoto],
-        looks: Task<[[EyeReading]], Never>?,
-        side: CameraSide
+        looks: Task<[[EyeReading]], Never>?
     ) async -> (index: Int, closed: Int) {
         guard let eyes, let looks else { return (0, 0) }
         // When the app is left, no more pictures come.
@@ -108,8 +107,7 @@ extension ShootingModel {
         guard shots.count > 1 else { return (0, 0) }
         var photos: [[EyeReading]] = []
         for shot in shots { photos.append(await eyes.eyes(in: shot.photo.file)) }
-        // The front camera shows a mirror picture and saves a true one.
-        return BestShot.pick(from: photos, live: side == .front ? live.map { $0.map(\.mirrored) } : live)
+        return BestShot.pick(from: photos, live: shots[0].isTurnedRound ? live.map { $0.map(\.mirrored) } : live)
     }
 
     /// The ones that are only in Reframe for now.

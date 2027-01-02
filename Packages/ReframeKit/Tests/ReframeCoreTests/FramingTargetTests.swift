@@ -150,6 +150,27 @@ struct FramingTargetTests {
         #expect(state.isAligned)
     }
 
+    @Test(
+        "somebody who saves the mirror stands on the same side of the screen as in the photo",
+        arguments: [true, false]
+    )
+    func savedMirror(savesTheMirror: Bool) throws {
+        var wanted = try target(Camera(), [Friend(x: 0.2, top: 0.3, height: 1.2)])
+        wanted.savesTheMirror = savesTheMirror
+        func aligns(x: Double) -> Bool {
+            var engine = GuidanceEngine(target: wanted)
+            var state = GuidanceState.nothing
+            for frame in 0..<10 {
+                var scene = Camera().sees([Friend(x: x, top: 0.3, height: 1.2)], at: Double(frame) / 12)
+                scene.side = .front
+                state = engine.update(scene)
+            }
+            return state.isAligned
+        }
+        #expect(aligns(x: 0.2) == savesTheMirror)
+        #expect(aligns(x: 0.55) != savesTheMirror)
+    }
+
     @Test("a thing is copied as a thing, and people do not count for it")
     func things() throws {
         var photo = SceneReading(time: 0)

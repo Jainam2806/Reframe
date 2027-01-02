@@ -42,7 +42,7 @@ struct RingLook<Picture: View, Notice: View>: View {
         .overlayPreferenceValue(ShotPlaces.self) { ShotFlight(shelf: shelf, places: $0) }
         .task(id: shooting.lastShot?.id) {
             guard let shot = shooting.lastShot else { return }
-            let place = ShotShelf.Place(guide: guide, shooting: shooting)
+            let place = ShotShelf.Place(of: shot, guide: guide)
             let flies = !reduceMotion && !shooting.isCovered
             await shelf.bring(shot, from: place, finisher: shooting.finisher, flies: flies)
         }
