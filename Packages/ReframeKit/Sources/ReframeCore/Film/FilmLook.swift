@@ -82,8 +82,8 @@ public struct FilmLook: Equatable, Sendable, Identifiable {
     /// The red light that bleeds out of bright edges on real film.
     public struct Glow: Equatable, Sendable {
         public var amount = 0.0
-        /// In shares of the photo's long side.
-        public var radius = 0.012
+        /// In shares of the photo's long side. On film it is a thin edge. Wider, snow turns dark hair red.
+        public var radius = 0.006
         /// Only what is brighter than this glows.
         public var threshold = 0.75
     }
@@ -120,12 +120,13 @@ public struct FilmLook: Equatable, Sendable, Identifiable {
         let isSkinLike = max(isColorful, smoothstep(chroma / max(original, 0.05), from: 0.07, to: 0.14))
         let care = 1 - 0.75 * (1 - smoothstep(skinDistance, from: 18, to: 45)) * isSkinLike
 
-        // Casts fade out toward pure black and white, or paper and sky would turn into colour.
-        let ends = smoothstep(lab.light, from: 0, to: 0.25) * (1 - smoothstep(lab.light, from: 0.85, to: 1) * 0.7)
+        // Casts fade out toward pure black and white, or paper and a night sky would turn into colour. Black is what
+        // was black before, because a faded look lifts it.
+        let ends = smoothstep(original, from: 0.05, to: 0.3) * (1 - smoothstep(lab.light, from: 0.85, to: 1) * 0.7)
         lab.yellow += self.color.warmth * 0.05 * ends * care
         lab.red += self.color.pink * 0.05 * ends * care
         let brightness = smoothstep(lab.light, from: 0.25, to: 0.85)
-        lab.add(self.color.shadows, share: (1 - brightness) * max(ends, 0.35) * care)
+        lab.add(self.color.shadows, share: (1 - brightness) * ends * care)
         lab.add(self.color.highlights, share: brightness * ends * care)
         return lab.color(in: space)
     }

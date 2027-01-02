@@ -11,6 +11,7 @@ v0.3 adds film looks, borders, a date stamp and shapes for posting. The plan exp
 - **A look is a set of numbers in `ReframeCore`.** The colour table is worked out from them in OkLab, so a look can be tested, compared and changed in a pull request. Nobody needs a grading tool, and nothing is copied from a film or another app.
 - **Skin comes first.** Colour casts hit dark skin hardest, so skin colours get a quarter of them. A test holds eight skin tones, from dark to light, to a small change in hue and brightness for every look.
 - **Core Image's own filters** do glow, corners and grain. Custom kernels need special build steps in a Swift package, and the built-in ones are fast enough for live video.
+- **Bright light glows in a thin edge**, as on film. The first version was two to three times as wide, and snow or a white sky behind somebody turned dark hair red. Black has no colour either: the one in the shadows begins above it.
 - **Every size is a share of the photo.** That is what makes the small live picture and the large file match. A test on a Mac compares both.
 - **The original is saved first and stays.** The finished version is added as an edit, so "Revert" in Photos takes the look off. If Photos refuses that, it gets both as two photos.
 - **The date is drawn with seven segments**, like the cameras that burned it into the film. No font has to be shipped.

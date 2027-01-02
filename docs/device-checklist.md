@@ -91,6 +91,8 @@ One walk with a friend that finds the worst problems first. If one of these fail
 - [ ] Photos without a look are 24 megapixels, also after a selfie and back, and look finished after a moment in Photos, also right after Photos was allowed for the first time
 - [ ] A sunset with only a date or a border glows in Photos as much as one without
 - [ ] Photos with a look are 12 megapixels. If one in good light looks soft when zoomed in, try 48 made smaller
+- [ ] Dusk and Chai with a friend in front of snow, a white sky or a window: dark hair stays dark, and a lamp at night still glows a little
+- [ ] "Reframe" a photo without a look and compare its sharpness with the original in Photos. It is made from the quick version
 - [ ] Swiping back and forth between Natural and another look does not make the picture stutter
 - [ ] With almost no free space, a photo still ends up in Photos or Reframe says that it could not
 - [ ] The shutter feels instant (target 200 ms), also for five quick presses
